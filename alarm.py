@@ -64,5 +64,11 @@ def alarm_pruefen(wert, softlimit, hardlimit, meldungstext,
     schreibe_log(meldung, logdatei)
 
     if stufe == HARD and mail_einstellungen is not None:
-        mail_sender(meldung, mail_einstellungen)
+        try:
+            mail_sender(meldung, mail_einstellungen)
+        except OSError as fehler:
+            fehlermeldung = erstelle_meldung(
+                f"E-Mail konnte nicht gesendet werden: {fehler}", wert)
+            print(fehlermeldung)
+            schreibe_log(fehlermeldung, logdatei)
     return stufe

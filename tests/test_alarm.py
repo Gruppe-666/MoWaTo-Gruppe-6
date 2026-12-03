@@ -44,3 +44,17 @@ def test_hardlimit_schreibt_log_und_sendet_mail(tmp_path):
 
     assert len(gesendet) == 1
     assert "99" in logdatei.read_text(encoding="utf-8")
+
+
+def test_fehlgeschlagene_mail_bricht_das_programm_nicht_ab(tmp_path):
+    logdatei = tmp_path / "alarm.log"
+
+    def kaputter_mailversand(meldung, einstellungen):
+        raise ConnectionRefusedError("Server nicht erreichbar")
+
+    stufe = alarm_pruefen(99, 80, 95, "Plattenplatz", str(logdatei),
+                          {"empfaenger": "x"}, kaputter_mailversand)
+
+    assert stufe == HARD
+    inhalt = logdatei.read_text(encoding="utf-8")
+    assert "E-Mail konnte nicht gesendet werden" in inhalt
