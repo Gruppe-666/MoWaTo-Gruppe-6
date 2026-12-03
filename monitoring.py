@@ -1,5 +1,11 @@
+"""Modul monitoring: erfasst Messwerte und übergibt sie an das Alarmsystem."""
+
+import argparse
+import os
 
 import psutil
+
+from alarm import alarm_pruefen
 
 
 def plattenplatz_ermitteln(pfad="C:/"):

@@ -1,7 +1,9 @@
 from types import SimpleNamespace
 
 import monitoring
+import pytest
 
+from alarm import HARD, OK
 
 def test_plattenplatz_ermitteln_uses_requested_path(monkeypatch):
     expected = SimpleNamespace(
@@ -42,6 +44,7 @@ def test_plattenplatz_ermitteln_defaults_to_c_drive(monkeypatch, capsys):
         "Freier Speicher: 0.50 GiB\n"
         "Auslastung: 50%\n"
     )
+
 def test_prozessanzahl_ermitteln_zaehlt_pids(monkeypatch, capsys):
     monkeypatch.setattr(monitoring.psutil, "pids", lambda: [1, 2, 3])
 
