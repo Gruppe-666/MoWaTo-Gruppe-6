@@ -1,60 +1,31 @@
-# MoWaTo-Gruppe-6
-Dies ist ein Monitoring Warn Tool von der Gruppe 6
+# MoWaTo – Projektdokumentation
 
-[![CI](https://github.com/Gruppe-666/MoWaTo-Gruppe-6/actions/workflows/ci.yml/badge.svg)](https://github.com/Gruppe-666/MoWaTo-Gruppe-6/actions/workflows/ci.yml)
+MoWaTo ist ein Monitoring-Projekt der Gruppe 6. Das langfristige Ziel ist eine
+Client-Server-Lösung mit einem Hintergrundprogramm auf mehreren Clients und
+einer zentralen Monitoring-Übersicht. Das Projekt ist noch nicht fertig;
+geplante Komponenten sind in den Dokumenten ausdrücklich als solche
+gekennzeichnet.
 
-## Aufbau
+## Dokumente
 
-| Datei | Aufgabe |
-|---|---|
-| `alarm.py` | Zweistufiges Alarmsystem: prüft einen Wert gegen Soft- und Hardlimit, schreibt Warnungen ins Log und sendet bei Hardlimit eine E-Mail |
-| `monitoring.py` | Erfasst Messwerte (Plattenplatz, Prozessanzahl), übergibt sie mit Limits und Meldungstext an `alarm` und wertet die Kommandozeilenparameter aus |
-| `tests/` | Automatisierte Tests (pytest), laufen bei jedem Push in der CI-Pipeline |
+- [Projektziel](Ziel.md) – Zielbild, geplanter Datenfluss und aktueller
+  Entwicklungsstand.
+- [Architektur und Struktur](Architektur.md) – geplante Komponenten,
+  Verantwortlichkeiten und Verzeichnisstruktur.
 
-## Aufruf
+## Aktueller Prototyp
 
-```
-python monitoring.py -h
-python monitoring.py --check disk --disk-soft 80 --disk-hard 90
-python monitoring.py --check processes --processes-soft 250 --processes-hard 400
-```
+Im Repository liegen bereits Python-Skripte für einfache Messungen und
+Alarmierungen sowie Tests. Diese bilden einen frühen Prototyp und sind noch
+nicht in die unten beschriebene Zielstruktur verschoben. Die vorhandenen
+Skripte bleiben an ihrem aktuellen Ort, bis die Gruppe eine Migration gemeinsam
+plant und umsetzt.
 
-- `--check` wählt die Messgröße: `disk`, `processes` oder `all` (Standard).
-- Softlimit überschritten: Warnung in der Konsole und Eintrag in `alarm.log`.
-- Hardlimit überschritten: zusätzlich eine E-Mail, wenn `--mail-empfaenger` gesetzt ist.
-- Alle Parameter zeigt `python monitoring.py -h`.
+Die Tests können mit `python -m pytest` gestartet werden, sofern die
+Abhängigkeiten aus `docs/requirements.txt` in der verwendeten
+Python-Umgebung installiert sind.
 
-## Tests
+## Lizenz
 
-```
-python -m pytest
-```
-
-## Erweiterbarkeit: neue Messgröße ergänzen
-
-Der Code ist in kleine Funktionen mit je einer Aufgabe aufgeteilt (messen, prüfen, loggen, mailen). `alarm.py` kennt keine Messgrößen und muss für neue Messwerte nicht geändert werden. Eine neue Messgröße, z. B. der Arbeitsspeicher, braucht nur diese Schritte in `monitoring.py`:
-
-1. **Messfunktion** schreiben, die den Wert ermittelt, ausgibt und zurückgibt:
-
-   ```python
-   def arbeitsspeicher_ermitteln():
-       """Ermittelt und gibt die Arbeitsspeicher-Auslastung in Prozent aus."""
-       prozent = psutil.virtual_memory().percent
-       print(f"Arbeitsspeicher belegt: {prozent}%")
-       return prozent
-   ```
-
-2. **Prüffunktion** nach dem Muster von `prozesse_pruefen` schreiben, die den Wert an `alarm_pruefen` übergibt:
-
-   ```python
-   def arbeitsspeicher_pruefen(softlimit, hardlimit, **alarm_optionen):
-       prozent = arbeitsspeicher_ermitteln()
-       return alarm_pruefen(prozent, softlimit, hardlimit,
-                            "Arbeitsspeicher belegt in %", **alarm_optionen)
-   ```
-
-3. **Parameter ergänzen** in `lese_parameter`: den Wert `memory` bei `--check` sowie `--memory-soft` und `--memory-hard`.
-4. **Aufruf ergänzen** in `main`: `if parameter.check in ("memory", "all"): ...`
-5. **Test schreiben** in `tests/test_monitoring.py`, nach dem Muster der vorhandenen Tests (`psutil` mit `monkeypatch` ersetzen).
-
-Die Mail-Funktion ist über den Parameter `mail_sender` austauschbar, so lassen sich Tests ohne echten Mailversand schreiben.
+Das Projekt wird unter der MIT-Lizenz veröffentlicht. Die Lizenzbedingungen
+stehen in der Datei `LICENSE` im Repository-Hauptverzeichnis.
