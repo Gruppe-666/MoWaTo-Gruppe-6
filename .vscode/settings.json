@@ -1,0 +1,16 @@
+{
+  "python.testing.pytestEnabled": true,
+  "python.testing.unittestEnabled": false,
+  "python.testing.pytestArgs": ["tests"],
+
+  "git.enableSmartCommit": false,
+
+  "chat.useAgentsMdFile": true,
+  "chat.useAgentSkills": true,
+  "chat.checkpoints.enabled": true,
+
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/.pytest_cache": true
+  }
+}

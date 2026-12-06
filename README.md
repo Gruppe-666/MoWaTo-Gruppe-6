@@ -1,31 +1,66 @@
-# MoWaTo – Projektdokumentation
+# MoWaTo – Monitoring-Projekt der Gruppe 6
 
-MoWaTo ist ein Monitoring-Projekt der Gruppe 6. Das langfristige Ziel ist eine
-Client-Server-Lösung mit einem Hintergrundprogramm auf mehreren Clients und
-einer zentralen Monitoring-Übersicht. Das Projekt ist noch nicht fertig;
-geplante Komponenten sind in den Dokumenten ausdrücklich als solche
-gekennzeichnet.
+[![CI](https://github.com/Gruppe-666/MoWaTo-Gruppe-6/actions/workflows/ci.yml/badge.svg)](https://github.com/Gruppe-666/MoWaTo-Gruppe-6/actions/workflows/ci.yml)
 
-## Dokumente
+MoWaTo ist ein Ausbildungsprojekt der Gruppe 6. Langfristig soll daraus eine
+Client-Server-Lösung werden: Ein Hintergrundprogramm auf mehreren Rechnern
+(Windows und Linux) erfasst Messwerte wie Festplatte, CPU, RAM, Prozesse,
+angemeldete Benutzer, Uptime und Temperatur. Es schickt sie an einen zentralen
+Dienst, der sie speichert und in einer Web-Oberfläche anzeigt.
 
-- [Projektziel](Ziel.md) – Zielbild, geplanter Datenfluss und aktueller
-  Entwicklungsstand.
-- [Architektur und Struktur](Architektur.md) – geplante Komponenten,
-  Verantwortlichkeiten und Verzeichnisstruktur.
+> **Stand:** Früher Prototyp. Es gibt Python-Skripte, die lokal Messwerte
+> erfassen und bei Grenzwertüberschreitungen warnen. Backend, Datenbank,
+> Frontend und Deployment sind noch geplant.
 
-## Aktueller Prototyp
+## Schnellstart
 
-Im Repository liegen bereits Python-Skripte für einfache Messungen und
-Alarmierungen sowie Tests. Diese bilden einen frühen Prototyp und sind noch
-nicht in die unten beschriebene Zielstruktur verschoben. Die vorhandenen
-Skripte bleiben an ihrem aktuellen Ort, bis die Gruppe eine Migration gemeinsam
-plant und umsetzt.
+```bash
+git clone https://github.com/Gruppe-666/MoWaTo-Gruppe-6.git
+cd MoWaTo-Gruppe-6
+python -m venv .venv
+# Windows:      .venv\Scripts\activate
+# Linux/macOS:  source .venv/bin/activate
+pip install -r requirements.txt
+python -m pytest
+```
 
-Die Tests können mit `python -m pytest` gestartet werden, sofern die
-Abhängigkeiten aus `docs/requirements.txt` in der verwendeten
-Python-Umgebung installiert sind.
+Ausführliche Anleitung: [docs/Einstieg.md](docs/Einstieg.md)
+
+## Dokumentation
+
+| Dokument | Wofür? |
+|---|---|
+| [Einstieg](docs/Einstieg.md) | Rechner einrichten, Projekt starten, erste Schritte im Team |
+| [Projektziel](docs/Ziel.md) | Was soll am Ende entstehen? |
+| [Architektur](docs/Architektur.md) | Geplante Bausteine und Ordnerstruktur |
+| [Roadmap](docs/Roadmap.md) | Meilensteine vom Prototyp bis zum Cluster |
+| [Bestandsaufnahme](docs/Bestandsaufnahme.md) | Was macht welches Skript heute? Was ist noch offen? |
+| [Code-Richtlinien](docs/Code-Richtlinien.md) | Wie wir Code schreiben und benennen |
+| [Tests](docs/Tests.md) | Wie wir Tests schreiben und ausführen |
+| [Entscheidungen](docs/entscheidungen/README.md) | Festgehaltene Architektur- und Technikentscheidungen |
+| [Glossar](docs/Glossar.md) | Begriffe, die im Projekt vorkommen |
+| [KI-Nutzung](docs/KI-Nutzung.md) | Wie wir KI-Assistenten sinnvoll einsetzen |
+| [Mitarbeiten](CONTRIBUTING.md) | Branches, Commits, Pull Requests, Definition of Done |
+
+Alle Dokumente im Überblick: [docs/README.md](docs/README.md)
+
+## Projektstruktur (Kurzfassung)
+
+```text
+.
+├── .github/            CI-Pipeline und Vorlagen für Issues und Pull Requests
+├── deploy/k3s/         (geplant) Deployment im K3s-Cluster
+├── docs/               Projektdokumentation
+├── experimente/        Ausprobierskripte, nicht Teil des Produkts
+├── src/                (geplant) Zielstruktur für client, backend, frontend
+├── tests/              Automatische Tests (pytest)
+├── *.py                Prototyp-Skripte im Hauptverzeichnis
+└── requirements.txt    Python-Abhängigkeiten
+```
+
+Warum die Skripte noch im Hauptverzeichnis liegen, steht in
+[docs/Architektur.md](docs/Architektur.md#vorgeschlagene-verzeichnisstruktur).
 
 ## Lizenz
 
-Das Projekt wird unter der MIT-Lizenz veröffentlicht. Die Lizenzbedingungen
-stehen in der Datei `LICENSE` im Repository-Hauptverzeichnis.
+MIT-Lizenz, siehe [LICENSE](LICENSE).

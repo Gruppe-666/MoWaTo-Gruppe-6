@@ -1,0 +1,51 @@
+# Entscheidungen
+
+Hier halten wir fest, **was** wir entschieden haben und **warum**. So muss
+niemand in einem halben Jahr raten, warum etwa eine bestimmte Datenbank
+gewählt wurde, und neue Teammitglieder können die Gründe nachlesen.
+
+Solche Dokumente heißen in der Softwareentwicklung oft *Architecture Decision
+Records* (ADR).
+
+## Wann schreibe ich eine Entscheidung auf?
+
+Immer wenn das Team sich auf etwas einigt, das schwer wieder zu ändern ist
+oder das alle betrifft, zum Beispiel:
+
+- Wahl einer Technologie (Datenbank, Frontend-Framework, Web-Framework)
+- Format der Daten zwischen Client und Backend
+- Unterstützte Betriebssysteme und Python-Version
+- Wichtige Arbeitsregeln
+
+## Wie?
+
+1. [`0000-vorlage.md`](0000-vorlage.md) kopieren.
+2. Nächste freie Nummer vergeben, z. B. `0001-datenbank.md`.
+3. Ausfüllen und per Pull Request einreichen. Die Diskussion findet im PR
+   statt.
+4. Nach dem Merge den Eintrag in der Liste unten ergänzen.
+
+Eine angenommene Entscheidung wird nicht mehr umgeschrieben. Wenn sie sich
+ändert, entsteht eine neue Entscheidung, und die alte bekommt den Status
+„ersetzt durch 00XX“.
+
+## Liste
+
+| Nr. | Titel | Status |
+|---|---|---|
+| [0001](0001-betriebssysteme.md) | Agent unterstützt Windows und Linux | angenommen |
+
+## Offene Fragen, die eine Entscheidung brauchen
+
+Aus [Architektur.md](../Architektur.md#noch-offene-architekturentscheidungen):
+
+- Installationsweg des Clients (Betriebssysteme: siehe 0001)
+- Messintervall sowie Grenzwerte je Messwert (Messwerte selbst: siehe [Ziel](../Ziel.md#messwerte))
+- Temperatur unter Windows auslesen
+- API und Datenformat zwischen Client und Backend
+- Identifizierung und Authentifizierung der Clients
+- Datenbank (z. B. PostgreSQL, SQLite oder eine Zeitreihen-Datenbank) und Aufbewahrungsdauer
+- Backend-Technologie (z. B. FastAPI oder Flask)
+- Frontend-Technologie (z. B. serverseitig gerenderte Seiten oder ein JavaScript-Framework)
+- Umgang mit Konfiguration, Geheimnissen, Updates und Ausfällen
+- Python-Version für Entwicklung und CI

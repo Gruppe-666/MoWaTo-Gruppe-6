@@ -1,0 +1,31 @@
+# Glossar
+
+Begriffe, die im Projekt vorkommen. Fehlt etwas? Einfach ergänzen,
+alphabetisch einsortieren.
+
+| Begriff | Bedeutung |
+|---|---|
+| **Agent** | Programm, das im Hintergrund auf einem Client läuft und Messwerte sammelt. Bei uns: der geplante Client-Teil. |
+| **API** | Schnittstelle, über die Programme miteinander reden, z. B. der Client mit dem Backend. |
+| **Backend** | Zentraler Dienst, der die Daten der Clients annimmt, prüft und speichert. Geplant. |
+| **Branch** | Eigene Arbeitskopie im Git-Repository. Änderungen dort stören `main` nicht. |
+| **CI** (Continuous Integration) | Automatische Prüfung bei jedem Push. Bei uns: GitHub Actions führt `pytest` aus, siehe `.github/workflows/ci.yml`. |
+| **Client** | Ein überwachter Rechner, auf dem der Agent läuft. |
+| **Commit** | Gespeicherter Stand von Änderungen in Git, mit einer Nachricht dazu. |
+| **Datenbank** | Speichert die Messwerte dauerhaft. Welche, ist noch nicht entschieden. |
+| **Docstring** | Beschreibungstext in `"""…"""` direkt unter einer Funktion. |
+| **Frontend** | Web-Oberfläche, auf der man die Messwerte ansieht. Geplant. |
+| **Hardlimit** | Obere Grenze. Wird sie überschritten, gibt es einen Alarm mit Logeintrag und E-Mail. |
+| **Issue** | Aufgabe oder Fehlermeldung auf GitHub. |
+| **K3s** | Leichtgewichtige Kubernetes-Variante. Darauf sollen Backend, Datenbank und Frontend später laufen. |
+| **Messwert** | Eine gemessene Zahl, z. B. Plattenbelegung in % oder Anzahl Prozesse. |
+| **Mock / Attrappe** | Ersatz für ein echtes Objekt im Test, damit der Test immer gleich ausgeht. Siehe [Tests](Tests.md). |
+| **Monitoring** | Laufende Überwachung von Systemen, um Probleme früh zu erkennen. |
+| **psutil** | Python-Bibliothek, mit der wir Systemwerte (CPU, RAM, Festplatte, Prozesse, Benutzer) auslesen. |
+| **Pull Request (PR)** | Antrag, die Änderungen eines Branches in `main` zu übernehmen. Wird vorher reviewt. |
+| **pytest** | Werkzeug, mit dem wir Tests schreiben und ausführen. |
+| **Review** | Eine andere Person liest den Code im PR und gibt Rückmeldung. |
+| **Schwellenwert** | Oberbegriff für Soft- und Hardlimit. |
+| **SMTP** | Protokoll zum Versenden von E-Mails. |
+| **Softlimit** | Untere Warnschwelle. Wird sie überschritten, gibt es eine Warnung und einen Logeintrag, aber keine E-Mail. |
+| **venv** | Virtuelle Python-Umgebung nur für dieses Projekt. Siehe [Einstieg](Einstieg.md). |
