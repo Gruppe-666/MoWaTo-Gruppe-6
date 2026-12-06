@@ -2,42 +2,99 @@
 
 ## Kurzfassung
 
-MoWaTo soll eine Monitoring-Lösung werden, die auf mehreren Clients installiert
-werden kann. Ein Client-Programm soll im Hintergrund ausgewählte Messwerte
-erfassen und sie an einen zentralen Dienst übertragen. Der Dienst soll die
-Daten speichern und über ein Web-Frontend eine Monitoring-Übersicht
-bereitstellen. Der zentrale Dienst, die Datenbank und das Frontend sollen in
-einem K3s-Cluster betrieben werden.
+MoWaTo ist ein Ausbildungsprojekt. Am Ende soll eine Monitoring-Lösung stehen,
+die auf mehreren Rechnern (Clients) installiert wird. Ein Client-Programm
+(Agent) erfasst im Hintergrund Messwerte und überträgt sie an einen zentralen
+Dienst. Der Dienst speichert die Daten und zeigt sie in einem Web-Frontend an.
+Backend, Datenbank und Frontend laufen in einem K3s-Cluster.
 
-## Geplante Datenfluss
+Neben dem Produkt ist das zweite Ziel, dass das Team lernt, wie
+Softwareentwicklung im Team funktioniert (siehe [Lernziele](#lernziele)).
 
-1. Das Client-Programm wird auf einem oder mehreren Rechnern installiert.
-2. Es erfasst die vereinbarten Messwerte in einem festzulegenden Intervall.
-3. Es überträgt die Messwerte an den zentralen Backend-Dienst.
-4. Der Backend-Dienst nimmt die Daten entgegen und speichert sie in einer
-   Datenbank.
-5. Das Frontend stellt die gespeicherten Daten als Monitoring-Übersicht dar.
+## Geplanter Datenfluss
+
+```mermaid
+flowchart LR
+    subgraph Clients["Clients (Windows und Linux)"]
+        A1[Agent]
+        A2[Agent]
+    end
+    subgraph K3s["K3s-Cluster"]
+        B[Backend]
+        D[(Datenbank)]
+        F[Web-Frontend]
+    end
+    A1 -->|Messwerte| B
+    A2 -->|Messwerte| B
+    B --> D
+    F -->|fragt ab| B
+    N[Mensch im Browser] --> F
+```
+
+1. Der Agent wird auf einem oder mehreren Rechnern installiert.
+2. Er erfasst die vereinbarten Messwerte in einem festzulegenden Intervall.
+3. Er prüft die Werte gegen Soft- und Hardlimits (siehe `alarm.py`).
+4. Er überträgt die Messwerte an das Backend.
+5. Das Backend speichert die Daten in der Datenbank.
+6. Das Frontend zeigt die Daten als Monitoring-Übersicht an.
+
+## Unterstützte Betriebssysteme
+
+Der Agent soll unter **Windows und Linux** laufen. Begründung und Folgen:
+[Entscheidung 0001](entscheidungen/0001-betriebssysteme.md).
+
+## Messwerte
+
+| Messwert | Beschreibung | Heute vorhanden in |
+|---|---|---|
+| Festplattenbelegung | Belegter Speicher in % je Laufwerk | `monitoring.py` (mit Alarm) |
+| Prozessanzahl | Anzahl laufender Prozesse | `monitoring.py` (mit Alarm) |
+| CPU-Auslastung | Auslastung in % | `system.py` (nur Ausgabe) |
+| RAM-Auslastung | Belegter Arbeitsspeicher in % | `system.py` (nur Ausgabe) |
+| CPU-Kerne | Physische und logische Kerne (Geräteinfo) | `system.py`, `KerneAuslesen.py` |
+| Angemeldete Benutzer | Wer ist angemeldet, An- und Abmeldungen | `BenutzerAuslesen.py` (nur Windows) |
+| Ressourcenintensive Prozesse | Die Prozesse mit der höchsten CPU- oder RAM-Last | noch nicht vorhanden |
+| Uptime | Wie lange der Rechner schon läuft | noch nicht vorhanden |
+| Temperatur | CPU-/Systemtemperatur, sofern der Rechner sie liefert | noch nicht vorhanden |
+
+Hinweis zur Temperatur: `psutil` liefert Temperaturen nur unter Linux
+zuverlässig. Unter Windows ist dafür vermutlich ein anderer Weg nötig. Das
+sollte vor der Umsetzung geklärt und als Entscheidung festgehalten werden.
+
+Welche Messwerte Soft- und Hardlimits bekommen und wie hoch diese sind, ist noch
+festzulegen.
 
 ## Projektstand
 
-Das Projekt befindet sich noch in der Entwicklung. Die vorhandenen Python-
-Dateien bilden einen frühen Monitoring- und Alarmierungsprototyp. Sie sind
-noch nicht die vollständige Client-Server-Lösung: Eine produktive
-Datenübertragung, ein zentraler Backend-Dienst, die Datenbank, das Web-Frontend
-und das K3s-Deployment sind noch umzusetzen.
+Die vorhandenen Python-Dateien bilden einen frühen Prototyp für Messung und
+Alarmierung auf einem einzelnen Rechner. Datenübertragung, Backend, Datenbank,
+Frontend und K3s-Deployment fehlen noch. Wie es weitergeht, steht in der
+[Roadmap](Roadmap.md).
 
-Die konkrete Auswahl der Messwerte, unterstützten Betriebssysteme,
-Kommunikationsschnittstelle, Datenbank und Frontend-Technologie ist noch
-festzulegen.
+Noch offen: Messintervall, Schnittstelle zwischen Client und Backend,
+Datenbank und Frontend-Technologie, siehe
+[Entscheidungen](entscheidungen/README.md).
+
+## Lernziele
+
+Das Team soll im Laufe des Projekts lernen:
+
+- **Python:** Funktionen, Module, Kommandozeilenparameter, Fehlerbehandlung.
+- **Testen:** Tests mit pytest schreiben, Mocks verwenden, testbaren Code
+  schreiben.
+- **Git und GitHub:** Branches, Commits, Pull Requests, Reviews, Konflikte
+  lösen.
+- **Zusammenarbeit:** Aufgaben über Issues planen, Entscheidungen dokumentieren.
+- **Client-Server:** Wie Programme über eine API Daten austauschen.
+- **Datenbanken:** Messwerte dauerhaft speichern und abfragen.
+- **Betrieb:** CI/CD, Container und Deployment in K3s.
 
 ## Leitlinien
 
-- Die Bestandteile sollen klar getrennte Aufgaben haben: Client, Backend,
-  Datenbank, Frontend und Deployment.
-- Der Client soll Messwerte zuverlässig und nachvollziehbar übertragen.
-- Die Monitoring-Übersicht soll die gespeicherten Messwerte verständlich
-  darstellen.
-- Entscheidungen zu Technologien und Betrieb sollen dokumentiert werden,
-  sobald sie gemeinsam getroffen wurden.
-- Die Umsetzung erfolgt schrittweise; dieses Ziel beschreibt den geplanten
-  Endzustand und nicht bereits fertige Funktionen.
+- Die Bestandteile haben klar getrennte Aufgaben: Client, Backend, Datenbank,
+  Frontend und Deployment.
+- Der Client überträgt Messwerte zuverlässig und nachvollziehbar.
+- Die Monitoring-Übersicht stellt die Messwerte verständlich dar.
+- Entscheidungen werden dokumentiert, sobald sie gemeinsam getroffen wurden.
+- Die Umsetzung erfolgt schrittweise. Dieses Dokument beschreibt den geplanten
+  Endzustand, nicht bereits fertige Funktionen.

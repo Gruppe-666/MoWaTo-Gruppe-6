@@ -30,6 +30,7 @@ htmlcov/
 !.vscode/launch.json
 !.vscode/tasks.json
 !.vscode/settings.json
+!.vscode/mcp.json
 *.swp
 .DS_Store
 Thumbs.db
