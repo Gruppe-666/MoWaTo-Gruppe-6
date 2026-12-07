@@ -61,6 +61,37 @@ Alle Dokumente im Überblick: [docs/README.md](docs/README.md)
 Warum die Skripte noch im Hauptverzeichnis liegen, steht in
 [docs/Architektur.md](docs/Architektur.md#vorgeschlagene-verzeichnisstruktur).
 
+## Neue Messgröße hinzufügen
+
+Das Alarmsystem in `alarm.py` weiß nicht, *was* gemessen wird. Es bekommt nur
+einen Wert, zwei Limits und einen Text. Deshalb kann jede neue Messgröße es
+ohne Änderung nutzen. Alle Änderungen passieren in `monitoring.py`.
+
+Beispiel: RAM-Auslastung in Prozent.
+
+1. **Messen:** Eine Funktion `ram_ermitteln()` schreiben, die den Wert mit
+   `psutil` ausliest, ausgibt und zurückgibt. Vorbild:
+   `prozessanzahl_ermitteln()`.
+2. **Prüfen:** Eine Funktion `ram_pruefen(softlimit, hardlimit, **alarm_optionen)`
+   schreiben, die den Messwert an `alarm_pruefen()` übergibt. Vorbild:
+   `prozesse_pruefen()`.
+3. **Parameter:** In `lese_parameter()` die Parameter `--ram-soft` und
+   `--ram-hard` ergänzen und bei `--check` den Wert `"ram"` erlauben.
+4. **Aufrufen:** In `main()` einen `if`-Zweig für `"ram"` ergänzen.
+5. **Testen:** Tests in `tests/test_monitoring.py` schreiben. Vorbild:
+   `test_prozessanzahl_ermitteln_zaehlt_pids`. Dort ersetzt `monkeypatch` die
+   `psutil`-Funktion durch einen festen Wert, damit der Test auf jedem Rechner
+   gleich läuft.
+6. **Dokumentieren:** Die Parametertabelle in
+   [docs/Bestandsaufnahme.md](docs/Bestandsaufnahme.md) ergänzen.
+
+**Gut gelöst:** Messen und Bewerten sind getrennt. Eine neue Messung braucht
+keine eigene Log- oder Mail-Logik.
+
+**Noch umständlich:** Für jede neue Messgröße muss man `monitoring.py` an vier
+Stellen ändern, und die erlaubten Werte für `--check` stehen fest im Code. Ob
+sich ein Umbau lohnt, entscheidet das Team.
+
 ## Lizenz
 
 MIT-Lizenz, siehe [LICENSE](LICENSE).
