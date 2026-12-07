@@ -27,7 +27,7 @@ die noch nicht an das Alarmsystem angebunden sind.
 | Datei | Zweck | Aufruf | Plattform | Tests |
 |---|---|---|---|---|
 | `alarm.py` | Zweistufiges Alarmsystem: Wert gegen Soft- und Hardlimit prüfen, Meldung loggen, bei Hardlimit E-Mail senden | Wird von anderen Modulen importiert | alle | ✅ `tests/test_alarm.py` |
-| `monitoring.py` | Plattenplatz und Prozessanzahl messen und ans Alarmsystem geben; Kommandozeilenparameter | `python monitoring.py --help` | alle | ✅ `tests/test_monitoring.py` |
+| `monitoring.py` | Plattenplatz und Prozessanzahl messen und ans Alarmsystem geben; Kommandozeilenparameter | `python monitoring.py --help` | alle | ✅ `tests/test_monitoring.py`, `tests/test_integration.py` |
 | `festplatten_schwellenwerte.py` | Kleines Beispiel: Festplatte mit festen Limits (80/90 %) prüfen | `python festplatten_schwellenwerte.py` | nur Windows (nutzt Standardpfad `C:/`) | ❌ |
 | `BenutzerAuslesen.py` | Angemeldete Benutzer überwachen, An- und Abmeldungen loggen; läuft als Hintergrundprozess | `python BenutzerAuslesen.py` / `--stop` | nur Windows | ❌ |
 | `KerneAuslesen.py` | Anzahl physischer und logischer CPU-Kerne ausgeben und loggen | `python KerneAuslesen.py` | nur Windows (Logpfad) | ❌ |

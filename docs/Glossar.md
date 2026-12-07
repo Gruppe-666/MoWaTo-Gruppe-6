@@ -16,6 +16,7 @@ alphabetisch einsortieren.
 | **Docstring** | Beschreibungstext in `"""…"""` direkt unter einer Funktion. |
 | **Frontend** | Web-Oberfläche, auf der man die Messwerte ansieht. Geplant. |
 | **Hardlimit** | Obere Grenze. Wird sie überschritten, gibt es einen Alarm mit Logeintrag und E-Mail. |
+| **Integrationstest** | Test, der mehrere Module zusammen laufen lässt, z. B. `monitoring` → `alarm` → Log → Mail. Gegenstück zum Unit-Test. Siehe [Tests](Tests.md). |
 | **Issue** | Aufgabe oder Fehlermeldung auf GitHub. |
 | **K3s** | Leichtgewichtige Kubernetes-Variante. Darauf sollen Backend, Datenbank und Frontend später laufen. |
 | **Messwert** | Eine gemessene Zahl, z. B. Plattenbelegung in % oder Anzahl Prozesse. |
@@ -28,4 +29,5 @@ alphabetisch einsortieren.
 | **Schwellenwert** | Oberbegriff für Soft- und Hardlimit. |
 | **SMTP** | Protokoll zum Versenden von E-Mails. |
 | **Softlimit** | Untere Warnschwelle. Wird sie überschritten, gibt es eine Warnung und einen Logeintrag, aber keine E-Mail. |
+| **Unit-Test** | Test für eine einzelne Funktion, getrennt vom Rest des Programms. |
 | **venv** | Virtuelle Python-Umgebung nur für dieses Projekt. Siehe [Einstieg](Einstieg.md). |

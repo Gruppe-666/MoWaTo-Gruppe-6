@@ -23,4 +23,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Unit-Tests ausführen
-        run: python -m pytest
+        run: python -m pytest --ignore=tests/test_integration.py
+
+      - name: Integrationstests ausführen
+        run: python -m pytest tests/test_integration.py
