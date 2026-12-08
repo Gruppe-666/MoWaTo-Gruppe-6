@@ -5,23 +5,32 @@ import sys
 import subprocess
 import time
 import argparse
+from pathlib import Path
 
-# Speicherort der Logdatei
-log_ordner = r"C:\Logs"
-log_datei = os.path.join(log_ordner, "benutzer.log")
-pid_datei = os.path.join(log_ordner, "benutzer-monitor.pid")
+# Standardpfade
+log_ordner = Path("logs")
+log_datei = log_ordner / "benutzer.log"
+pid_datei = log_ordner / "benutzer-monitor.pid"
 
-# Ordner erstellen, falls er nicht existiert
-os.makedirs(log_ordner, exist_ok=True)
 
-# Logging konfigurieren
-logging.basicConfig(
-    filename=log_datei,
-    filemode="a",
-    level=logging.INFO,
-    format="%(asctime)s - %(message)s",
-    encoding="utf-8"
-)
+def logpfad_konfigurieren(ordner):
+    """Konfiguriert den Speicherort der Log- und PID-Datei."""
+    global log_ordner, log_datei, pid_datei
+
+    log_ordner = Path(ordner).expanduser().resolve()
+    log_ordner.mkdir(parents=True, exist_ok=True)
+
+    log_datei = log_ordner / "benutzer.log"
+    pid_datei = log_ordner / "benutzer-monitor.pid"
+
+    logging.basicConfig(
+        filename=log_datei,
+        filemode="a",
+        level=logging.INFO,
+        format="%(asctime)s - %(message)s",
+        encoding="utf-8"
+    )
+
 
 def eingeloggte_nutzer_ermitteln():
     users = psutil.users()
@@ -103,7 +112,7 @@ def ueberwachung_starten():
     interpreter = pythonw if os.path.exists(pythonw) else sys.executable
 
     subprocess.Popen(
-        [interpreter, os.path.abspath(__file__), "--monitor"],
+        [interpreter, os.path.abspath(__file__), "--monitor", "--log-ordner", str(log_ordner)],
         creationflags=subprocess.CREATE_NEW_PROCESS_GROUP
         | subprocess.DETACHED_PROCESS,
         close_fds=True
@@ -139,7 +148,10 @@ if __name__ == "__main__":
     parser.add_argument("--start", action="store_true")
     parser.add_argument("--stop", action="store_true")
     parser.add_argument("--monitor", action="store_true")
+    parser.add_argument("--log-ordner", type=Path, default=Path("logs"),
+                        help="Speicherort der Nutzer-Logs")
     argumente = parser.parse_args()
+    logpfad_konfigurieren(argumente.log_ordner)
 
     if argumente.stop:
         ueberwachung_stoppen()
@@ -148,7 +160,7 @@ if __name__ == "__main__":
     else:
         ueberwachung_starten()
 
-#Starten: python .\BenutzerAuslesen.py
-#Status prüfen: Get-Process -Id (Get-Content C:\Logs\benutzer-monitor.pid)
-#Beenden: python .\BenutzerAuslesen.py --stop
-#Einträge: C:\Logs\benutzer.log
+# Starten: python BenutzerAuslesen.py --log-ordner logs
+# PID-Datei: logs/benutzer-monitor.pid
+# Beenden: python BenutzerAuslesen.py --stop --log-ordner logs
+# Logdatei: logs/benutzer.log
