@@ -17,6 +17,8 @@ flowchart LR
     BA[BenutzerAuslesen.py] -->|schreibt| L1[(C:\Logs\benutzer.log)]
     KA[KerneAuslesen.py] -->|schreibt| L2[(C:\Logs\kerne.log)]
     SY[system.py] -->|gibt aus| T[Terminal]
+    AZ[src/client/aktivitaetszeit.py] -->|gibt aus| T
+    TA[src/client/temperatur_auslesen.py] -->|gibt aus| T
 ```
 
 Links: die zusammenhängenden Module mit Tests. Rechts: eigenständige Skripte,
@@ -32,6 +34,8 @@ die noch nicht an das Alarmsystem angebunden sind.
 | `BenutzerAuslesen.py` | Angemeldete Benutzer überwachen, An- und Abmeldungen loggen; läuft als Hintergrundprozess | `python BenutzerAuslesen.py` / `--stop` | nur Windows | ❌ |
 | `KerneAuslesen.py` | Anzahl physischer und logischer CPU-Kerne ausgeben und loggen | `python KerneAuslesen.py` | nur Windows (Logpfad) | ❌ |
 | `system.py` | Systeminfos ausgeben: OS, CPU, RAM, Festplatte, Akku | `python system.py` | alle | ❌ |
+| `src/client/aktivitaetszeit.py` | Startzeit und bisherige Laufzeit des Geräts ausgeben | `python src/client/aktivitaetszeit.py` | alle (über `psutil`) | ✅ `tests/test_aktivitaetszeit.py` |
+| `src/client/temperatur_auslesen.py` | CPU- und GPU-Temperatursensoren über PyLibreHardwareMonitor auslesen; erhöhte PowerShell bleibt unsichtbar, UAC-Abfrage sichtbar; Messwerte erscheinen im ursprünglichen Terminal | `python src/client/temperatur_auslesen.py` | Windows | ✅ `tests/test_temperatur_auslesen.py` |
 | `script-1.py` | Leere Datei | – | – | – |
 | `experimente/mailtest.py` | Testet den Mailversand gegen einen lokalen SMTP-Testserver (Port 1025) | siehe unten | alle | – |
 
