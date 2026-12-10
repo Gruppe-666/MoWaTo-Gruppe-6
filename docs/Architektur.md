@@ -22,10 +22,12 @@ flowchart LR
     API -->|"speichert und liest"| DB
     UI -->|"fragt Daten ab"| API
 
-    subgraph K3s
-        API
-        DB
-        UI
+    subgraph VM["Vagrant-VM (Linux)"]
+        subgraph K3s
+            API
+            DB
+            UI
+        end
     end
 ```
 
@@ -37,6 +39,7 @@ flowchart LR
 | Backend-Service | Client-Daten entgegennehmen, prüfen und für das Frontend bereitstellen | Geplant |
 | Datenbank | Messwerte und gegebenenfalls benötigte Geräteinformationen speichern | Geplant; Datenbank noch nicht festgelegt |
 | Web-Frontend | Monitoring-Übersicht für gespeicherte Daten bereitstellen | Geplant |
+| Vagrant-VM | Linux-VM aus dem `Vagrantfile` erzeugen und K3s darin installieren, gleich auf jedem Rechner | Geplant |
 | K3s-Deployment | Backend, Datenbank und Frontend im Cluster betreiben | Geplant |
 
 Die konkrete Schnittstelle zwischen Client und Backend, Authentifizierung,
@@ -87,8 +90,13 @@ Anwendung implementiert.
 ├── CONTRIBUTING.md
 ├── LICENSE
 ├── README.md
-└── requirements.txt
+├── requirements.txt
+└── Vagrantfile               (geplant) VM mit K3s für das Deployment
 ```
+
+Das `Vagrantfile` liegt im Hauptverzeichnis, weil Vagrant den Ordner, in dem es
+liegt, in der VM unter `/vagrant` einbindet. So sind dort auch die Manifeste
+aus `deploy/k3s/` sichtbar.
 
 Die bereits vorhandenen Python-Dateien im Repository-Hauptverzeichnis und die
 bestehenden Tests bleiben vorerst dort. Sie werden nicht automatisch nach
@@ -109,3 +117,4 @@ Die vollständige, gepflegte Liste steht unter
 - Welche Datenbank und welche Aufbewahrungsdauer werden benötigt?
 - Welche Technologie soll das Frontend verwenden?
 - Wie werden Konfiguration, Geheimnisse, Updates und Ausfälle behandelt?
+- Welcher Vagrant-Provider (z. B. VirtualBox) und welche Box (Linux-Distribution) für die K3s-VM?

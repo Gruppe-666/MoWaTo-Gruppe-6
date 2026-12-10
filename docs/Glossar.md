@@ -30,4 +30,6 @@ alphabetisch einsortieren.
 | **SMTP** | Protokoll zum Versenden von E-Mails. |
 | **Softlimit** | Untere Warnschwelle. Wird sie überschritten, gibt es eine Warnung und einen Logeintrag, aber keine E-Mail. |
 | **Unit-Test** | Test für eine einzelne Funktion, getrennt vom Rest des Programms. |
+| **Vagrant** | Werkzeug, das eine VM aus einer Textdatei (`Vagrantfile`) erzeugt und einrichtet. Bei uns geplant als Umgebung, in der K3s läuft. Siehe [Sequenzdiagramm](Sequenzdiagramm.md#5-deployment-in-k3s-auf-vagrant-geplant). |
 | **venv** | Virtuelle Python-Umgebung nur für dieses Projekt. Siehe [Einstieg](Einstieg.md). |
+| **VM** (virtuelle Maschine) | Ein vollständiger Rechner mit eigenem Betriebssystem, der als Programm auf einem echten Rechner läuft. Nicht verwechseln mit venv. |

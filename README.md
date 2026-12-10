@@ -55,7 +55,8 @@ Alle Dokumente im Überblick: [docs/README.md](docs/README.md)
 ├── src/                (geplant) Zielstruktur für client, backend, frontend
 ├── tests/              Automatische Tests (pytest)
 ├── *.py                Prototyp-Skripte im Hauptverzeichnis
-└── requirements.txt    Python-Abhängigkeiten
+├── requirements.txt    Python-Abhängigkeiten
+└── Vagrantfile         (geplant) VM, in der K3s für das Deployment läuft
 ```
 
 Warum die Skripte noch im Hauptverzeichnis liegen, steht in
