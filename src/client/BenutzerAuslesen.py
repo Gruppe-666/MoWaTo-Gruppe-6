@@ -9,6 +9,11 @@ from pathlib import Path
 
 import psutil
 
+if __package__:
+    from .windows_aufgabe import hintergrund_interpreter_ermitteln
+else:
+    from windows_aufgabe import hintergrund_interpreter_ermitteln
+
 
 def standard_logordner():
     """Ermittelt einen benutzerbezogenen Logordner fuer das aktuelle Betriebssystem."""
@@ -139,9 +144,7 @@ def ueberwachung_starten(logdatei=None):
     ]
 
     if platform.system() == "Windows":
-        pythonw = Path(sys.executable).with_name("pythonw.exe")
-        interpreter = str(pythonw) if pythonw.exists() else sys.executable
-        kommando[0] = interpreter
+        kommando[0] = hintergrund_interpreter_ermitteln(sys.executable)
         subprocess.Popen(
             kommando,
             creationflags=subprocess.CREATE_NEW_PROCESS_GROUP

@@ -7,36 +7,46 @@ Stand: Dezember 2026. Bitte aktualisieren, wenn Skripte hinzukommen, sich
 
 ```mermaid
 flowchart LR
-    FS[festplatten_schwellenwerte.py] --> MON[monitoring.py]
-    FS --> AL[alarm.py]
+    FS[festplatten_schwellenwerte.py] --> MON[src/client/monitoring.py]
+    FS --> AL[src/client/alarm.py]
     MON --> AL
+    MON --> SAM[src/client/sammler.py]
+    CLI[src/client/mowato.py] --> SAM
+    CLI --> JS[src/client/json_speicher.py]
+    CLI --> WA[src/client/windows_aufgabe.py]
+    SAM --> TA[src/client/temperatur_auslesen.py]
+    KA[src/client/KerneAuslesen.py] --> SAM
     AL -->|schreibt| LOG[(alarm.log)]
     AL -.->|bei Hardlimit| SMTP[SMTP-Server]
     MT[experimente/mailtest.py] --> AL
 
-    BA[BenutzerAuslesen.py] -->|schreibt| L1[(benutzer.log)]
-    KA[KerneAuslesen.py] -->|schreibt| L2[(C:\Logs\kerne.log)]
+    BA[src/client/BenutzerAuslesen.py] -->|schreibt| L1[(benutzer.log)]
     SY[system.py] -->|gibt aus| T[Terminal]
-    AZ[src/client/aktivitaetszeit.py] -->|gibt aus| T
-    TA[src/client/temperatur_auslesen.py] -->|gibt aus| T
+    SAM --> AZ[src/client/aktivitaetszeit.py]
 ```
 
-Links: die zusammenhängenden Module mit Tests. Rechts: eigenständige Skripte,
-die noch nicht an das Alarmsystem angebunden sind.
+Der Agent-Kern sammelt Messwerte, delegiert die Temperaturmessung und schreibt
+die Ausgabe. Die getrennte Überwachung und Alarmierung bleiben eigene
+Werkzeuge.
 
 ## Module und Skripte
 
 | Datei | Zweck | Aufruf | Plattform | Tests |
 |---|---|---|---|---|
-| `alarm.py` | Zweistufiges Alarmsystem: Wert gegen Soft- und Hardlimit prüfen, Meldung loggen, bei Hardlimit E-Mail senden | Wird von anderen Modulen importiert | alle | ✅ `tests/test_alarm.py` |
-| `monitoring.py` | Plattenplatz und Prozessanzahl messen und ans Alarmsystem geben; Kommandozeilenparameter | `python monitoring.py --help` | alle | ✅ `tests/test_monitoring.py` |
+| `src/client/alarm.py` | Zweistufiges Alarmsystem: Wert gegen Soft- und Hardlimit prüfen, Meldung loggen, bei Hardlimit E-Mail senden | Wird von anderen Modulen importiert | alle | ✅ `tests/test_alarm.py` |
+| `src/client/monitoring.py` | Plattenplatz und Prozessanzahl über den Sammler messen und ans Alarmsystem geben | `python monitoring.py --help` (Kompatibilitätsaufruf) | alle | ✅ `tests/test_monitoring.py` |
 | `festplatten_schwellenwerte.py` | Kleines Beispiel: Festplatte mit festen Limits (80/90 %) prüfen | `python festplatten_schwellenwerte.py` | nur Windows (nutzt Standardpfad `C:/`) | ❌ |
-| `BenutzerAuslesen.py` | Angemeldete Benutzer überwachen, An- und Abmeldungen loggen; läuft als Hintergrundprozess | `python BenutzerAuslesen.py` / `--stop` / `--logdatei` | Windows und Linux | ✅ `tests/test_benutzerauslesen.py` |
-| `KerneAuslesen.py` | Anzahl physischer und logischer CPU-Kerne ausgeben und loggen | `python KerneAuslesen.py` | nur Windows (Logpfad) | ❌ |
+| `src/client/BenutzerAuslesen.py` | Angemeldete Benutzer überwachen, An- und Abmeldungen loggen; läuft als Hintergrundprozess | `python src/client/BenutzerAuslesen.py` / `--stop` / `--logdatei` | Windows und Linux | ✅ `tests/test_benutzerauslesen.py` |
+| `src/client/KerneAuslesen.py` | Anzahl physischer und logischer CPU-Kerne bei Aufruf ausgeben und in benutzerbezogener Logdatei protokollieren | `python src/client/KerneAuslesen.py` | Windows und Linux | ✅ `tests/test_kerne_auslesen.py` |
 | `system.py` | Systeminfos ausgeben: OS, CPU, RAM, Festplatte, Akku | `python system.py` | alle | ❌ |
-| `src/client/aktivitaetszeit.py` | Startzeit und bisherige Laufzeit des Geräts ausgeben | `python src/client/aktivitaetszeit.py` | alle (über `psutil`) | ✅ `tests/test_aktivitaetszeit.py` |
-| `src/client/temperatur_auslesen.py` | CPU- und GPU-Temperatursensoren über PyLibreHardwareMonitor auslesen; erhöhte PowerShell bleibt unsichtbar, UAC-Abfrage sichtbar; Messwerte erscheinen im ursprünglichen Terminal | `python src/client/temperatur_auslesen.py` | Windows | ✅ `tests/test_temperatur_auslesen.py` |
-| `src/client/mowato.py` | Sammelt alle geplanten lokalen Messwerte; kann unter Windows eine erhöhte, fensterlose geplante Aufgabe einrichten, die nach der Benutzeranmeldung jede Minute dieselbe JSON-Datei mit dem neuesten Stand überschreibt | `python src/client/mowato.py --install-autostart` | alle; Temperatur je nach Sensorunterstützung | ✅ `tests/test_mowato.py` |
+| `src/client/aktivitaetszeit.py` | Berechnet die Laufzeit und formatiert eine Zeitdauer; wird vom Sammler verwendet | Wird importiert | alle (über `psutil`) | ✅ `tests/test_aktivitaetszeit.py` |
+| `src/client/sammler.py` | Erfasst System-, Festplatten-, Prozess-, Benutzer- und Uptime-Messwerte; koordiniert Temperaturmessung | Wird von `mowato.py` und `monitoring.py` importiert | alle | ✅ `tests/test_sammler.py` |
+| `src/client/temperatur_auslesen.py` | Erfasst Core- und Hotspot-Temperaturen; kapselt PSUtil- bzw. LibreHardwareMonitor-Sensoren | `python src/client/temperatur_auslesen.py` | Windows und Linux, abhängig von Sensoren | ✅ `tests/test_temperatur_auslesen.py` |
+| `src/client/json_speicher.py` | Ermittelt den Standardpfad und überschreibt die aktuelle JSON-Datei atomar | Wird importiert | Windows und Linux | ✅ `tests/test_json_speicher.py` |
+| `src/client/windows_aufgabe.py` | Kapselt UAC, fensterlosen Interpreter und Windows-Aufgabenplanung | Wird importiert | Windows | ✅ `tests/test_windows_aufgabe.py` |
+| `src/client/mowato.py` | CLI und Ablaufsteuerung für einmalige Messung, Anzeige, JSON-Ausgabe und Autostart | `python src/client/mowato.py --help` | Windows und Linux | ✅ `tests/test_mowato.py` |
+| `script-1.py` | Leere Datei | – | – | – |
+| `experimente/mailtest.py` | Testet den Mailversand gegen einen lokalen SMTP-Testserver (Port 1025) | siehe unten | alle | – |
 
 Die aktuelle JSON-Datei liegt standardmäßig unter
 `%LOCALAPPDATA%\MoWaTo\messwerte.json`. `--install-autostart` richtet die
@@ -44,8 +54,6 @@ Windows-Aufgabe ein und startet sie sofort. Die Aufgabe läuft mit höchsten
 Rechten, benötigt beim Einrichten eine einmalige UAC-Bestätigung und wird bei
 jedem Benutzer-Login aktiv; sie startet danach jede Minute einen kurzen
 Messlauf. Die JSON-Datei wird überschrieben, es entsteht keine Messhistorie.
-| `script-1.py` | Leere Datei | – | – | – |
-| `experimente/mailtest.py` | Testet den Mailversand gegen einen lokalen SMTP-Testserver (Port 1025) | siehe unten | alle | – |
 
 ### Alarmstufen in `alarm.py`
 

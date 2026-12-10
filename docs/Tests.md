@@ -17,11 +17,16 @@ python -m pytest -k hardlimit                        # nur Tests mit "hardlimit"
 
 ```text
 tests/
-├── test_alarm.py        Tests für alarm.py
-├── test_monitoring.py   Tests für monitoring.py
-├── backend/             (geplant)
-├── client/              (geplant)
-└── frontend/            (geplant)
+├── test_aktivitaetszeit.py
+├── test_alarm.py
+├── test_benutzerauslesen.py
+├── test_json_speicher.py
+├── test_kerne_auslesen.py
+├── test_monitoring.py
+├── test_mowato.py
+├── test_sammler.py
+├── test_temperatur_auslesen.py
+└── test_windows_aufgabe.py
 ```
 
 Regel: Zu `modulname.py` gehört `tests/test_modulname.py`. Testfunktionen

@@ -1,139 +1,144 @@
-"""Liest CPU- und GPU-Temperaturen mit LibreHardwareMonitor aus."""
+"""Erfasst Temperaturwerte ueber psutil oder LibreHardwareMonitor."""
 
-import base64
-import ctypes
+import argparse
+import importlib.util
+import json
 import os
-import shutil
+import subprocess
 import sys
-import tempfile
-import time
 
-def administrator_rechte_ermitteln():
-    """Prüft unter Windows, ob das Skript mit Administratorrechten läuft."""
-    if os.name != "nt":
-        return False
-    return bool(ctypes.windll.shell32.IsUserAnAdmin())
+import psutil
 
-
-def powershell_erhoehung_noetig():
-    """Prüft, ob das Skript eine erhöhte PowerShell starten muss."""
-    return os.name == "nt" and not administrator_rechte_ermitteln()
+if __package__:
+    from . import windows_aufgabe
+else:
+    import windows_aufgabe
 
 
-def powershell_mit_admin_starten(
-    skript_datei=None,
-    skript_argumente=None,
-):
-    """Liest die Ausgabe aus einer erhöhten PowerShell zurück."""
-    powershell = shutil.which("powershell.exe")
-    if powershell is None:
-        raise FileNotFoundError("Windows PowerShell wurde nicht gefunden.")
-
-    skript_datei = (
-        os.path.abspath(__file__) if skript_datei is None else skript_datei
-    )
-    skript_argumente = (
-        list(sys.argv[1:])
-        if skript_argumente is None
-        else list(skript_argumente)
-    )
-    aufruf = [sys.executable, skript_datei, *skript_argumente]
-    powershell_aufruf = "& " + " ".join(
-        "'" + argument.replace("'", "''") + "'"
-        for argument in aufruf
-    )
-    datei_nr, temporaere_datei = tempfile.mkstemp(
-        prefix="mowato-temperatur-",
-        suffix=".tmp",
-    )
-    os.close(datei_nr)
-    ergebnis_datei = temporaere_datei + ".bereit"
-    temporaere_datei_ps = temporaere_datei.replace("'", "''")
-    ergebnis_datei_ps = ergebnis_datei.replace("'", "''")
-    powershell_skript = (
-        f"$ausgabe = ({powershell_aufruf} 2>&1 | Out-String)\n"
-        "$exitCode = $LASTEXITCODE\n"
-        '$inhalt = $ausgabe + "`n__MOWATO_EXIT_CODE__=" + $exitCode\n'
-        f"Set-Content -LiteralPath '{temporaere_datei_ps}' "
-        "-Value $inhalt -Encoding UTF8\n"
-        f"Move-Item -LiteralPath '{temporaere_datei_ps}' "
-        f"-Destination '{ergebnis_datei_ps}'\n"
-    )
-    kodiertes_skript = base64.b64encode(
-        powershell_skript.encode("utf-16le")
-    ).decode("ascii")
-    parameter = f"-EncodedCommand {kodiertes_skript}"
-    arbeitsordner = os.path.dirname(os.path.abspath(__file__))
-
-    try:
-        ergebnis = ctypes.windll.shell32.ShellExecuteW(
-            None,
-            "runas",
-            powershell,
-            parameter,
-            arbeitsordner,
-            0,
-        )
-        if ergebnis <= 32:
-            raise OSError(
-                f"Die erhöhte PowerShell konnte nicht gestartet werden "
-                f"(ShellExecuteW-Fehler {ergebnis})."
-            )
-
-        zeitlimit = time.monotonic() + 120
-        while time.monotonic() < zeitlimit:
-            if os.path.exists(ergebnis_datei):
-                with open(ergebnis_datei, "r", encoding="utf-8-sig") as datei:
-                    inhalt = datei.read()
-
-                markierung = "__MOWATO_EXIT_CODE__="
-                if markierung not in inhalt:
-                    raise OSError("Die Ausgabe aus PowerShell ist unvollständig.")
-
-                ausgabe, exit_code = inhalt.rsplit(markierung, 1)
-                return ausgabe.rstrip(), int(exit_code.strip())
-
-            time.sleep(0.1)
-
-        raise TimeoutError(
-            "Die erhöhte PowerShell hat innerhalb von 120 Sekunden "
-            "keine Ausgabe geliefert."
-        )
-    finally:
-        for dateipfad in (temporaere_datei, ergebnis_datei):
-            if os.path.exists(dateipfad):
-                try:
-                    os.remove(dateipfad)
-                except OSError as fehler:
-                    print(
-                        f"Temporäre Ausgabedatei konnte nicht entfernt "
-                        f"werden: {fehler}"
-                    )
+def temperatur_sensor_ist_relevant(sensor_name):
+    """Prueft, ob ein Sensor ein Core- oder Hotspot-Wert ist."""
+    name = sensor_name.casefold().replace(" ", "")
+    return "core" in name or "hotspot" in name
 
 
 def temperatur_sensoren_ermitteln(hardware_daten):
-    """Liefert alle Temperaturwerte eines Geräts mit Hardware- und Sensornamen."""
+    """Liefert Temperaturwerte eines Geraets mit Hardware- und Sensornamen."""
     ergebnisse = []
-
     for hardware_name, sensordaten in hardware_daten.items():
         temperaturdaten = sensordaten.get("Temperature", {})
         for sensor_name, temperatur in temperaturdaten.items():
-            if isinstance(temperatur, (int, float)):
+            if (
+                isinstance(temperatur, (int, float))
+                and temperatur_sensor_ist_relevant(sensor_name)
+            ):
                 ergebnisse.append((hardware_name, sensor_name, temperatur))
-
     return ergebnisse
 
 
 def temperaturen_ermitteln(computer):
-    """Liest die Temperatur-Sensoren für CPU und GPU aus."""
+    """Liest Core- und Hotspot-Sensoren von CPU und GPU aus."""
     return {
         "CPU": temperatur_sensoren_ermitteln(computer.cpu),
         "GPU": temperatur_sensoren_ermitteln(computer.gpu),
     }
 
 
+def _temperaturdaten_fuer_windows():
+    """Ermittelt Temperaturwerte mit LibreHardwareMonitor unter Windows."""
+    if importlib.util.find_spec("PyLibreHardwareMonitor") is None:
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pip",
+                "install",
+                "PyLibreHardwareMonitor",
+            ],
+            check=True,
+        )
+
+    from PyLibreHardwareMonitor import Computer
+
+    rechner = Computer(IsCpuEnabled=True, IsGpuEnabled=True)
+    ergebnisse = []
+    for geraet, sensoren in temperaturen_ermitteln(rechner).items():
+        for hardware, sensorname, temperatur in sensoren:
+            ergebnisse.append({
+                "geraet": geraet,
+                "hardware": hardware,
+                "sensor": sensorname,
+                "temperatur_celsius": temperatur,
+            })
+    return ergebnisse
+
+
+def _temperaturdaten_fuer_psutil():
+    """Ermittelt verfuegbare Temperaturwerte ueber psutil."""
+    try:
+        sensorgruppen = psutil.sensors_temperatures()
+    except (AttributeError, NotImplementedError):
+        sensorgruppen = {}
+
+    ergebnisse = []
+    for geraet, sensoren in sensorgruppen.items():
+        for messwert in sensoren:
+            sensorname = messwert.label or geraet
+            if (
+                messwert.current is not None
+                and temperatur_sensor_ist_relevant(sensorname)
+            ):
+                ergebnisse.append({
+                    "geraet": geraet,
+                    "sensor": sensorname,
+                    "temperatur_celsius": messwert.current,
+                })
+    return ergebnisse
+
+
+def temperaturwerte_ermitteln():
+    """Erfasst Temperaturwerte; unter Windows bei Bedarf mit Administratorrechten."""
+    if os.name == "nt" and windows_aufgabe.powershell_erhoehung_noetig():
+        try:
+            ausgabe, exit_code = windows_aufgabe.powershell_mit_admin_starten(
+                __file__,
+                ["--json"],
+            )
+            if exit_code != 0:
+                raise OSError(
+                    "Erhoehte Temperaturmessung endete mit Code "
+                    f"{exit_code}: {ausgabe}"
+                )
+            return json.loads(ausgabe)
+        except (OSError, TimeoutError, json.JSONDecodeError) as fehler:
+            return {
+                "status": "nicht_verfuegbar",
+                "werte": [],
+                "hinweis": f"Erhoehte Temperaturmessung fehlgeschlagen: {fehler}",
+            }
+
+    try:
+        if os.name == "nt":
+            werte = _temperaturdaten_fuer_windows()
+        else:
+            werte = _temperaturdaten_fuer_psutil()
+    except (ImportError, OSError, subprocess.CalledProcessError) as fehler:
+        return {
+            "status": "nicht_verfuegbar",
+            "werte": [],
+            "hinweis": f"Temperaturmessung fehlgeschlagen: {fehler}",
+        }
+
+    if werte:
+        return {"status": "verfuegbar", "werte": werte}
+    return {
+        "status": "nicht_verfuegbar",
+        "werte": [],
+        "hinweis": "Keine Core- oder Hotspot-Temperatursensoren gemeldet.",
+    }
+
+
 def temperaturausgabe_erstellen(temperaturen, als_administrator=False):
-    """Formatiert Temperaturwerte für die Anzeige im Terminal."""
+    """Formatiert Temperaturwerte fuer die Anzeige im Terminal."""
     zeilen = []
     for geraet, sensoren in temperaturen.items():
         zeilen.append(f"{geraet}:")
@@ -143,55 +148,58 @@ def temperaturausgabe_erstellen(temperaturen, als_administrator=False):
                     f"  {hardware_name} - {sensor_name}: {temperatur:.1f} C"
                 )
         elif geraet == "CPU":
-            if als_administrator:
-                zeilen.append(
-                    "  Keine CPU-Temperaturwerte erhalten, obwohl das Skript "
-                    "als Administrator läuft. Prüfe, ob LibreHardwareMonitor "
-                    "selbst einen CPU-Wert anzeigt."
-                )
-            else:
-                zeilen.append(
-                    "  Keine CPU-Temperaturwerte erhalten. Starte PowerShell "
-                    "als Administrator."
-                )
+            hinweis = (
+                "obwohl das Skript als Administrator läuft. Prüfe, ob "
+                "LibreHardwareMonitor selbst einen CPU-Wert anzeigt."
+                if als_administrator
+                else "Starte PowerShell als Administrator."
+            )
+            zeilen.append(f"  Keine CPU-Temperaturwerte erhalten. {hinweis}")
         else:
             zeilen.append(f"  Keine {geraet}-Temperaturwerte gemeldet.")
-
     return "\n".join(zeilen)
 
 
-def main():
-    """Liest CPU- und GPU-Temperaturen aus und gibt sie im Terminal aus."""
-    if powershell_erhoehung_noetig():
-        try:
-            ausgabe, exit_code = powershell_mit_admin_starten()
-        except OSError as fehler:
-            print(f"PowerShell konnte nicht erhöht gestartet werden: {fehler}")
-            return 1
-        if ausgabe:
-            print(ausgabe)
-        return exit_code
+def _temperaturdaten_fuer_ausgabe(messwerte):
+    """Gruppiert normalisierte Temperaturwerte fuer die Terminalausgabe."""
+    ergebnis = {"CPU": [], "GPU": []}
+    for wert in messwerte["werte"]:
+        geraet = wert["geraet"]
+        if geraet in ergebnis:
+            ergebnis[geraet].append((
+                wert.get("hardware", geraet),
+                wert["sensor"],
+                wert["temperatur_celsius"],
+            ))
+    return ergebnis
 
-    from PyLibreHardwareMonitor import Computer
 
-    computer = Computer(IsCpuEnabled=True, IsGpuEnabled=True)
-    temperaturen = temperaturen_ermitteln(computer)
-
-    if not any(temperaturen.values()):
-        print(
-            "Keine CPU- oder GPU-Temperatursensoren gefunden. "
-            "Prüfe, ob LibreHardwareMonitor und die nötigen Berechtigungen "
-            "verfügbar sind."
-        )
-        return 1
-
-    print(
-        temperaturausgabe_erstellen(
-            temperaturen,
-            administrator_rechte_ermitteln(),
-        )
+def main(argumente=None):
+    """Gibt Temperaturdaten als JSON oder lesbaren Text aus."""
+    parser = argparse.ArgumentParser(
+        description="Liest Core- und Hotspot-Temperaturen von CPU und GPU.",
     )
-    return 0
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Temperaturdaten als JSON ausgeben",
+    )
+    parameter = parser.parse_args(argumente)
+    messwerte = temperaturwerte_ermitteln()
+
+    if parameter.json:
+        print(json.dumps(messwerte, ensure_ascii=False))
+    elif messwerte["werte"]:
+        print(temperaturausgabe_erstellen(
+            _temperaturdaten_fuer_ausgabe(messwerte),
+            windows_aufgabe.administrator_rechte_ermitteln(),
+        ))
+    else:
+        print(messwerte.get(
+            "hinweis",
+            "Keine CPU- oder GPU-Temperatursensoren gefunden.",
+        ))
+    return 0 if messwerte["werte"] else 1
 
 
 if __name__ == "__main__":

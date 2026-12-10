@@ -3,14 +3,17 @@
 import argparse
 import os
 
-import psutil
-
-from client.alarm import alarm_pruefen
+if __package__:
+    from .alarm import alarm_pruefen
+    from . import sammler
+else:
+    from alarm import alarm_pruefen
+    import sammler
 
 
 def plattenplatz_ermitteln(pfad="C:/"):
     """Ermittelt und gibt den Speicherplatz des Dateisystems am Pfad aus."""
-    speicher = psutil.disk_usage(pfad)
+    speicher = sammler.plattenplatz_ermitteln(pfad)
     gib = 1024**3
     print(f"Gesamtspeicher: {speicher.total / gib:.2f} GiB")
     print(f"Belegter Speicher: {speicher.used / gib:.2f} GiB")
@@ -21,7 +24,7 @@ def plattenplatz_ermitteln(pfad="C:/"):
 
 def prozessanzahl_ermitteln():
     """Ermittelt und gibt die Anzahl der laufenden Prozesse aus."""
-    anzahl = len(psutil.pids())
+    anzahl = sammler.prozessanzahl_ermitteln()
     print(f"Laufende Prozesse: {anzahl}")
     return anzahl
 

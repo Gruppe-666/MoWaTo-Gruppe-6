@@ -60,14 +60,18 @@ Alle Dokumente im Überblick: [docs/README.md](docs/README.md)
 ├── deploy/k3s/         (geplant) Deployment im K3s-Cluster
 ├── docs/               Projektdokumentation
 ├── experimente/        Ausprobierskripte, nicht Teil des Produkts
-├── src/                (geplant) Zielstruktur für client, backend, frontend
+├── src/
+│   ├── client/         Lokaler Monitoring-Agent
+│   ├── backend/        (geplant)
+│   └── frontend/       (geplant)
 ├── tests/              Automatische Tests (pytest)
 ├── *.py                Prototyp-Skripte im Hauptverzeichnis
 └── requirements.txt    Python-Abhängigkeiten
 ```
 
-Warum die Skripte noch im Hauptverzeichnis liegen, steht in
-[docs/Architektur.md](docs/Architektur.md#vorgeschlagene-verzeichnisstruktur).
+Die aktuelle Aufteilung des Clients steht in
+[docs/Architektur.md](docs/Architektur.md#client-paket). Einige historische
+Prototypen und Kompatibilitätsaufrufe liegen weiterhin im Hauptverzeichnis.
 
 ## Lizenz
 

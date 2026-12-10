@@ -15,7 +15,11 @@ def test_plattenplatz_ermitteln_uses_requested_path(monkeypatch):
         paths.append(path)
         return expected
 
-    monkeypatch.setattr(monitoring.psutil, "disk_usage", fake_disk_usage)
+    monkeypatch.setattr(
+        monitoring.sammler.psutil,
+        "disk_usage",
+        fake_disk_usage,
+    )
 
     result = monitoring.plattenplatz_ermitteln("C:\\")
 
@@ -29,7 +33,7 @@ def test_plattenplatz_ermitteln_defaults_to_c_drive(monkeypatch, capsys):
     )
     paths = []
     monkeypatch.setattr(
-        monitoring.psutil,
+        monitoring.sammler.psutil,
         "disk_usage",
         lambda path: paths.append(path) or expected,
     )
@@ -46,7 +50,11 @@ def test_plattenplatz_ermitteln_defaults_to_c_drive(monkeypatch, capsys):
     )
 
 def test_prozessanzahl_ermitteln_zaehlt_pids(monkeypatch, capsys):
-    monkeypatch.setattr(monitoring.psutil, "pids", lambda: [1, 2, 3])
+    monkeypatch.setattr(
+        monitoring.sammler.psutil,
+        "pids",
+        lambda: [1, 2, 3],
+    )
 
     assert monitoring.prozessanzahl_ermitteln() == 3
     assert "3" in capsys.readouterr().out
@@ -54,7 +62,11 @@ def test_prozessanzahl_ermitteln_zaehlt_pids(monkeypatch, capsys):
 
 def test_plattenplatz_ueber_hardlimit_loest_log_und_mail_aus(monkeypatch, tmp_path):
     speicher = SimpleNamespace(total=1024**3, used=0, free=0, percent=95)
-    monkeypatch.setattr(monitoring.psutil, "disk_usage", lambda pfad: speicher)
+    monkeypatch.setattr(
+        monitoring.sammler.psutil,
+        "disk_usage",
+        lambda pfad: speicher,
+    )
     logdatei = tmp_path / "alarm.log"
     gesendet = []
 
@@ -69,7 +81,11 @@ def test_plattenplatz_ueber_hardlimit_loest_log_und_mail_aus(monkeypatch, tmp_pa
 
 
 def test_prozesse_unter_softlimit_schreiben_kein_log(monkeypatch, tmp_path):
-    monkeypatch.setattr(monitoring.psutil, "pids", lambda: list(range(10)))
+    monkeypatch.setattr(
+        monitoring.sammler.psutil,
+        "pids",
+        lambda: list(range(10)),
+    )
     logdatei = tmp_path / "alarm.log"
 
     stufe = monitoring.prozesse_pruefen(100, 200, logdatei=str(logdatei))
