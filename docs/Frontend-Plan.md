@@ -1,6 +1,7 @@
 # Frontend-Plan: erst mit Mock-Daten, später mit echten Daten
 
-Stand: Dezember 2026. **Geplant**, noch nicht umgesetzt.
+Stand: Dezember 2026. **In Arbeit:** Schritt 2 und 2b sind umgesetzt, siehe
+[Fortschritt](#fortschritt).
 
 Technik: Python mit serverseitig erzeugten Seiten, siehe
 [Entscheidung 0002](entscheidungen/0002-frontend-technologie.md). Ob Flask oder
@@ -166,6 +167,36 @@ flowchart LR
 ```
 
 Schritt 2 und 2b können parallel von verschiedenen Personen bearbeitet werden.
+
+### Fortschritt
+
+- [ ] 1 Entscheidung 0002 abstimmen (Team)
+- [x] 2 Mock-Daten und Datenquelle: `src/frontend/mockdaten.json`,
+      `src/frontend/datenquelle.py`
+- [x] 2b Status-Logik: `src/frontend/status.py`
+- [ ] 3 Übersicht (wartet auf Schritt 1 und auf Flask oder FastAPI)
+- [ ] 4 Hervorhebung
+- [ ] 5 Detailansicht
+- [ ] 6 Doku
+- [ ] 7 Echte Daten (nach M3)
+
+Festgelegt bei der Umsetzung von 2 und 2b:
+
+- `hole_clients()` liefert je Client `id`, `rechnername`, `betriebssystem` und
+  `letzte_messung`. Ohne Messungen ist `letzte_messung` gleich `None`.
+- `status_des_clients(None)` gibt `None` zurück (Anzeige z. B. „keine Daten“).
+- `ist_offline(None, jetzt)` gibt `True` zurück: Ein Client, der sich nie
+  gemeldet hat, hat keine aktuelle Meldung.
+- Genau `OFFLINE_NACH` alt zählt noch als online (wie `pruefe_wert`: erst
+  *über* der Grenze wird es kritisch).
+- Die Temperatur wird angezeigt, aber noch nicht bewertet, weil es für sie
+  keine Grenzwerte gibt.
+
+**Offen für Schritt 3:** Die Mock-Daten haben feste Zeitpunkte
+(10.12.2026). Läuft die Seite mit der echten aktuellen Zeit, wären alle
+Clients offline. Lösungsidee: Die Seite rechnet für Mock-Daten mit einem
+festen `jetzt`, oder die Mock-Datenquelle verschiebt alle Zeitpunkte so, dass
+die neueste Messung „gerade eben“ war.
 
 ## Issue-Texte
 

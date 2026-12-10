@@ -34,6 +34,25 @@ die noch nicht an das Alarmsystem angebunden sind.
 | `system.py` | Systeminfos ausgeben: OS, CPU, RAM, Festplatte, Akku | `python system.py` | alle | ❌ |
 | `script-1.py` | Leere Datei | – | – | – |
 | `experimente/mailtest.py` | Testet den Mailversand gegen einen lokalen SMTP-Testserver (Port 1025) | siehe unten | alle | – |
+| `src/frontend/datenquelle.py` | `MockDatenquelle`: liefert dem Frontend Clients und Messungen aus `mockdaten.json` (`hole_clients()`, `hole_verlauf(client_id)`) | Wird vom Frontend importiert | alle | ✅ `tests/frontend/test_datenquelle.py` |
+| `src/frontend/mockdaten.json` | Erfundene Clients und Messungen, enthält alle Testfälle aus dem [Frontend-Plan](Frontend-Plan.md#fälle-die-in-den-mock-daten-vorkommen-müssen) | – | – | ✅ geprüft in `tests/frontend/test_status.py` |
+| `src/frontend/status.py` | Status je Messung und Client berechnen (über `pruefe_wert()` aus `alarm.py`), offline erkennen; vorläufige Grenzwerte | Wird vom Frontend importiert | alle | ✅ `tests/frontend/test_status.py` |
+
+### Frontend (in Arbeit)
+
+Das Frontend wird nach dem [Frontend-Plan](Frontend-Plan.md) gebaut. Es gibt
+bisher nur die Teile, die nicht vom Web-Framework abhängen: Datenquelle und
+Status-Logik. Eine Seite, die man im Browser öffnen kann, gibt es noch nicht.
+
+```mermaid
+flowchart LR
+    ST[src/frontend/status.py] --> AL[alarm.py<br/>pruefe_wert]
+    DQ[src/frontend/datenquelle.py] -->|liest| MD[(mockdaten.json)]
+```
+
+Mock-Daten ändern: `src/frontend/mockdaten.json` bearbeiten und danach
+`python -m pytest tests/frontend` ausführen. Ein Test prüft, dass weiterhin
+alle Fälle aus dem Plan vorkommen.
 
 ### Alarmstufen in `alarm.py`
 
