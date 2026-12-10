@@ -1,5 +1,5 @@
 ﻿from monitoring import plattenplatz_ermitteln
-from alarm import alarm_pruefen
+from client.alarm import alarm_pruefen
 
 SOFTLIMIT = 80
 HARDLIMIT = 90

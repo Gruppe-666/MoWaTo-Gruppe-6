@@ -52,7 +52,7 @@ Der Agent soll unter **Windows und Linux** laufen. Begründung und Folgen:
 | CPU-Auslastung | Auslastung in % | `system.py` (nur Ausgabe) |
 | RAM-Auslastung | Belegter Arbeitsspeicher in % | `system.py` (nur Ausgabe) |
 | CPU-Kerne | Physische und logische Kerne (Geräteinfo) | `system.py`, `KerneAuslesen.py` |
-| Angemeldete Benutzer | Wer ist angemeldet, An- und Abmeldungen | `BenutzerAuslesen.py` (nur Windows) |
+| Angemeldete Benutzer | Wer ist angemeldet, An- und Abmeldungen | `BenutzerAuslesen.py` (Windows und Linux) |
 | Ressourcenintensive Prozesse | Die Prozesse mit der höchsten CPU- oder RAM-Last | noch nicht vorhanden |
 | Uptime | Wie lange der Rechner schon läuft | (Vorhanden mit test) | aktivitaetszeit.py
 | Temperatur | CPU-/Systemtemperatur, sofern der Rechner sie liefert | vorhanden mit test | temperaturauslesen.py

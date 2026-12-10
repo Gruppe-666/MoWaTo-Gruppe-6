@@ -24,6 +24,14 @@ pip install -r requirements.txt
 python -m pytest
 ```
 
+Alle geplanten lokalen Messwerte können gemeinsam als JSON ausgegeben werden:
+
+```bash
+python src/client/mowato.py --format json
+```
+
+Für eine lesbare Terminalansicht kann `--format lesbar` verwendet werden.
+
 Ausführliche Anleitung: [docs/Einstieg.md](docs/Einstieg.md)
 
 ## Dokumentation

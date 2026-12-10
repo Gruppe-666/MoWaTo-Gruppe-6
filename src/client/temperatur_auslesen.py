@@ -8,9 +8,6 @@ import sys
 import tempfile
 import time
 
-from PyLibreHardwareMonitor import Computer
-
-
 def administrator_rechte_ermitteln():
     """Prüft unter Windows, ob das Skript mit Administratorrechten läuft."""
     if os.name != "nt":
@@ -23,13 +20,24 @@ def powershell_erhoehung_noetig():
     return os.name == "nt" and not administrator_rechte_ermitteln()
 
 
-def powershell_mit_admin_starten():
+def powershell_mit_admin_starten(
+    skript_datei=None,
+    skript_argumente=None,
+):
     """Liest die Ausgabe aus einer erhöhten PowerShell zurück."""
     powershell = shutil.which("powershell.exe")
     if powershell is None:
         raise FileNotFoundError("Windows PowerShell wurde nicht gefunden.")
 
-    aufruf = [sys.executable, os.path.abspath(__file__), *sys.argv[1:]]
+    skript_datei = (
+        os.path.abspath(__file__) if skript_datei is None else skript_datei
+    )
+    skript_argumente = (
+        list(sys.argv[1:])
+        if skript_argumente is None
+        else list(skript_argumente)
+    )
+    aufruf = [sys.executable, skript_datei, *skript_argumente]
     powershell_aufruf = "& " + " ".join(
         "'" + argument.replace("'", "''") + "'"
         for argument in aufruf
@@ -163,6 +171,8 @@ def main():
         if ausgabe:
             print(ausgabe)
         return exit_code
+
+    from PyLibreHardwareMonitor import Computer
 
     computer = Computer(IsCpuEnabled=True, IsGpuEnabled=True)
     temperaturen = temperaturen_ermitteln(computer)

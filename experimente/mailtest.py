@@ -1,4 +1,4 @@
-from alarm import sende_email
+from client.alarm import sende_email
 
 einstellungen = {
     "server": "localhost",

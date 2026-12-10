@@ -134,3 +134,5 @@ def test_exit_code_der_erhoehten_messung_wird_weitergegeben(monkeypatch, capsys)
 
     assert temperatur_modul.main() == 1
     assert "Sensorfehler" in capsys.readouterr().out
+
+

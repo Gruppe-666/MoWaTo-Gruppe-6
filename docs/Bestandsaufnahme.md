@@ -14,7 +14,7 @@ flowchart LR
     AL -.->|bei Hardlimit| SMTP[SMTP-Server]
     MT[experimente/mailtest.py] --> AL
 
-    BA[BenutzerAuslesen.py] -->|schreibt| L1[(C:\Logs\benutzer.log)]
+    BA[BenutzerAuslesen.py] -->|schreibt| L1[(benutzer.log)]
     KA[KerneAuslesen.py] -->|schreibt| L2[(C:\Logs\kerne.log)]
     SY[system.py] -->|gibt aus| T[Terminal]
     AZ[src/client/aktivitaetszeit.py] -->|gibt aus| T
@@ -31,11 +31,19 @@ die noch nicht an das Alarmsystem angebunden sind.
 | `alarm.py` | Zweistufiges Alarmsystem: Wert gegen Soft- und Hardlimit prüfen, Meldung loggen, bei Hardlimit E-Mail senden | Wird von anderen Modulen importiert | alle | ✅ `tests/test_alarm.py` |
 | `monitoring.py` | Plattenplatz und Prozessanzahl messen und ans Alarmsystem geben; Kommandozeilenparameter | `python monitoring.py --help` | alle | ✅ `tests/test_monitoring.py` |
 | `festplatten_schwellenwerte.py` | Kleines Beispiel: Festplatte mit festen Limits (80/90 %) prüfen | `python festplatten_schwellenwerte.py` | nur Windows (nutzt Standardpfad `C:/`) | ❌ |
-| `BenutzerAuslesen.py` | Angemeldete Benutzer überwachen, An- und Abmeldungen loggen; läuft als Hintergrundprozess | `python BenutzerAuslesen.py` / `--stop` | nur Windows | ❌ |
+| `BenutzerAuslesen.py` | Angemeldete Benutzer überwachen, An- und Abmeldungen loggen; läuft als Hintergrundprozess | `python BenutzerAuslesen.py` / `--stop` / `--logdatei` | Windows und Linux | ✅ `tests/test_benutzerauslesen.py` |
 | `KerneAuslesen.py` | Anzahl physischer und logischer CPU-Kerne ausgeben und loggen | `python KerneAuslesen.py` | nur Windows (Logpfad) | ❌ |
 | `system.py` | Systeminfos ausgeben: OS, CPU, RAM, Festplatte, Akku | `python system.py` | alle | ❌ |
 | `src/client/aktivitaetszeit.py` | Startzeit und bisherige Laufzeit des Geräts ausgeben | `python src/client/aktivitaetszeit.py` | alle (über `psutil`) | ✅ `tests/test_aktivitaetszeit.py` |
 | `src/client/temperatur_auslesen.py` | CPU- und GPU-Temperatursensoren über PyLibreHardwareMonitor auslesen; erhöhte PowerShell bleibt unsichtbar, UAC-Abfrage sichtbar; Messwerte erscheinen im ursprünglichen Terminal | `python src/client/temperatur_auslesen.py` | Windows | ✅ `tests/test_temperatur_auslesen.py` |
+| `src/client/mowato.py` | Sammelt alle geplanten lokalen Messwerte; kann unter Windows eine erhöhte, fensterlose geplante Aufgabe einrichten, die nach der Benutzeranmeldung jede Minute dieselbe JSON-Datei mit dem neuesten Stand überschreibt | `python src/client/mowato.py --install-autostart` | alle; Temperatur je nach Sensorunterstützung | ✅ `tests/test_mowato.py` |
+
+Die aktuelle JSON-Datei liegt standardmäßig unter
+`%LOCALAPPDATA%\MoWaTo\messwerte.json`. `--install-autostart` richtet die
+Windows-Aufgabe ein und startet sie sofort. Die Aufgabe läuft mit höchsten
+Rechten, benötigt beim Einrichten eine einmalige UAC-Bestätigung und wird bei
+jedem Benutzer-Login aktiv; sie startet danach jede Minute einen kurzen
+Messlauf. Die JSON-Datei wird überschrieben, es entsteht keine Messhistorie.
 | `script-1.py` | Leere Datei | – | – | – |
 | `experimente/mailtest.py` | Testet den Mailversand gegen einen lokalen SMTP-Testserver (Port 1025) | siehe unten | alle | – |
 
@@ -86,13 +94,10 @@ Diese Punkte sind beim Durchsehen aufgefallen. Sie eignen sich gut als Issues.
 Bitte abhaken bzw. entfernen, wenn erledigt.
 
 - [ ] `script-1.py` ist leer: löschen oder mit Inhalt füllen.
-- [ ] `BenutzerAuslesen.py` und `KerneAuslesen.py` schreiben fest nach
-      `C:\Logs` und laufen deshalb nur unter Windows. `BenutzerAuslesen.py`
-      nutzt außerdem `taskkill` und Windows-Prozessflags. Ziel ist Windows
-      und Linux. Der Logpfad sollte
-      einstellbar sein.
-- [ ] `KerneAuslesen.py` und `BenutzerAuslesen.py` legen den Log-Ordner schon
-      beim Import an, nicht erst beim Ausführen. Das erschwert Tests.
+- [ ] `KerneAuslesen.py` schreibt fest nach `C:\Logs` und legt den Log-Ordner
+      schon beim Import an. Das hindert Linux und erschwert Tests.
+- [ ] `KerneAuslesen.py` legt den Log-Ordner schon beim Import an, nicht erst
+      beim Ausführen. Das erschwert Tests.
 - [ ] `festplatten_schwellenwerte.py` führt beim Import sofort eine Messung aus
       (kein `if __name__ == "__main__":`).
 - [ ] `plattenplatz_ermitteln()` in `monitoring.py` hat `C:/` als Standardpfad,
@@ -100,7 +105,7 @@ Bitte abhaken bzw. entfernen, wenn erledigt.
       beiden sollten zusammenpassen.
 - [ ] `system.py` und `KerneAuslesen.py` lesen teilweise dieselben Werte aus
       (CPU-Kerne). Klären, welches Skript wofür zuständig ist.
-- [ ] Für `system.py`, `KerneAuslesen.py`, `BenutzerAuslesen.py` und
+- [ ] Für `system.py`, `KerneAuslesen.py` und
       `festplatten_schwellenwerte.py` gibt es keine Tests.
 - [ ] Nicht alle Funktionen haben Docstrings.
 - [ ] `verteilungsdiagramm.md` liegt im Hauptverzeichnis statt in `docs/`.
