@@ -2,12 +2,18 @@
 
 import argparse
 import os
+import platform
+import time
 from datetime import datetime
 from pathlib import Path
 
 import psutil
 
 from alarm import alarm_pruefen
+from BenutzerAuslesen import (
+    logpfad_konfigurieren,
+    eingeloggte_nutzer_ermitteln
+)
 
 
 def plattenplatz_ermitteln(pfad="C:/"):
@@ -66,13 +72,39 @@ def prozesse_pruefen(softlimit, hardlimit, *, messdaten_logdatei=None, **alarm_o
                          "Anzahl laufender Prozesse", **alarm_optionen)
 
 
+def systemdaten_speichern(logdatei):
+    """Erfasst und speichert CPU-, RAM- und Systeminformationen."""
+    ram = psutil.virtual_memory()
+    akku = psutil.sensors_battery()
+    gib = 1024**3
+
+    daten = [
+        f"Betriebssystem: {platform.system()} {platform.release()}",
+        f"Prozessor: {platform.processor() or platform.machine()}",
+        f"Physische CPU-Kerne: {psutil.cpu_count(logical=False)}",
+        f"Logische CPU-Kerne: {psutil.cpu_count(logical=True)}",
+        f"CPU-Auslastung: {psutil.cpu_percent(interval=1)}%",
+        f"RAM Gesamt: {ram.total / gib:.2f} GiB",
+        f"RAM Verfuegbar: {ram.available / gib:.2f} GiB",
+        f"RAM Auslastung: {ram.percent}%"
+    ]
+
+    if akku is not None:
+        daten.append(f"Akkustand: {akku.percent}%")
+        daten.append(f"Netzteil angeschlossen: {akku.power_plugged}")
+
+    for meldung in daten:
+        print(meldung)
+        messdaten_speichern(meldung, logdatei)
+
+
 def lese_parameter(argumente=None):
     """Definiert die Kommandozeilenparameter (Hilfe mit -h oder --help)."""
     parser = argparse.ArgumentParser(
         description="Überwacht Plattenplatz und Prozessanzahl. Bei Überschreitung "
                     "des Softlimits gibt es Warnung und Logeintrag, bei "
                     "Überschreitung des Hardlimits zusätzlich eine E-Mail.")
-    parser.add_argument("--check", choices=["disk", "processes", "all"],
+    parser.add_argument("--check", choices=["disk", "processes", "users", "system", "all"],
                         default="all", help="Was geprüft wird (Standard: all)")
     parser.add_argument("--pfad", default=os.path.abspath(os.sep),
                         help="Pfad des Dateisystems für den Plattenplatz")
@@ -96,7 +128,25 @@ def lese_parameter(argumente=None):
     parser.add_argument("--mail-port", type=int, default=25, help="SMTP-Port")
     parser.add_argument("--kein-tls", action="store_true",
                         help="STARTTLS abschalten (z. B. für lokalen Testserver)")
-    return parser.parse_args(argumente)
+    parser.add_argument("--intervall", type=int,
+                        help="Messintervall in Sekunden")
+    parser.add_argument("--durchlaeufe", type=int,
+                        help="Anzahl der Messdurchlaeufe")
+    parser.add_argument("--nutzer-logordner", default="logs",
+                        help="Speicherort der Nutzer-Logs")
+
+    parameter = parser.parse_args(argumente)
+
+    if parameter.intervall is not None and parameter.intervall < 1:
+        parser.error("Das Intervall muss positiv sein.")
+
+    if parameter.durchlaeufe is not None:
+        if parameter.durchlaeufe < 1:
+            parser.error("Mindestens ein Durchlauf erforderlich.")
+        if parameter.durchlaeufe > 1 and parameter.intervall is None:
+            parser.error("Mehrere Durchlaeufe benoetigen ein Intervall.")
+
+    return parameter
 
 
 def baue_mail_einstellungen(parameter):
@@ -112,20 +162,62 @@ def baue_mail_einstellungen(parameter):
     }
 
 
-def main(argumente=None):
-    """Führt die per Parameter gewählten Prüfungen aus."""
-    parameter = lese_parameter(argumente)
+def pruefungen_ausfuehren(parameter):
+    """Fuehrt alle ausgewaehlten Monitoring-Pruefungen aus."""
     optionen = {
         "logdatei": parameter.logdatei,
         "messdaten_logdatei": parameter.messdaten_logdatei,
         "mail_einstellungen": baue_mail_einstellungen(parameter),
     }
+
     if parameter.check in ("disk", "all"):
-        plattenplatz_pruefen(parameter.disk_soft, parameter.disk_hard,
-                             parameter.pfad, **optionen)
+        plattenplatz_pruefen(
+            parameter.disk_soft,
+            parameter.disk_hard,
+            parameter.pfad,
+            **optionen
+        )
+
     if parameter.check in ("processes", "all"):
-        prozesse_pruefen(parameter.processes_soft, parameter.processes_hard,
-                         **optionen)
+        prozesse_pruefen(
+            parameter.processes_soft,
+            parameter.processes_hard,
+            **optionen
+        )
+
+    if parameter.check in ("users", "all"):
+        eingeloggte_nutzer_ermitteln()
+
+    if parameter.check in ("system", "all"):
+        systemdaten_speichern(parameter.messdaten_logdatei)
+
+
+def main(argumente=None):
+    """Startet einmalige oder regelmaessige Messungen."""
+    parameter = lese_parameter(argumente)
+
+    if parameter.check in ("users", "all"):
+        logpfad_konfigurieren(parameter.nutzer_logordner)
+
+    durchlauf = 0
+
+    try:
+        while True:
+            pruefungen_ausfuehren(parameter)
+            durchlauf += 1
+            print(f"Messdurchlauf {durchlauf} abgeschlossen.")
+
+            if parameter.intervall is None:
+                break
+
+            if (parameter.durchlaeufe is not None
+                    and durchlauf >= parameter.durchlaeufe):
+                break
+
+            time.sleep(parameter.intervall)
+
+    except KeyboardInterrupt:
+        print("Monitoring beendet.")
 
 
 if __name__ == "__main__":
