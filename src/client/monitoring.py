@@ -2,21 +2,21 @@
 
 import argparse
 import os
-import platform
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
-
-import psutil
 
 if __package__:
     from . import sammler
     from .alarm import alarm_pruefen
     from .BenutzerAuslesen import eingeloggte_nutzer_ermitteln, konfiguriere_logger
+    from .pfade import logordner_standard
 else:
     import sammler
     from alarm import alarm_pruefen
     from BenutzerAuslesen import eingeloggte_nutzer_ermitteln, konfiguriere_logger
+    from pfade import logordner_standard
 
 
 def plattenplatz_ermitteln(pfad="C:/"):
@@ -76,25 +76,26 @@ def prozesse_pruefen(softlimit, hardlimit, *, messdaten_logdatei=None, **alarm_o
 
 
 def systemdaten_speichern(logdatei):
-    """Erfasst und speichert CPU-, RAM- und Systeminformationen."""
-    ram = psutil.virtual_memory()
-    akku = psutil.sensors_battery()
-    gib = 1024**3
+    """Holt CPU-, RAM- und Akkudaten vom Sammler und speichert sie im Log."""
+    system = sammler.systemdaten_ermitteln()
+    ram = system["ram"]
+    akku = sammler.akku_ermitteln()
 
     daten = [
-        f"Betriebssystem: {platform.system()} {platform.release()}",
-        f"Prozessor: {platform.processor() or platform.machine()}",
-        f"Physische CPU-Kerne: {psutil.cpu_count(logical=False)}",
-        f"Logische CPU-Kerne: {psutil.cpu_count(logical=True)}",
-        f"CPU-Auslastung: {psutil.cpu_percent(interval=1)}%",
-        f"RAM Gesamt: {ram.total / gib:.2f} GiB",
-        f"RAM Verfuegbar: {ram.available / gib:.2f} GiB",
-        f"RAM Auslastung: {ram.percent}%"
+        (f"Betriebssystem: {system['betriebssystem']} "
+         f"{system['betriebssystemversion']}"),
+        f"Prozessor: {system['prozessor'] or 'unbekannt'}",
+        f"Physische CPU-Kerne: {system['cpu_kerne_physisch']}",
+        f"Logische CPU-Kerne: {system['cpu_kerne_logisch']}",
+        f"CPU-Auslastung: {system['cpu_auslastung_prozent']}%",
+        f"RAM Gesamt: {ram['gesamt_gib']:.2f} GiB",
+        f"RAM Verfuegbar: {ram['verfuegbar_gib']:.2f} GiB",
+        f"RAM Auslastung: {ram['auslastung_prozent']}%",
     ]
 
     if akku is not None:
-        daten.append(f"Akkustand: {akku.percent}%")
-        daten.append(f"Netzteil angeschlossen: {akku.power_plugged}")
+        daten.append(f"Akkustand: {akku['ladestand_prozent']}%")
+        daten.append(f"Netzteil angeschlossen: {akku['netzteil_angeschlossen']}")
 
     for meldung in daten:
         print(meldung)
@@ -135,8 +136,9 @@ def lese_parameter(argumente=None):
                         help="Messintervall in Sekunden")
     parser.add_argument("--durchlaeufe", type=int,
                         help="Anzahl der Messdurchlaeufe")
-    parser.add_argument("--nutzer-logordner", default="logs",
-                        help="Speicherort der Nutzer-Logs")
+    parser.add_argument("--nutzer-logordner",
+                        help="Ordner fuer benutzer.log (Standard: Logordner "
+                             "im Benutzerprofil, siehe pfade.py)")
 
     parameter = parser.parse_args(argumente)
 
@@ -201,16 +203,26 @@ def main(argumente=None):
 
     nutzer_logger = None
     if parameter.check in ("users", "all"):
+        nutzer_logordner = parameter.nutzer_logordner or logordner_standard()
         nutzer_logger = konfiguriere_logger(
-            Path(parameter.nutzer_logordner) / "benutzer.log")
+            Path(nutzer_logordner) / "benutzer.log")
 
     durchlauf = 0
 
     try:
         while True:
-            pruefungen_ausfuehren(parameter, nutzer_logger)
             durchlauf += 1
-            print(f"Messdurchlauf {durchlauf} abgeschlossen.")
+            try:
+                pruefungen_ausfuehren(parameter, nutzer_logger)
+            except OSError as fehler:
+                # Ein einzelner Lauf soll den Fehler melden (Exit-Code fuer
+                # den Aufgabenplaner); im Dauerbetrieb geht es weiter.
+                if parameter.intervall is None:
+                    raise
+                print(f"Fehler in Messdurchlauf {durchlauf}: {fehler}",
+                      file=sys.stderr)
+            else:
+                print(f"Messdurchlauf {durchlauf} abgeschlossen.")
 
             if parameter.intervall is None:
                 break

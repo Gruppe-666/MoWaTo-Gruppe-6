@@ -11,6 +11,7 @@ flowchart LR
     FS --> AL[src/client/alarm.py]
     MON --> AL
     MON --> SAM[src/client/sammler.py]
+    MON --> BA
     CLI[src/client/mowato.py] --> SAM
     CLI --> JS[src/client/json_speicher.py]
     CLI --> WA[src/client/windows_aufgabe.py]
@@ -34,11 +35,10 @@ Werkzeuge.
 | Datei | Zweck | Aufruf | Plattform | Tests |
 |---|---|---|---|---|
 | `src/client/alarm.py` | Zweistufiges Alarmsystem: Wert gegen Soft- und Hardlimit prüfen, Meldung loggen, bei Hardlimit E-Mail senden | Wird von anderen Modulen importiert | alle | ✅ `tests/test_alarm.py`, `tests/test_qs_grenzwerte.py` |
-| `src/client/monitoring.py` | Plattenplatz und Prozessanzahl über den Sammler messen, in `messdaten.log` protokollieren und ans Alarmsystem geben | `python monitoring.py --help` (Startdatei im Hauptverzeichnis) | alle | ✅ `tests/test_monitoring.py`, `tests/test_integration.py` |
+| `src/client/monitoring.py` | Plattenplatz und Prozessanzahl über den Sammler messen, in `messdaten.log` protokollieren und ans Alarmsystem geben; zusätzlich System- und Akkudaten loggen und angemeldete Benutzer nach `benutzer.log` schreiben; auf Wunsch wiederholt im Intervall | `python monitoring.py --help` (Startdatei im Hauptverzeichnis) | alle | ✅ `tests/test_monitoring.py`, `tests/test_integration.py` |
 | `festplatten_schwellenwerte.py` | Kleines Beispiel: Festplatte mit festen Limits (80/90 %) prüfen | `python festplatten_schwellenwerte.py` | nur Windows (nutzt Standardpfad `C:/`) | ❌ |
 | `src/client/BenutzerAuslesen.py` | Angemeldete Benutzer überwachen, An- und Abmeldungen loggen; läuft als Hintergrundprozess | `python src/client/BenutzerAuslesen.py` / `--stop` / `--logdatei` | Windows und Linux | ✅ `tests/test_benutzerauslesen.py` |
 | `src/client/KerneAuslesen.py` | Anzahl physischer und logischer CPU-Kerne bei Aufruf ausgeben und in benutzerbezogener Logdatei protokollieren | `python src/client/KerneAuslesen.py` | Windows und Linux | ✅ `tests/test_kerne_auslesen.py` |
-| `automatisches_monitoring.py` | Ruft jede Minute `monitoring.py --check all` auf und schreibt die angemeldeten Benutzer nach `logs/benutzer.log` | `python automatisches_monitoring.py` (Strg+C beendet) | alle | ❌ |
 | `system.py` | Systeminfos ausgeben: OS, CPU, RAM, Festplatte, Akku | `python system.py` | alle | ❌ |
 | `src/client/aktivitaetszeit.py` | Berechnet die Laufzeit und formatiert eine Zeitdauer; wird vom Sammler verwendet | Wird importiert | alle (über `psutil`) | ✅ `tests/test_aktivitaetszeit.py` |
 | `src/client/sammler.py` | Erfasst System-, Festplatten-, Prozess-, Benutzer- und Uptime-Messwerte; koordiniert Temperaturmessung | Wird von `mowato.py` und `monitoring.py` importiert | alle | ✅ `tests/test_sammler.py` |
@@ -62,6 +62,11 @@ mit `benutzer.log` und `kerne.log`.
 startet sie sofort. Die Aufgabe läuft mit höchsten Rechten, benötigt beim
 Einrichten eine einmalige UAC-Bestätigung und startet jede Minute einen kurzen
 Messlauf. Die JSON-Datei wird überschrieben, es entsteht keine Messhistorie.
+
+Regelmäßig messen geht damit auf zwei Wegen: über den Aufgabenplaner
+(`mowato.py --install-autostart`) oder über `monitoring.py --intervall`.
+Welcher Weg für den Dauerbetrieb gilt, ist in
+[Entscheidung 0003](entscheidungen/0003-regelmaessig-messen.md) vorgeschlagen.
 
 Temperatur unter Windows: Ohne Administratorrechte liefert Windows meist keine
 CPU-Temperatur. `mowato.py` misst trotzdem ohne Nachfrage und schreibt einen
@@ -102,13 +107,21 @@ Vollständige Liste mit `python monitoring.py --help`. Die wichtigsten:
 
 | Parameter | Standard | Bedeutung |
 |---|---|---|
-| `--check` | `all` | `disk`, `processes` oder `all` |
+| `--check` | `all` | `disk`, `processes`, `users`, `system` oder `all` (alles zusammen) |
 | `--pfad` | Wurzel des Laufwerks | Welches Dateisystem geprüft wird |
 | `--disk-soft` / `--disk-hard` | 80 / 90 | Limits Plattenbelegung in % |
 | `--processes-soft` / `--processes-hard` | 250 / 400 | Limits Prozessanzahl |
 | `--logdatei` | `alarm.log` | Wohin Alarme geloggt werden |
 | `--messdaten-logdatei` | `messdaten.log` | Wohin jeder Messwert geloggt wird (auch ohne Alarm) |
 | `--mail-empfaenger` | – | Ohne Angabe keine Mail |
+| `--intervall` | – | Sekunden zwischen zwei Messdurchläufen; ohne Angabe genau ein Durchlauf |
+| `--durchlaeufe` | – | Anzahl der Durchläufe; ohne Angabe läuft es mit `--intervall` bis Strg+C |
+| `--nutzer-logordner` | Logordner aus `pfade.py` | Wohin `benutzer.log` geschrieben wird |
+
+Im Dauerbetrieb (`--intervall`) bricht ein Dateifehler (z. B. Log nicht
+beschreibbar) nur den aktuellen Durchlauf ab; die Meldung steht im Terminal
+(Fehlerausgabe). Ein einzelner Lauf ohne `--intervall` endet dagegen mit dem
+Fehler, damit der Aufgabenplaner ihn als fehlgeschlagen erkennt.
 
 ### Mailversand lokal testen
 

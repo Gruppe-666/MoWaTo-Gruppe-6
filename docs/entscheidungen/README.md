@@ -35,13 +35,14 @@ Eine angenommene Entscheidung wird nicht mehr umgeschrieben. Wenn sie sich
 |---|---|---|
 | [0001](0001-betriebssysteme.md) | Agent unterstützt Windows und Linux | angenommen |
 | [0002](0002-frontend-technologie.md) | Frontend mit Python und serverseitig erzeugten Seiten | vorgeschlagen |
+| [0003](0003-regelmaessig-messen.md) | Regelmäßige Messung über den Aufgabenplaner des Betriebssystems | vorgeschlagen |
 
 ## Offene Fragen, die eine Entscheidung brauchen
 
 Aus [Architektur.md](../Architektur.md#noch-offene-architekturentscheidungen):
 
 - Installationsweg des Clients (Betriebssysteme: siehe 0001)
-- Messintervall sowie Grenzwerte je Messwert (Messwerte selbst: siehe [Ziel](../Ziel.md#messwerte))
+- Messintervall (Auslöser der regelmäßigen Messung: siehe 0003) sowie Grenzwerte je Messwert (Messwerte selbst: siehe [Ziel](../Ziel.md#messwerte))
 - Temperatur unter Windows auslesen
 - API und Datenformat zwischen Client und Backend
 - Identifizierung und Authentifizierung der Clients
