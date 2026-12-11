@@ -36,7 +36,7 @@ flowchart LR
 | Client-Agent | Messwerte auf einem Client (Windows oder Linux) erfassen, gegen Grenzwerte prüfen und an das Backend übertragen | Geplant; vorhandene Python-Skripte sind ein früher Prototyp |
 | Backend-Service | Client-Daten entgegennehmen, prüfen und für das Frontend bereitstellen | Geplant |
 | Datenbank | Messwerte und gegebenenfalls benötigte Geräteinformationen speichern | Geplant; Datenbank noch nicht festgelegt |
-| Web-Frontend | Monitoring-Übersicht für gespeicherte Daten bereitstellen | Geplant |
+| Web-Frontend | Monitoring-Übersicht für gespeicherte Daten bereitstellen | Geplant; zuerst mit Mock-Daten, siehe [Frontend-Plan](Frontend-Plan.md) und [Entscheidung 0002](entscheidungen/0002-frontend-technologie.md) |
 | K3s-Deployment | Backend, Datenbank und Frontend im Cluster betreiben | Geplant |
 
 Die konkrete Schnittstelle zwischen Client und Backend, Authentifizierung,
@@ -107,5 +107,6 @@ Die vollständige, gepflegte Liste steht unter
 - Über welche API und mit welchem Datenformat kommuniziert der Client?
 - Wie werden Clients identifiziert und authentifiziert?
 - Welche Datenbank und welche Aufbewahrungsdauer werden benötigt?
-- Welche Technologie soll das Frontend verwenden?
+- Welches Web-Framework (Flask oder FastAPI) nutzen Frontend und Backend?
+  (Frontend-Technologie: [Entscheidung 0002](entscheidungen/0002-frontend-technologie.md))
 - Wie werden Konfiguration, Geheimnisse, Updates und Ausfälle behandelt?

@@ -2,6 +2,8 @@
 
 import argparse
 import os
+from datetime import datetime
+from pathlib import Path
 
 import psutil
 
@@ -26,16 +28,40 @@ def prozessanzahl_ermitteln():
     return anzahl
 
 
-def plattenplatz_pruefen(softlimit, hardlimit, pfad, **alarm_optionen):
+def messdaten_speichern(meldung, logdatei):
+    """Haengt Messdaten mit Zeitstempel an die Logdatei an."""
+    pfad = Path(logdatei)
+    pfad.parent.mkdir(parents=True, exist_ok=True)
+    zeitpunkt = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    with pfad.open("a", encoding="utf-8") as datei:
+        datei.write(f"{zeitpunkt} | {meldung}\n")
+
+
+def plattenplatz_pruefen(softlimit, hardlimit, pfad, *, messdaten_logdatei=None, **alarm_optionen):
     """Misst die Plattenbelegung in Prozent und übergibt sie an das Alarmsystem."""
     speicher = plattenplatz_ermitteln(pfad)
+    if messdaten_logdatei is not None:
+        gib = 1024**3
+        messdaten_speichern(
+            f"Festplatte ({pfad}): Gesamt={speicher.total / gib:.2f} GiB, "
+            f"Belegt={speicher.used / gib:.2f} GiB, "
+            f"Frei={speicher.free / gib:.2f} GiB, "
+            f"Auslastung={speicher.percent}%",
+            messdaten_logdatei
+        )
     return alarm_pruefen(speicher.percent, softlimit, hardlimit,
                          f"Plattenplatz belegt in % ({pfad})", **alarm_optionen)
 
 
-def prozesse_pruefen(softlimit, hardlimit, **alarm_optionen):
+def prozesse_pruefen(softlimit, hardlimit, *, messdaten_logdatei=None, **alarm_optionen):
     """Misst die Prozessanzahl und übergibt sie an das Alarmsystem."""
     anzahl = prozessanzahl_ermitteln()
+    if messdaten_logdatei is not None:
+        messdaten_speichern(
+            f"Laufende Prozesse: {anzahl}",
+            messdaten_logdatei
+        )
     return alarm_pruefen(anzahl, softlimit, hardlimit,
                          "Anzahl laufender Prozesse", **alarm_optionen)
 
@@ -58,6 +84,8 @@ def lese_parameter(argumente=None):
                         help="Softlimit Prozessanzahl (Standard: 250)")
     parser.add_argument("--processes-hard", type=int, default=400,
                         help="Hardlimit Prozessanzahl (Standard: 400)")
+    parser.add_argument("--messdaten-logdatei", default="messdaten.log",
+                        help="Pfad der Messdaten-Logdatei")
     parser.add_argument("--logdatei", default="alarm.log",
                         help="Pfad der Logdatei (Standard: alarm.log)")
     parser.add_argument("--mail-empfaenger",
@@ -89,6 +117,7 @@ def main(argumente=None):
     parameter = lese_parameter(argumente)
     optionen = {
         "logdatei": parameter.logdatei,
+        "messdaten_logdatei": parameter.messdaten_logdatei,
         "mail_einstellungen": baue_mail_einstellungen(parameter),
     }
     if parameter.check in ("disk", "all"):

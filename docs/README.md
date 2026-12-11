@@ -19,6 +19,7 @@ müssen. Neue Teammitglieder lesen am besten in dieser Reihenfolge:
 | [KI-Nutzung](KI-Nutzung.md) | Wie wir KI-Assistenten einsetzen; Anweisungen für die KI in [AGENTS.md](../AGENTS.md) |
 | [Glossar](Glossar.md) | Begriffe wie Softlimit, Agent, CI, K3s |
 | [Entscheidungen](entscheidungen/README.md) | Warum wir etwas so gemacht haben |
+| [Frontend-Plan](Frontend-Plan.md) | Geplanter Aufbau des Frontends, erst mit Mock-Daten |
 | [Verteilungsdiagramm](../verteilungsdiagramm.md) | Wie der heutige Prototyp auf einem Rechner läuft |
 
 ## Regeln für die Dokumentation
