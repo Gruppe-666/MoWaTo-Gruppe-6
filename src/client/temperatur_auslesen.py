@@ -1,11 +1,8 @@
 """Erfasst Temperaturwerte ueber psutil oder LibreHardwareMonitor."""
 
 import argparse
-import importlib.util
 import json
 import os
-import subprocess
-import sys
 
 import psutil
 
@@ -44,19 +41,11 @@ def temperaturen_ermitteln(computer):
 
 
 def _temperaturdaten_fuer_windows():
-    """Ermittelt Temperaturwerte mit LibreHardwareMonitor unter Windows."""
-    if importlib.util.find_spec("PyLibreHardwareMonitor") is None:
-        subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "pip",
-                "install",
-                "PyLibreHardwareMonitor",
-            ],
-            check=True,
-        )
+    """Ermittelt Temperaturwerte mit LibreHardwareMonitor unter Windows.
 
+    Das Paket steht in requirements.txt. Fehlt es, meldet der Import einen
+    ImportError, den temperaturwerte_ermitteln() als "nicht_verfuegbar" meldet.
+    """
     from PyLibreHardwareMonitor import Computer
 
     rechner = Computer(IsCpuEnabled=True, IsGpuEnabled=True)
@@ -121,7 +110,7 @@ def temperaturwerte_ermitteln():
             werte = _temperaturdaten_fuer_windows()
         else:
             werte = _temperaturdaten_fuer_psutil()
-    except (ImportError, OSError, subprocess.CalledProcessError) as fehler:
+    except (ImportError, OSError) as fehler:
         return {
             "status": "nicht_verfuegbar",
             "werte": [],

@@ -20,6 +20,6 @@ def test_json_datei_wird_mit_neuesten_messwerten_ueberschrieben(tmp_path):
 def test_standard_json_pfad_nutzt_localappdata(monkeypatch, tmp_path):
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
 
-    assert json_speicher.json_datei_standaard(betriebssystem="nt") == (
+    assert json_speicher.json_datei_standard(betriebssystem="nt") == (
         tmp_path / "MoWaTo" / "messwerte.json"
     )

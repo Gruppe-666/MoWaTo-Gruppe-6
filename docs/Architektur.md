@@ -52,7 +52,8 @@ Der lokale Agent ist in kleine Module mit jeweils einer Aufgabe aufgeteilt:
 | `mowato.py` | Kommandozeile, Ablaufsteuerung und Terminalausgabe |
 | `sammler.py` | CPU, RAM, Festplatten, Prozesse, Benutzer und Uptime erfassen |
 | `temperatur_auslesen.py` | Temperaturmessung und plattformspezifische Sensoren |
-| `json_speicher.py` | Standardpfad und atomare Speicherung des aktuellen Messstands |
+| `json_speicher.py` | Atomare Speicherung des aktuellen Messstands |
+| `pfade.py` | Standardordner für Messwerte und Logs unter Windows und Linux |
 | `windows_aufgabe.py` | UAC, fensterloser Interpreter und Windows-Aufgabenplanung |
 | `monitoring.py` | Grenzwertprüfungen für Festplatten und Prozessanzahl |
 | `alarm.py` | Alarmstufen, Protokollierung und optionaler Mailversand |
@@ -98,7 +99,7 @@ enthält aber keine eigene Mess- oder Betriebssystemimplementierung.
 │   ├── client/               (geplant)
 │   ├── frontend/             (geplant)
 │   └── test_*.py             Tests der bisherigen Module
-├── *.py                      Verbleibende Prototypen und Kompatibilitaetsaufrufe
+├── *.py                      Verbleibende Prototypen und Startdateien
 ├── AGENTS.md                 Anweisungen für KI-Assistenten
 ├── CONTRIBUTING.md
 ├── LICENSE
@@ -107,7 +108,7 @@ enthält aber keine eigene Mess- oder Betriebssystemimplementierung.
 ```
 
 Der Agent-Kern liegt in `src/client/`. Einige historische Prototypen und
-Kompatibilitätsaufrufe liegen weiterhin im Hauptverzeichnis, damit bestehende
+Startdateien (z. B. `monitoring.py`) liegen weiterhin im Hauptverzeichnis, damit bestehende
 Aufrufe und Importe nicht unbeabsichtigt brechen. Die Tests liegen vorerst
 ebenfalls unter `tests/`; eine weitere Verschiebung in Unterverzeichnisse ist
 nicht Teil dieser Paketstruktur.

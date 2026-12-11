@@ -24,6 +24,7 @@ tests/
 ├── test_kerne_auslesen.py
 ├── test_monitoring.py
 ├── test_mowato.py
+├── test_pfade.py
 ├── test_sammler.py
 ├── test_temperatur_auslesen.py
 └── test_windows_aufgabe.py

@@ -96,7 +96,7 @@ def main(argumente=None):
 
     if parameter.install_autostart:
         json_datei = parameter.json_datei or str(
-            json_speicher.json_datei_standaard()
+            json_speicher.json_datei_standard()
         )
         return windows_aufgabe.autostart_einrichten(
             __file__,

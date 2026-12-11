@@ -71,7 +71,7 @@ Alle Dokumente im Überblick: [docs/README.md](docs/README.md)
 
 Die aktuelle Aufteilung des Clients steht in
 [docs/Architektur.md](docs/Architektur.md#client-paket). Einige historische
-Prototypen und Kompatibilitätsaufrufe liegen weiterhin im Hauptverzeichnis.
+Prototypen und Startdateien liegen weiterhin im Hauptverzeichnis.
 
 ## Lizenz
 

@@ -1,9 +1,9 @@
 from types import SimpleNamespace
 
-import monitoring
+from src.client import monitoring
 import pytest
 
-from client.alarm import HARD, OK
+from src.client.alarm import HARD, OK
 
 def test_plattenplatz_ermitteln_uses_requested_path(monkeypatch):
     expected = SimpleNamespace(

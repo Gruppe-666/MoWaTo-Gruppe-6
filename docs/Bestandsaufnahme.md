@@ -34,7 +34,7 @@ Werkzeuge.
 | Datei | Zweck | Aufruf | Plattform | Tests |
 |---|---|---|---|---|
 | `src/client/alarm.py` | Zweistufiges Alarmsystem: Wert gegen Soft- und Hardlimit prüfen, Meldung loggen, bei Hardlimit E-Mail senden | Wird von anderen Modulen importiert | alle | ✅ `tests/test_alarm.py` |
-| `src/client/monitoring.py` | Plattenplatz und Prozessanzahl über den Sammler messen und ans Alarmsystem geben | `python monitoring.py --help` (Kompatibilitätsaufruf) | alle | ✅ `tests/test_monitoring.py` |
+| `src/client/monitoring.py` | Plattenplatz und Prozessanzahl über den Sammler messen und ans Alarmsystem geben | `python monitoring.py --help` (Startdatei im Hauptverzeichnis) | alle | ✅ `tests/test_monitoring.py` |
 | `festplatten_schwellenwerte.py` | Kleines Beispiel: Festplatte mit festen Limits (80/90 %) prüfen | `python festplatten_schwellenwerte.py` | nur Windows (nutzt Standardpfad `C:/`) | ❌ |
 | `src/client/BenutzerAuslesen.py` | Angemeldete Benutzer überwachen, An- und Abmeldungen loggen; läuft als Hintergrundprozess | `python src/client/BenutzerAuslesen.py` / `--stop` / `--logdatei` | Windows und Linux | ✅ `tests/test_benutzerauslesen.py` |
 | `src/client/KerneAuslesen.py` | Anzahl physischer und logischer CPU-Kerne bei Aufruf ausgeben und in benutzerbezogener Logdatei protokollieren | `python src/client/KerneAuslesen.py` | Windows und Linux | ✅ `tests/test_kerne_auslesen.py` |
@@ -42,17 +42,21 @@ Werkzeuge.
 | `src/client/aktivitaetszeit.py` | Berechnet die Laufzeit und formatiert eine Zeitdauer; wird vom Sammler verwendet | Wird importiert | alle (über `psutil`) | ✅ `tests/test_aktivitaetszeit.py` |
 | `src/client/sammler.py` | Erfasst System-, Festplatten-, Prozess-, Benutzer- und Uptime-Messwerte; koordiniert Temperaturmessung | Wird von `mowato.py` und `monitoring.py` importiert | alle | ✅ `tests/test_sammler.py` |
 | `src/client/temperatur_auslesen.py` | Erfasst Core- und Hotspot-Temperaturen; kapselt PSUtil- bzw. LibreHardwareMonitor-Sensoren | `python src/client/temperatur_auslesen.py` | Windows und Linux, abhängig von Sensoren | ✅ `tests/test_temperatur_auslesen.py` |
-| `src/client/json_speicher.py` | Ermittelt den Standardpfad und überschreibt die aktuelle JSON-Datei atomar | Wird importiert | Windows und Linux | ✅ `tests/test_json_speicher.py` |
+| `src/client/json_speicher.py` | Überschreibt die aktuelle JSON-Datei atomar | Wird importiert | Windows und Linux | ✅ `tests/test_json_speicher.py` |
+| `src/client/pfade.py` | Benutzerbezogene Standardordner für Messwerte und Logs | Wird importiert | Windows und Linux | ✅ `tests/test_pfade.py` |
 | `src/client/windows_aufgabe.py` | Kapselt UAC, fensterlosen Interpreter und Windows-Aufgabenplanung | Wird importiert | Windows | ✅ `tests/test_windows_aufgabe.py` |
 | `src/client/mowato.py` | CLI und Ablaufsteuerung für einmalige Messung, Anzeige, JSON-Ausgabe und Autostart | `python src/client/mowato.py --help` | Windows und Linux | ✅ `tests/test_mowato.py` |
 | `script-1.py` | Leere Datei | – | – | – |
 | `experimente/mailtest.py` | Testet den Mailversand gegen einen lokalen SMTP-Testserver (Port 1025) | siehe unten | alle | – |
 
-Die aktuelle JSON-Datei liegt standardmäßig unter
-`%LOCALAPPDATA%\MoWaTo\messwerte.json`. `--install-autostart` richtet die
-Windows-Aufgabe ein und startet sie sofort. Die Aufgabe läuft mit höchsten
-Rechten, benötigt beim Einrichten eine einmalige UAC-Bestätigung und wird bei
-jedem Benutzer-Login aktiv; sie startet danach jede Minute einen kurzen
+Die Standardordner legt `src/client/pfade.py` fest: unter Windows
+`%LOCALAPPDATA%\MoWaTo\`, unter Linux `$XDG_STATE_HOME/MoWaTo/` (sonst
+`~/.local/state/MoWaTo/`). Dort liegen `messwerte.json` und der Ordner `logs/`
+mit `benutzer.log` und `kerne.log`.
+
+`--install-autostart` richtet die Windows-Aufgabe `MoWaTo-Monitoring` ein und
+startet sie sofort. Die Aufgabe läuft mit höchsten Rechten, benötigt beim
+Einrichten eine einmalige UAC-Bestätigung und startet jede Minute einen kurzen
 Messlauf. Die JSON-Datei wird überschrieben, es entsteht keine Messhistorie.
 
 ### Alarmstufen in `alarm.py`
@@ -102,10 +106,6 @@ Diese Punkte sind beim Durchsehen aufgefallen. Sie eignen sich gut als Issues.
 Bitte abhaken bzw. entfernen, wenn erledigt.
 
 - [ ] `script-1.py` ist leer: löschen oder mit Inhalt füllen.
-- [ ] `KerneAuslesen.py` schreibt fest nach `C:\Logs` und legt den Log-Ordner
-      schon beim Import an. Das hindert Linux und erschwert Tests.
-- [ ] `KerneAuslesen.py` legt den Log-Ordner schon beim Import an, nicht erst
-      beim Ausführen. Das erschwert Tests.
 - [ ] `festplatten_schwellenwerte.py` führt beim Import sofort eine Messung aus
       (kein `if __name__ == "__main__":`).
 - [ ] `plattenplatz_ermitteln()` in `monitoring.py` hat `C:/` als Standardpfad,
@@ -113,8 +113,10 @@ Bitte abhaken bzw. entfernen, wenn erledigt.
       beiden sollten zusammenpassen.
 - [ ] `system.py` und `KerneAuslesen.py` lesen teilweise dieselben Werte aus
       (CPU-Kerne). Klären, welches Skript wofür zuständig ist.
-- [ ] Für `system.py`, `KerneAuslesen.py` und
-      `festplatten_schwellenwerte.py` gibt es keine Tests.
+- [ ] Für `system.py` und `festplatten_schwellenwerte.py` gibt es keine Tests.
+- [ ] Unter Windows ohne Adminrechte fragt jeder Lauf von `mowato.py` per UAC
+      nach Adminrechten für die Temperaturmessung und wartet bis zu 120 s.
+      Klären, ob die Erhöhung nur auf ausdrücklichen Wunsch passieren soll.
 - [ ] Nicht alle Funktionen haben Docstrings.
 - [ ] `verteilungsdiagramm.md` liegt im Hauptverzeichnis statt in `docs/`.
 - [ ] Die CI testet nur unter Linux (Ubuntu). Laut
