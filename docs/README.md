@@ -21,6 +21,7 @@ müssen. Neue Teammitglieder lesen am besten in dieser Reihenfolge:
 | [Entscheidungen](entscheidungen/README.md) | Warum wir etwas so gemacht haben |
 | [Lizenzen und Kosten](Lizenzen.md) | Welche Lizenzen und laufenden Kosten relevant sind |
 | [Frontend-Plan](Frontend-Plan.md) | Geplanter Aufbau des Frontends, erst mit Mock-Daten |
+| [Offene Fragen zum Client](Offene-Fragen-Client.md) | Was beim Review des Clients offen geblieben ist |
 | [Verteilungsdiagramm](../verteilungsdiagramm.md) | Wie der heutige Prototyp auf einem Rechner läuft |
 | [Infrastruktur und Lock-in](Infrastruktur-und-Lock-in.md) | Genutzte Dienste, Abhängigkeit von Anbietern und Gegenmaßnahmen |
 

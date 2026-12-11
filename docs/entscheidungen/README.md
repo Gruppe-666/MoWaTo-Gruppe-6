@@ -42,6 +42,8 @@ Eine angenommene Entscheidung wird nicht mehr umgeschrieben. Wenn sie sich
 
 Aus [Architektur.md](../Architektur.md#noch-offene-architekturentscheidungen):
 
+Konkrete Fragen und Vorschläge zum Client: [Offene Fragen zum Client](../Offene-Fragen-Client.md).
+
 - Installationsweg des Clients (Betriebssysteme: siehe 0001)
 - Messintervall (Auslöser der regelmäßigen Messung: siehe 0003) sowie Grenzwerte je Messwert (Messwerte selbst: siehe [Ziel](../Ziel.md#messwerte))
 - Temperatur unter Windows auslesen
