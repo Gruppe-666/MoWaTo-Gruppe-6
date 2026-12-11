@@ -187,3 +187,22 @@ Bitte abhaken bzw. entfernen, wenn erledigt.
 - [ ] Die CI nutzt eine feste Python-Version. Im Team klären, welche Version
       alle lokal verwenden, und das als [Entscheidung](entscheidungen/README.md)
       festhalten.
+- [ ] [Entscheidung 0003](entscheidungen/0003-regelmaessig-messen.md)
+      (regelmäßig messen) ist nur vorgeschlagen: Aufgabenplaner des
+      Betriebssystems für den Dauerbetrieb, `monitoring.py --intervall` nur für
+      Tests. Annehmen oder ablehnen.
+- [ ] Unter Linux gibt es noch keinen Autostart. Es fehlt eine Einrichtung per
+      cron oder systemd-Timer, passend zu `mowato.py --install-autostart` unter
+      Windows (Folge aus Entscheidung 0003).
+- [ ] `sammler.systemdaten_ermitteln()` liefert unter Linux einen leeren
+      Prozessornamen (`platform.processor()`). `monitoring.py --check system`
+      zeigt deshalb „Prozessor: unbekannt“. Möglicher Ersatz:
+      `platform.machine()`.
+- [ ] `monitoring.py --intervall` meldet Dateifehler nur im Terminal
+      (Fehlerausgabe). Läuft das Monitoring im Hintergrund, sieht sie niemand.
+      Die Meldung sollte zusätzlich in ein Log geschrieben werden.
+- [ ] Die Messschleife in `monitoring.py` (`--intervall`, `--durchlaeufe`,
+      `--check users` und `--check system`) ist nur unter Linux von Hand
+      getestet. Unter Windows ausprobieren.
+- [ ] `ruff check` meldet in `tests/test_monitoring.py` eine unsortierte
+      Import-Reihenfolge (Regel I001). Mit `ruff check --fix` beheben.
