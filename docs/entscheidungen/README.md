@@ -34,7 +34,7 @@ Eine angenommene Entscheidung wird nicht mehr umgeschrieben. Wenn sie sich
 | Nr. | Titel | Status |
 |---|---|---|
 | [0001](0001-betriebssysteme.md) | Agent unterstützt Windows und Linux | angenommen |
-| [0002](0002-frontend-technologie.md) | Frontend mit Python und serverseitig erzeugten Seiten | vorgeschlagen |
+| [0002](0002-frontend-technologie.md) | Frontend mit Python, Flask und serverseitig erzeugten Seiten | angenommen |
 | [0003](0003-regelmaessig-messen.md) | Regelmäßige Messung über den Aufgabenplaner des Betriebssystems | vorgeschlagen |
 
 ## Offene Fragen, die eine Entscheidung brauchen
@@ -47,8 +47,6 @@ Aus [Architektur.md](../Architektur.md#noch-offene-architekturentscheidungen):
 - API und Datenformat zwischen Client und Backend
 - Identifizierung und Authentifizierung der Clients
 - Datenbank (z. B. PostgreSQL, SQLite oder eine Zeitreihen-Datenbank) und Aufbewahrungsdauer
-- Backend-Technologie (z. B. FastAPI oder Flask)
-- Web-Framework für Frontend und Backend: Flask oder FastAPI (Frontend-Technologie: siehe 0002)
 - Umgang mit Konfiguration, Geheimnissen, Updates und Ausfällen
 - Vagrant als Deployment-Umgebung für K3s festhalten: Provider (z. B. VirtualBox) und Box
 - Python-Version für Entwicklung und CI

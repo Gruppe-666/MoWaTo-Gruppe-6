@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>MoWaTo – Übersicht</title>
+</head>
+<body>
+  <h1>MoWaTo – Übersicht aller Clients</h1>
+  <p>Stand: {{ stand }}</p>
+
+  {#
+    Jinja2-Vorlage: {{ ... }} setzt einen Wert ein, {% ... %} ist eine
+    Anweisung wie eine Schleife. Flask maskiert Werte in {{ ... }}
+    automatisch: Steht im Rechnernamen z. B. <script>, wird das als Text
+    angezeigt und nicht als Code ausgeführt.
+  #}
+  <table>
+    <thead>
+      <tr>
+        <th>Rechnername</th>
+        <th>Betriebssystem</th>
+        <th>Letzte Meldung</th>
+        <th>Status</th>
+        <th>Verbindung</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for zeile in zeilen %}
+      <tr>
+        <td>{{ zeile.rechnername }}</td>
+        <td>{{ zeile.betriebssystem }}</td>
+        <td>{{ zeile.letzte_meldung }}</td>
+        <td>{{ zeile.status }}</td>
+        <td>{{ zeile.verbindung }}</td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="5">Keine Clients vorhanden.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>
