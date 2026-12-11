@@ -1,7 +1,8 @@
 # Sequenzdiagramm: Pipeline und Programmablauf
 
-Diese Seite zeigt in zwei Sequenzdiagrammen, wie bei MoWaTo Code entsteht,
-geprüft wird und wie das fertige Programm im Betrieb arbeitet.
+Diese Seite zeigt in drei Sequenzdiagrammen, wie bei MoWaTo Code entsteht,
+geprüft wird, wie das fertige Programm im Betrieb arbeitet und wie später das
+Deployment in K3s auf einer Vagrant-VM ablaufen soll.
 
 Ein **Sequenzdiagramm** zeigt, wer (senkrechte Linien) wem (Pfeile) in welcher
 Reihenfolge (von oben nach unten) eine Nachricht schickt. Auf den Pfeilen
@@ -91,6 +92,57 @@ sequenceDiagram
     end
 ```
 
+## Diagramm 3: Deployment in K3s auf Vagrant (geplant, M6)
+
+> **Geplant:** Vagrant, das `Vagrantfile` und die Manifeste in `deploy/k3s/`
+> gibt es noch nicht. Das Diagramm beschreibt den vorgesehenen Ablauf für
+> [M6](Roadmap.md#m6-deployment-in-k3s). Provider und Box sind noch offen und
+> sollen als Entscheidung festgehalten werden (siehe
+> [Entscheidungen](entscheidungen/README.md)).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor ADM as Admin
+    participant VAG as Vagrant
+    participant VM as Linux-VM<br/>(Provider, z. B. VirtualBox)
+    participant K3S as K3s in der VM
+    participant REG as Container-Registry
+    participant NET as Internet<br/>(Paketquellen, get.k3s.io)
+
+    rect rgba(70, 130, 230, 0.12)
+    Note over ADM,VM: 1. VM erzeugen
+    ADM->>VAG: vagrant up (im Projektordner)
+    VAG->>VAG: Vagrantfile lesen
+    VAG->>NET: Box (VM-Abbild) laden, falls nicht vorhanden (HTTPS)
+    VAG->>VM: VM anlegen und starten
+    VAG->>VM: Projektordner nach /vagrant einbinden (Shared Folder)
+    end
+
+    rect rgba(60, 170, 90, 0.12)
+    Note over VAG,NET: 2. Provisionierung
+    VAG->>VM: Provisionierungsskript ausführen (SSH)
+    VM->>NET: K3s-Installationsskript laden (HTTPS)
+    VM->>K3S: K3s installieren und starten
+    K3S-->>VAG: Cluster bereit
+    end
+
+    rect rgba(230, 150, 40, 0.12)
+    Note over ADM,REG: 3. Anwendung ausrollen
+    ADM->>VM: vagrant ssh (SSH)
+    ADM->>K3S: kubectl apply -f /vagrant/deploy/k3s/ (HTTPS, Port 6443)
+    K3S->>REG: Images für Backend, Datenbank, Frontend laden (HTTPS)
+    REG-->>K3S: Images
+    K3S->>K3S: Pods starten
+    K3S-->>ADM: Status über kubectl get pods
+    alt Pod startet nicht
+        ADM->>K3S: kubectl logs / describe (Fehlersuche)
+    else alle Pods laufen
+        Note right of K3S: QS: Testlauf in wegwerfbarer VM,<br/>vagrant destroy setzt alles zurück
+    end
+    end
+```
+
 ## Erklärung der Abschnitte
 
 ### 1. Entwicklung
@@ -149,6 +201,38 @@ Standard ist Port 25 mit STARTTLS. Port 587 gibt es nur mit `--mail-port 587`,
 STARTTLS lässt sich mit `--kein-tls` abschalten. Eine Anmeldung am Mailserver
 lässt sich über die Kommandozeile nicht einstellen.
 
+### 5. Deployment in K3s auf Vagrant (geplant)
+
+**Vagrant** ist ein Werkzeug, das virtuelle Maschinen (VMs) aus einer
+Textdatei, dem `Vagrantfile`, erzeugt. Darin steht, welches Betriebssystem
+(die „Box“), wie viel Arbeitsspeicher und welche Installationsschritte die VM
+bekommt. Die eigentliche VM startet ein **Provider** wie VirtualBox. Weil alles
+in einer Datei im Repo steht, bekommt jedes Teammitglied mit `vagrant up` die
+gleiche Umgebung, egal ob es unter Windows oder Linux arbeitet
+([Entscheidung 0001](entscheidungen/0001-betriebssysteme.md)).
+
+Ablauf:
+
+- **VM erzeugen:** `vagrant up` liest das `Vagrantfile`, lädt die Box beim
+  ersten Mal aus dem Internet und startet die VM. Den Projektordner bindet
+  Vagrant standardmäßig unter `/vagrant` in die VM ein. So sind die Manifeste
+  aus `deploy/k3s/` ohne Kopieren in der VM sichtbar.
+- **Provisionierung:** Vagrant verbindet sich per SSH mit der VM und führt das
+  Installationsskript aus. Es lädt K3s per HTTPS und startet den Cluster.
+  Dieser Schritt läuft nur beim ersten `vagrant up` automatisch.
+- **Anwendung ausrollen:** Der Admin meldet sich mit `vagrant ssh` an und
+  übergibt die Manifeste mit `kubectl apply` an K3s. `kubectl` spricht dabei
+  mit der Kubernetes-API von K3s (HTTPS, Port 6443). K3s lädt die
+  Container-Images aus einer Registry und startet sie als Pods.
+
+Der Vorteil für die Qualitätssicherung: Die VM ist **wegwerfbar**. Mit
+`vagrant destroy` und `vagrant up` entsteht jederzeit eine frische Umgebung.
+So merkt man, ob das Deployment wirklich nur mit den Dateien im Repo
+funktioniert und nicht von Handarbeit auf einem einzelnen Rechner abhängt.
+
+Offen sind noch: der Provider, die Box (Linux-Distribution), die
+Container-Registry und wie Passwörter im Cluster abgelegt werden (Roadmap M6).
+
 ## QS-Maßnahmen im Überblick
 
 | QS-Maßnahme | Wo im Diagramm | Was sie findet |
@@ -156,6 +240,7 @@ lässt sich über die Kommandozeile nicht einstellen.
 | CI auf Linux und Windows | Abschnitt 2 | Fehler, die nur auf einem Betriebssystem auftreten ([Entscheidung 0001](entscheidungen/0001-betriebssysteme.md)) |
 | Ruff-Prüfung | Abschnitt 2 | Syntaxfehler und undefinierte Namen, bevor Tests laufen |
 | Code-Review nach Definition of Done | Abschnitt 3 | Unverständlichen Code, fehlende Tests oder Doku, Dateien, die nicht zur Aufgabe gehören |
+| Deployment-Test in frischer Vagrant-VM (geplant) | Abschnitt 5 | Fehlende Schritte im Deployment, die nur auf einem eingerichteten Rechner funktionieren |
 
 ## Protokolle
 
@@ -173,3 +258,9 @@ lässt sich über die Kommandozeile nicht einstellen.
 | *kein Netzprotokoll:* Funktionsaufruf | monitoring.py → alarm.py | Messwert, Limits und Meldungstext übergeben (gleicher Python-Prozess) |
 | *kein Netzprotokoll:* Dateizugriff | alarm.py → alarm.log | Meldung als Zeile anhängen (UTF-8) |
 | *kein Netzprotokoll:* Systemabfrage | monitoring.py → Betriebssystem | `psutil` liest Plattenplatz und Prozessliste |
+| HTTPS | Vagrant → Internet | Box (VM-Abbild) beim ersten `vagrant up` herunterladen (geplant) |
+| SSH | Vagrant / Admin → VM | Provisionierung und `vagrant ssh` (geplant) |
+| HTTPS | VM → get.k3s.io | K3s-Installationsskript laden (geplant) |
+| HTTPS (Port 6443) | kubectl → K3s | Kubernetes-API: Manifeste anwenden, Status abfragen (geplant) |
+| HTTPS | K3s → Container-Registry | Container-Images laden (geplant) |
+| *kein Netzprotokoll:* Shared Folder | Host → VM | Projektordner erscheint in der VM unter `/vagrant` (geplant) |

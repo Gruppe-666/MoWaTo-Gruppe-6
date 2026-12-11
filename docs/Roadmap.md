@@ -99,12 +99,14 @@ Ziel: Messwerte im Browser ansehen.
 
 ## M6: Deployment in K3s
 
-Ziel: Backend, Datenbank und Frontend laufen im Cluster.
+Ziel: Backend, Datenbank und Frontend laufen im Cluster. Der Cluster läuft in
+einer Vagrant-VM.
 
+- [ ] `Vagrantfile`: Linux-VM erzeugen und K3s darin installieren
 - [ ] Container-Images für Backend und Frontend
 - [ ] K3s-Manifeste in `deploy/k3s/`
 - [ ] Geheimnisse (Passwörter) sicher im Cluster ablegen
 - [ ] Betriebsanleitung: Starten, Aktualisieren, Fehlersuche
 - [ ] Abschlusspräsentation vorbereiten
 
-**Lernschwerpunkt:** Container, Kubernetes, Betrieb
+**Lernschwerpunkt:** Virtuelle Maschinen, Container, Kubernetes, Betrieb

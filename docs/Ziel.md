@@ -6,7 +6,10 @@ MoWaTo ist ein Ausbildungsprojekt. Am Ende soll eine Monitoring-Lösung stehen,
 die auf mehreren Rechnern (Clients) installiert wird. Ein Client-Programm
 (Agent) erfasst im Hintergrund Messwerte und überträgt sie an einen zentralen
 Dienst. Der Dienst speichert die Daten und zeigt sie in einem Web-Frontend an.
-Backend, Datenbank und Frontend laufen in einem K3s-Cluster.
+Backend, Datenbank und Frontend laufen in einem K3s-Cluster. Der Cluster läuft
+in einer virtuellen Maschine (VM), die mit Vagrant aus einer Datei im Repo
+erzeugt wird. So kann jedes Teammitglied die Deployment-Umgebung auf dem
+eigenen Rechner nachbauen.
 
 Neben dem Produkt ist das zweite Ziel, dass das Team lernt, wie
 Softwareentwicklung im Team funktioniert (siehe [Lernziele](#lernziele)).
@@ -19,10 +22,12 @@ flowchart LR
         A1[Agent]
         A2[Agent]
     end
-    subgraph K3s["K3s-Cluster"]
-        B[Backend]
-        D[(Datenbank)]
-        F[Web-Frontend]
+    subgraph VM["Vagrant-VM (Linux)"]
+        subgraph K3s["K3s-Cluster"]
+            B[Backend]
+            D[(Datenbank)]
+            F[Web-Frontend]
+        end
     end
     A1 -->|Messwerte| B
     A2 -->|Messwerte| B
@@ -37,6 +42,10 @@ flowchart LR
 4. Er überträgt die Messwerte an das Backend.
 5. Das Backend speichert die Daten in der Datenbank.
 6. Das Frontend zeigt die Daten als Monitoring-Übersicht an.
+
+Backend, Datenbank und Frontend laufen als Container in K3s. K3s selbst läuft
+in einer Linux-VM, die Vagrant mit `vagrant up` erzeugt und einrichtet. Den
+geplanten Ablauf zeigt [Diagramm 3 im Sequenzdiagramm](Sequenzdiagramm.md#diagramm-3-deployment-in-k3s-auf-vagrant-geplant-m6).
 
 ## Unterstützte Betriebssysteme
 
@@ -68,7 +77,7 @@ festzulegen.
 
 Die vorhandenen Python-Dateien bilden einen frühen Prototyp für Messung und
 Alarmierung auf einem einzelnen Rechner. Datenübertragung, Backend, Datenbank,
-Frontend und K3s-Deployment fehlen noch. Wie es weitergeht, steht in der
+Frontend, Vagrant-VM und K3s-Deployment fehlen noch. Wie es weitergeht, steht in der
 [Roadmap](Roadmap.md).
 
 Noch offen: Messintervall, Schnittstelle zwischen Client und Backend,
@@ -87,7 +96,8 @@ Das Team soll im Laufe des Projekts lernen:
 - **Zusammenarbeit:** Aufgaben über Issues planen, Entscheidungen dokumentieren.
 - **Client-Server:** Wie Programme über eine API Daten austauschen.
 - **Datenbanken:** Messwerte dauerhaft speichern und abfragen.
-- **Betrieb:** CI/CD, Container und Deployment in K3s.
+- **Betrieb:** CI/CD, virtuelle Maschinen mit Vagrant, Container und
+  Deployment in K3s.
 
 ## Leitlinien
 
