@@ -120,6 +120,7 @@ Die vollständige, gepflegte Liste steht unter
 
 - Wie wird der Client installiert und als Hintergrunddienst gestartet?
 - In welchem Intervall werden Messwerte erfasst und gesendet?
+  (Wer die Messung auslöst: [Entscheidung 0003](entscheidungen/0003-regelmaessig-messen.md))
 - Über welche API und mit welchem Datenformat kommuniziert der Client?
 - Wie werden Clients identifiziert und authentifiziert?
 - Welche Datenbank und welche Aufbewahrungsdauer werden benötigt?

@@ -48,6 +48,17 @@ def systemdaten_ermitteln():
     }
 
 
+def akku_ermitteln():
+    """Ermittelt Akkustand und Netzteil oder None, wenn es keinen Akku gibt."""
+    akku = psutil.sensors_battery()
+    if akku is None:
+        return None
+    return {
+        "ladestand_prozent": round(akku.percent),
+        "netzteil_angeschlossen": akku.power_plugged,
+    }
+
+
 def festplatten_ermitteln():
     """Ermittelt die Belegung aller erreichbaren Dateisysteme."""
     ergebnisse = []

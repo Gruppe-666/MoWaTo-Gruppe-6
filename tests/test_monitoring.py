@@ -130,3 +130,146 @@ def test_prozesse_pruefen_schreibt_messdaten_log(monkeypatch, tmp_path):
     )
 
     assert "Laufende Prozesse: 3" in messdaten.read_text(encoding="utf-8")
+
+
+# --- Parameterpruefung fuer den Dauerbetrieb ---
+
+@pytest.mark.parametrize("argumente", [
+    ["--intervall", "0"],
+    ["--durchlaeufe", "0"],
+    ["--durchlaeufe", "2"],  # mehrere Durchlaeufe ohne Intervall
+])
+def test_ungueltige_intervall_parameter_beenden_programm(argumente):
+    with pytest.raises(SystemExit) as fehler:
+        monitoring.lese_parameter(argumente)
+
+    assert fehler.value.code == 2
+
+
+def test_ein_durchlauf_ohne_intervall_ist_erlaubt():
+    parameter = monitoring.lese_parameter(["--durchlaeufe", "1"])
+
+    assert parameter.durchlaeufe == 1
+    assert parameter.intervall is None
+
+
+# --- Messschleife in main() ---
+
+def ersetze_pruefungen_und_warten(monkeypatch, fehler_in_durchlauf=None):
+    """Ersetzt Messung und time.sleep und merkt sich die Aufrufe."""
+    aufrufe = {"durchlaeufe": 0, "wartezeiten": []}
+
+    def falsche_pruefungen(parameter, nutzer_logger=None):
+        aufrufe["durchlaeufe"] += 1
+        if aufrufe["durchlaeufe"] == fehler_in_durchlauf:
+            raise PermissionError("Log nicht beschreibbar")
+
+    monkeypatch.setattr(monitoring, "pruefungen_ausfuehren", falsche_pruefungen)
+    monkeypatch.setattr(monitoring.time, "sleep",
+                        lambda sekunden: aufrufe["wartezeiten"].append(sekunden))
+    return aufrufe
+
+
+def test_ohne_intervall_gibt_es_genau_einen_durchlauf(monkeypatch):
+    aufrufe = ersetze_pruefungen_und_warten(monkeypatch)
+
+    monitoring.main(["--check", "processes"])
+
+    assert aufrufe["durchlaeufe"] == 1
+    assert aufrufe["wartezeiten"] == []
+
+
+def test_schleife_endet_nach_der_gewuenschten_zahl_an_durchlaeufen(monkeypatch):
+    aufrufe = ersetze_pruefungen_und_warten(monkeypatch)
+
+    monitoring.main(["--check", "processes",
+                     "--intervall", "60", "--durchlaeufe", "3"])
+
+    assert aufrufe["durchlaeufe"] == 3
+    # Nach dem letzten Durchlauf wird nicht mehr gewartet.
+    assert aufrufe["wartezeiten"] == [60, 60]
+
+
+def test_fehler_im_dauerbetrieb_beendet_die_schleife_nicht(monkeypatch, capsys):
+    aufrufe = ersetze_pruefungen_und_warten(monkeypatch, fehler_in_durchlauf=1)
+
+    monitoring.main(["--check", "processes",
+                     "--intervall", "1", "--durchlaeufe", "2"])
+
+    assert aufrufe["durchlaeufe"] == 2
+    ausgabe = capsys.readouterr()
+    assert "Fehler in Messdurchlauf 1" in ausgabe.err
+    assert "Messdurchlauf 2 abgeschlossen." in ausgabe.out
+
+
+def test_fehler_im_einzellauf_wird_weitergegeben(monkeypatch):
+    ersetze_pruefungen_und_warten(monkeypatch, fehler_in_durchlauf=1)
+
+    with pytest.raises(PermissionError):
+        monitoring.main(["--check", "processes"])
+
+
+# --- Nutzer- und Systemdaten ---
+
+def test_nutzer_log_liegt_standardmaessig_im_logordner(monkeypatch, tmp_path):
+    logdateien = []
+    monkeypatch.setattr(monitoring, "logordner_standard", lambda: tmp_path)
+    monkeypatch.setattr(monitoring, "konfiguriere_logger",
+                        lambda logdatei: logdateien.append(logdatei) or "logger")
+    monkeypatch.setattr(monitoring, "eingeloggte_nutzer_ermitteln",
+                        lambda logger: None)
+
+    monitoring.main(["--check", "users"])
+
+    assert logdateien == [tmp_path / "benutzer.log"]
+
+
+def test_check_users_ruft_nutzerermittlung_mit_logger_auf(monkeypatch, tmp_path):
+    erhaltene_logger = []
+    monkeypatch.setattr(monitoring, "konfiguriere_logger",
+                        lambda logdatei: "mein-logger")
+    monkeypatch.setattr(monitoring, "eingeloggte_nutzer_ermitteln",
+                        lambda logger: erhaltene_logger.append(logger))
+
+    monitoring.main(["--check", "users", "--nutzer-logordner", str(tmp_path)])
+
+    assert erhaltene_logger == ["mein-logger"]
+
+
+def ersetze_systemdaten(monkeypatch, akku):
+    """Liefert feste System- und Akkudaten statt echter Messwerte."""
+    monkeypatch.setattr(monitoring.sammler, "systemdaten_ermitteln", lambda: {
+        "betriebssystem": "Linux",
+        "betriebssystemversion": "6.0",
+        "prozessor": "",
+        "cpu_auslastung_prozent": 12.5,
+        "cpu_kerne_physisch": 4,
+        "cpu_kerne_logisch": 8,
+        "ram": {"gesamt_gib": 16.0, "verfuegbar_gib": 6.0,
+                "auslastung_prozent": 62.5},
+    })
+    monkeypatch.setattr(monitoring.sammler, "akku_ermitteln", lambda: akku)
+
+
+def test_systemdaten_werden_ins_messdaten_log_geschrieben(monkeypatch, tmp_path):
+    ersetze_systemdaten(monkeypatch, akku={
+        "ladestand_prozent": 99, "netzteil_angeschlossen": True})
+    logdatei = tmp_path / "messdaten.log"
+
+    monitoring.systemdaten_speichern(logdatei)
+
+    inhalt = logdatei.read_text(encoding="utf-8")
+    assert "Betriebssystem: Linux 6.0" in inhalt
+    assert "Prozessor: unbekannt" in inhalt
+    assert "RAM Gesamt: 16.00 GiB" in inhalt
+    assert "Akkustand: 99%" in inhalt
+    assert "Netzteil angeschlossen: True" in inhalt
+
+
+def test_ohne_akku_gibt_es_keine_akkuzeilen(monkeypatch, tmp_path):
+    ersetze_systemdaten(monkeypatch, akku=None)
+    logdatei = tmp_path / "messdaten.log"
+
+    monitoring.systemdaten_speichern(logdatei)
+
+    assert "Akkustand" not in logdatei.read_text(encoding="utf-8")
