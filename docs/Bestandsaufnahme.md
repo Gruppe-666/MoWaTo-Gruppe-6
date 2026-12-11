@@ -37,18 +37,33 @@ die noch nicht an das Alarmsystem angebunden sind.
 | `src/frontend/datenquelle.py` | `MockDatenquelle`: liefert dem Frontend Clients und Messungen aus `mockdaten.json` (`hole_clients()`, `hole_verlauf(client_id)`) | Wird vom Frontend importiert | alle | ✅ `tests/frontend/test_datenquelle.py` |
 | `src/frontend/mockdaten.json` | Erfundene Clients und Messungen, enthält alle Testfälle aus dem [Frontend-Plan](Frontend-Plan.md#fälle-die-in-den-mock-daten-vorkommen-müssen) | – | – | ✅ geprüft in `tests/frontend/test_status.py` |
 | `src/frontend/status.py` | Status je Messung und Client berechnen (über `pruefe_wert()` aus `alarm.py`), offline erkennen; vorläufige Grenzwerte | Wird vom Frontend importiert | alle | ✅ `tests/frontend/test_status.py` |
+| `src/frontend/app.py` | Flask-Anwendung: Übersichtsseite aller Clients mit Status und Verbindung (`erstelle_app(datenquelle, uhr)`) | `python -m src.frontend.app` | alle | ✅ `tests/frontend/test_app.py` |
+| `src/frontend/templates/uebersicht.html` | Jinja2-Vorlage der Übersichtsseite | Wird von `app.py` genutzt | alle | ✅ geprüft in `tests/frontend/test_app.py` |
 
 ### Frontend (in Arbeit)
 
-Das Frontend wird nach dem [Frontend-Plan](Frontend-Plan.md) gebaut. Es gibt
-bisher nur die Teile, die nicht vom Web-Framework abhängen: Datenquelle und
-Status-Logik. Eine Seite, die man im Browser öffnen kann, gibt es noch nicht.
+Das Frontend wird nach dem [Frontend-Plan](Frontend-Plan.md) mit Flask
+gebaut. Es gibt eine Übersichtsseite aller Clients, die mit Mock-Daten läuft.
+Farbige Hervorhebung und Detailansicht fehlen noch.
 
 ```mermaid
 flowchart LR
-    ST[src/frontend/status.py] --> AL[alarm.py<br/>pruefe_wert]
-    DQ[src/frontend/datenquelle.py] -->|liest| MD[(mockdaten.json)]
+    APP[src/frontend/app.py] --> ST[src/frontend/status.py]
+    APP --> DQ[src/frontend/datenquelle.py]
+    APP -->|füllt| TPL[templates/uebersicht.html]
+    ST --> AL[alarm.py<br/>pruefe_wert]
+    DQ -->|liest| MD[(mockdaten.json)]
 ```
+
+Starten (aus dem Hauptverzeichnis, venv aktiviert):
+
+```bash
+python -m src.frontend.app
+```
+
+Dann im Browser <http://127.0.0.1:5000> öffnen, beenden mit `Strg+C`. Mit
+Mock-Daten rechnet die Seite mit der festen Zeit 10.12.2026 09:05
+(`MOCK_JETZT` in `app.py`), damit nicht alle Clients als offline erscheinen.
 
 Mock-Daten ändern: `src/frontend/mockdaten.json` bearbeiten und danach
 `python -m pytest tests/frontend` ausführen. Ein Test prüft, dass weiterhin

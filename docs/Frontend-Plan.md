@@ -1,11 +1,10 @@
 # Frontend-Plan: erst mit Mock-Daten, später mit echten Daten
 
-Stand: Dezember 2026. **In Arbeit:** Schritt 2 und 2b sind umgesetzt, siehe
+Stand: Dezember 2026. **In Arbeit:** Schritte 1 bis 3 sind umgesetzt, siehe
 [Fortschritt](#fortschritt).
 
-Technik: Python mit serverseitig erzeugten Seiten, siehe
-[Entscheidung 0002](entscheidungen/0002-frontend-technologie.md). Ob Flask oder
-FastAPI, wird zusammen mit dem Backend entschieden.
+Technik: Python mit **Flask** und serverseitig erzeugten Seiten, siehe
+[Entscheidung 0002](entscheidungen/0002-frontend-technologie.md).
 
 ## Ziel
 
@@ -64,9 +63,9 @@ tests/frontend/
 └── test_app.py
 ```
 
-`datenquelle.py` und `status.py` hängen **nicht** vom Web-Framework ab. So
-können sie schon gebaut und getestet werden, bevor Flask oder FastAPI
-feststeht.
+`datenquelle.py` und `status.py` hängen **nicht** von Flask ab. Nur
+`app.py` und die Vorlagen kennen Flask. So lassen sich Datenquelle und
+Status-Logik ohne Webserver testen.
 
 ### Methoden der Datenquelle
 
@@ -170,11 +169,12 @@ Schritt 2 und 2b können parallel von verschiedenen Personen bearbeitet werden.
 
 ### Fortschritt
 
-- [ ] 1 Entscheidung 0002 abstimmen (Team)
+- [x] 1 Entscheidung 0002 abstimmen (Team): angenommen, Web-Framework Flask
 - [x] 2 Mock-Daten und Datenquelle: `src/frontend/mockdaten.json`,
       `src/frontend/datenquelle.py`
 - [x] 2b Status-Logik: `src/frontend/status.py`
-- [ ] 3 Übersicht (wartet auf Schritt 1 und auf Flask oder FastAPI)
+- [x] 3 Übersicht: `src/frontend/app.py`,
+      `src/frontend/templates/uebersicht.html`
 - [ ] 4 Hervorhebung
 - [ ] 5 Detailansicht
 - [ ] 6 Doku
@@ -192,11 +192,21 @@ Festgelegt bei der Umsetzung von 2 und 2b:
 - Die Temperatur wird angezeigt, aber noch nicht bewertet, weil es für sie
   keine Grenzwerte gibt.
 
-**Offen für Schritt 3:** Die Mock-Daten haben feste Zeitpunkte
-(10.12.2026). Läuft die Seite mit der echten aktuellen Zeit, wären alle
-Clients offline. Lösungsidee: Die Seite rechnet für Mock-Daten mit einem
-festen `jetzt`, oder die Mock-Datenquelle verschiebt alle Zeitpunkte so, dass
-die neueste Messung „gerade eben“ war.
+Festgelegt bei der Umsetzung von 3:
+
+- `erstelle_app(datenquelle, uhr)` baut die Flask-Anwendung (App-Factory).
+  Datenquelle und Uhr kommen von außen, wie `mail_sender` in `alarm.py`.
+  Ohne Angabe wird die Datenquelle über `MOWATO_DATENQUELLE` gewählt.
+- **Feste Uhr für Mock-Daten:** Die Mock-Daten haben feste Zeitpunkte
+  (10.12.2026). Mit der echten Uhrzeit wären alle Clients offline. Darum
+  rechnet die Seite mit Mock-Daten mit `MOCK_JETZT` (10.12.2026 09:05), mit
+  einer anderen Datenquelle später mit `datetime.now`.
+- `baue_uebersicht(clients, jetzt)` rechnet die Tabellenzeilen aus, die
+  Vorlage zeigt sie nur an. So ist die Logik ohne Flask testbar.
+- Die Übersicht zeigt neben dem Status schon die Spalte „Verbindung“
+  (`online`/`offline`) als Text. Für einen Client ohne Messungen steht bei
+  Status und letzter Meldung „keine Daten“. Farben und Symbole folgen in
+  Schritt 4.
 
 ## Issue-Texte
 
@@ -217,7 +227,7 @@ Bevor Frontend-Code entsteht, muss die Technik feststehen (M2).
 - [ ] Doku angepasst
 
 **Hinweise / Ansatzpunkte**
-Flask oder FastAPI bleibt offen und wird mit der Backend-Technologie entschieden.
+Erledigt: Web-Framework ist Flask, abgestimmt mit dem Backend-Team.
 
 ### Issue 2: Mock-Daten und Datenquelle für das Frontend
 
@@ -304,6 +314,8 @@ Dritte Anforderung aus M5: Probleme sollen auf einen Blick auffallen.
 
 **Hinweise / Ansatzpunkte**
 Einfaches CSS mit einer Klasse je Stufe, z. B. `class="status-hard"`.
+Status und Verbindung stehen schon als Text in der Tabelle (`baue_uebersicht`
+in `app.py`); hier kommt nur die Darstellung dazu.
 
 ### Issue 5: Detailansicht eines Clients
 

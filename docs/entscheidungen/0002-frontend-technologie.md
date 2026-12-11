@@ -1,8 +1,8 @@
-# 0002: Frontend mit Python und serverseitig erzeugten Seiten
+# 0002: Frontend mit Python, Flask und serverseitig erzeugten Seiten
 
-- **Status:** vorgeschlagen
-- **Datum:** 2026-12-10
-- **Beteiligt:** Gruppe 6
+- **Status:** angenommen
+- **Datum:** 2026-12-10, Flask festgelegt am 2026-12-11
+- **Beteiligt:** Gruppe 6, Web-Framework abgestimmt mit dem Backend-Team
 
 ## Ausgangslage
 
@@ -30,10 +30,22 @@ Wir nehmen **Möglichkeit A: Python mit serverseitig erzeugten Seiten**, weil
 das Team gerade Python lernt und so Werkzeuge, Tests und CI weiter nutzen kann,
 statt gleichzeitig eine zweite Sprache und neue Build-Werkzeuge zu lernen.
 
-Noch offen: **Flask oder FastAPI.** Beide passen zu Möglichkeit A. Weil das
-Backend vermutlich dasselbe Web-Framework nutzen wird, wird das zusammen mit der
-Backend-Technologie entschieden. Bis dahin wird der Code so geschrieben, dass
-Datenquelle und Statuslogik nicht vom Framework abhängen (siehe
+Als Web-Framework nehmen wir **Flask**. Das ist mit dem Backend-Team
+abgesprochen: Frontend und Backend nutzen dasselbe Framework, damit das Team
+nur eines lernen muss.
+
+Flask oder FastAPI passten beide zu Möglichkeit A. Für Flask spricht bei uns:
+
+- Wenige Konzepte für den Anfang: eine Funktion pro Seite, dazu eine
+  HTML-Vorlage (Jinja2 ist in Flask schon eingebaut).
+- Ausgereift, mit viel Doku und vielen Beispielen für Einsteiger.
+- Mitgelieferter Test-Client, der sich mit pytest nutzen lässt.
+
+FastAPI hat seine Stärken bei reinen Daten-Schnittstellen (automatische Prüfung
+der Eingaben, automatische API-Doku). Es baut aber stark auf Typangaben auf und
+ist auf `async` ausgelegt, zwei Themen, die im Team noch neu sind.
+
+Datenquelle und Status-Logik bleiben trotzdem unabhängig von Flask (siehe
 [Frontend-Plan](../Frontend-Plan.md#aufbau)).
 
 ## Folgen
@@ -41,8 +53,10 @@ Datenquelle und Statuslogik nicht vom Framework abhängen (siehe
 - Das Frontend liegt in `src/frontend/`, seine Tests in `tests/frontend/`.
 - Die Seiten holen ihre Daten nur über eine austauschbare Datenquelle. Zuerst
   liefert sie Mock-Daten, später Daten vom Backend.
-- Für das Web-Framework und Jinja2 kommen neue Abhängigkeiten in
-  `requirements.txt`. Das wird im jeweiligen Pull Request begründet.
+- `flask` steht in `requirements.txt`. Jinja2 wird automatisch mit
+  installiert.
+- Das Backend wird ebenfalls mit Flask gebaut (abgestimmt mit dem
+  Backend-Team).
 - Für Diagramme in der Detailansicht muss später noch eine Lösung gewählt
   werden (z. B. eine kleine JavaScript-Bibliothek oder ein serverseitig
   erzeugtes Bild).

@@ -50,7 +50,8 @@ pip install -r requirements.txt
 python -m pytest
 ```
 
-Am Ende sollte so etwas stehen wie `16 passed`. Wenn nicht, siehe
+Am Ende sollte so etwas stehen wie `64 passed` (die Zahl wächst mit jedem
+neuen Test), aber kein `failed`. Wenn doch, siehe
 [Häufige Probleme](#häufige-probleme).
 
 Ein Skript ausprobieren:
@@ -62,6 +63,15 @@ python monitoring.py --check processes
 
 Was die einzelnen Skripte tun, steht in der
 [Bestandsaufnahme](Bestandsaufnahme.md).
+
+Das Web-Frontend starten (zurzeit mit erfundenen Mock-Daten):
+
+```bash
+python -m src.frontend.app
+```
+
+Dann im Browser <http://127.0.0.1:5000> öffnen. Beenden mit `Strg+C`. Wichtig:
+aus dem Hauptverzeichnis starten, sonst findet Python `src` und `alarm` nicht.
 
 ## 4. KI-Werkzeuge einrichten (optional)
 
@@ -88,7 +98,8 @@ Gute erste Aufgaben, die sich aus der
 | Problem | Ursache und Lösung |
 |---|---|
 | `python` wird nicht gefunden | Unter Linux/macOS heißt es oft `python3`. Unter Windows Python neu installieren mit „Add to PATH“. |
-| `ModuleNotFoundError: No module named 'psutil'` | venv ist nicht aktiviert oder `pip install -r requirements.txt` fehlt. |
+| `ModuleNotFoundError: No module named 'psutil'` oder `'flask'` | venv ist nicht aktiviert oder `pip install -r requirements.txt` fehlt. |
+| `ModuleNotFoundError: No module named 'src'` oder `'alarm'` beim Start des Frontends | Nicht aus dem Hauptverzeichnis gestartet, oder `python src/frontend/app.py` statt `python -m src.frontend.app` benutzt. |
 | PowerShell: „Ausführung von Skripts ist deaktiviert“ | Einmalig `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` ausführen. |
 | `BenutzerAuslesen.py` / `KerneAuslesen.py` stürzen unter Linux ab | Diese Skripte sind aktuell nur für Windows geschrieben (Pfad `C:\Logs`). Siehe [Bestandsaufnahme](Bestandsaufnahme.md). |
 | `git push` wird abgelehnt | Erst `git pull` ausführen, Konflikte lösen, dann erneut pushen. Bei Unsicherheit fragen. |

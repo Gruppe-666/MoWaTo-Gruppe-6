@@ -15,10 +15,11 @@ alphabetisch einsortieren.
 | **Commit** | Gespeicherter Stand von Änderungen in Git, mit einer Nachricht dazu. |
 | **Datenbank** | Speichert die Messwerte dauerhaft. Welche, ist noch nicht entschieden. |
 | **Docstring** | Beschreibungstext in `"""…"""` direkt unter einer Funktion. |
-| **Frontend** | Web-Oberfläche, auf der man die Messwerte ansieht. Geplant. |
+| **Flask** | Python-Bibliothek (Web-Framework), mit der wir Webseiten und später das Backend bauen. Siehe [Entscheidung 0002](entscheidungen/0002-frontend-technologie.md). |
+| **Frontend** | Web-Oberfläche, auf der man die Messwerte ansieht. In Arbeit, siehe [Frontend-Plan](Frontend-Plan.md). |
 | **Hardlimit** | Obere Grenze. Wird sie überschritten, gibt es einen Alarm mit Logeintrag und E-Mail. |
 | **Issue** | Aufgabe oder Fehlermeldung auf GitHub. |
-| **Jinja2** | Python-Bibliothek für HTML-Vorlagen: Platzhalter in einer HTML-Datei werden beim Aufruf mit Daten gefüllt. Geplant für das Frontend. |
+| **Jinja2** | Python-Bibliothek für HTML-Vorlagen: Platzhalter in einer HTML-Datei werden beim Aufruf mit Daten gefüllt. Kommt mit Flask, Vorlagen liegen in `src/frontend/templates/`. |
 | **K3s** | Leichtgewichtige Kubernetes-Variante. Darauf sollen Backend, Datenbank und Frontend später laufen. |
 | **Messwert** | Eine gemessene Zahl, z. B. Plattenbelegung in % oder Anzahl Prozesse. |
 | **Mock / Attrappe** | Ersatz für ein echtes Objekt im Test, damit der Test immer gleich ausgeht. Siehe [Tests](Tests.md). |
@@ -27,6 +28,7 @@ alphabetisch einsortieren.
 | **psutil** | Python-Bibliothek, mit der wir Systemwerte (CPU, RAM, Festplatte, Prozesse, Benutzer) auslesen. |
 | **Pull Request (PR)** | Antrag, die Änderungen eines Branches in `main` zu übernehmen. Wird vorher reviewt. |
 | **pytest** | Werkzeug, mit dem wir Tests schreiben und ausführen. |
+| **Route** | Verbindung zwischen einer Adresse (z. B. `/`) und der Python-Funktion, die die Seite dazu erzeugt. In Flask mit `@app.route("/")`. |
 | **Review** | Eine andere Person liest den Code im PR und gibt Rückmeldung. |
 | **Schwellenwert** | Oberbegriff für Soft- und Hardlimit. |
 | **SMTP** | Protokoll zum Versenden von E-Mails. |
