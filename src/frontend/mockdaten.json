@@ -1,0 +1,156 @@
+{
+  "clients": [
+    {
+      "id": "pc-labor-01",
+      "rechnername": "pc-labor-01",
+      "betriebssystem": "Windows",
+      "messungen": [
+        {
+          "zeitpunkt": "2026-12-10T08:50:00",
+          "festplatte_prozent": 71.8,
+          "prozessanzahl": 176,
+          "cpu_prozent": 22.0,
+          "ram_prozent": 58.4,
+          "temperatur_grad": null
+        },
+        {
+          "zeitpunkt": "2026-12-10T08:55:00",
+          "festplatte_prozent": 72.1,
+          "prozessanzahl": 182,
+          "cpu_prozent": 41.5,
+          "ram_prozent": 60.0,
+          "temperatur_grad": null
+        },
+        {
+          "zeitpunkt": "2026-12-10T09:00:00",
+          "festplatte_prozent": 72.5,
+          "prozessanzahl": 180,
+          "cpu_prozent": 35.0,
+          "ram_prozent": 61.2,
+          "temperatur_grad": null
+        }
+      ]
+    },
+    {
+      "id": "pc-labor-02",
+      "rechnername": "pc-labor-02",
+      "betriebssystem": "Windows",
+      "messungen": [
+        {
+          "zeitpunkt": "2026-12-10T08:55:00",
+          "festplatte_prozent": 79.6,
+          "prozessanzahl": 201,
+          "cpu_prozent": 18.0,
+          "ram_prozent": 55.0,
+          "temperatur_grad": null
+        },
+        {
+          "zeitpunkt": "2026-12-10T09:00:00",
+          "festplatte_prozent": 80.0,
+          "prozessanzahl": 205,
+          "cpu_prozent": 20.5,
+          "ram_prozent": 56.3,
+          "temperatur_grad": null
+        }
+      ]
+    },
+    {
+      "id": "pc-labor-03",
+      "rechnername": "pc-labor-03",
+      "betriebssystem": "Windows",
+      "messungen": [
+        {
+          "zeitpunkt": "2026-12-10T08:55:00",
+          "festplatte_prozent": 64.0,
+          "prozessanzahl": 230,
+          "cpu_prozent": 70.0,
+          "ram_prozent": 79.0,
+          "temperatur_grad": null
+        },
+        {
+          "zeitpunkt": "2026-12-10T09:00:00",
+          "festplatte_prozent": 64.2,
+          "prozessanzahl": 238,
+          "cpu_prozent": 74.0,
+          "ram_prozent": 88.0,
+          "temperatur_grad": null
+        }
+      ]
+    },
+    {
+      "id": "srv-linux-01",
+      "rechnername": "srv-linux-01",
+      "betriebssystem": "Linux",
+      "messungen": [
+        {
+          "zeitpunkt": "2026-12-10T08:55:00",
+          "festplatte_prozent": 89.0,
+          "prozessanzahl": 310,
+          "cpu_prozent": 66.0,
+          "ram_prozent": 71.0,
+          "temperatur_grad": 58.5
+        },
+        {
+          "zeitpunkt": "2026-12-10T09:00:00",
+          "festplatte_prozent": 95.5,
+          "prozessanzahl": 322,
+          "cpu_prozent": 68.0,
+          "ram_prozent": 73.5,
+          "temperatur_grad": 62.0
+        }
+      ]
+    },
+    {
+      "id": "srv-linux-02",
+      "rechnername": "srv-linux-02",
+      "betriebssystem": "Linux",
+      "messungen": [
+        {
+          "zeitpunkt": "2026-12-10T08:55:00",
+          "festplatte_prozent": 40.2,
+          "prozessanzahl": 140,
+          "cpu_prozent": 12.0,
+          "ram_prozent": 33.0,
+          "temperatur_grad": 44.0
+        },
+        {
+          "zeitpunkt": "2026-12-10T09:00:00",
+          "festplatte_prozent": 40.3,
+          "prozessanzahl": 142,
+          "cpu_prozent": 15.5,
+          "ram_prozent": 34.1,
+          "temperatur_grad": 45.5
+        }
+      ]
+    },
+    {
+      "id": "pc-neu-01",
+      "rechnername": "pc-neu-01",
+      "betriebssystem": "Windows",
+      "messungen": []
+    },
+    {
+      "id": "pc-lager-01",
+      "rechnername": "pc-lager-01",
+      "betriebssystem": "Linux",
+      "messungen": [
+        {
+          "zeitpunkt": "2026-12-10T02:55:00",
+          "festplatte_prozent": 55.0,
+          "prozessanzahl": 120,
+          "cpu_prozent": 8.0,
+          "ram_prozent": 30.0,
+          "temperatur_grad": 39.0
+        },
+        {
+          "zeitpunkt": "2026-12-10T03:00:00",
+          "festplatte_prozent": 55.1,
+          "prozessanzahl": 118,
+          "cpu_prozent": 7.5,
+          "ram_prozent": 29.8,
+          "temperatur_grad": 38.5
+        }
+      ]
+    }
+  ]
+}

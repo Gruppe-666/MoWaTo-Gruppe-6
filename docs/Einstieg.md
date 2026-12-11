@@ -50,7 +50,8 @@ pip install -r requirements.txt
 python -m pytest
 ```
 
-Am Ende sollte so etwas stehen wie `16 passed`. Wenn nicht, siehe
+Am Ende sollte eine Zusammenfassung mit ausschließlich bestandenen Tests
+stehen. Wenn nicht, siehe
 [Häufige Probleme](#häufige-probleme).
 
 Ein Skript ausprobieren:
@@ -90,5 +91,4 @@ Gute erste Aufgaben, die sich aus der
 | `python` wird nicht gefunden | Unter Linux/macOS heißt es oft `python3`. Unter Windows Python neu installieren mit „Add to PATH“. |
 | `ModuleNotFoundError: No module named 'psutil'` | venv ist nicht aktiviert oder `pip install -r requirements.txt` fehlt. |
 | PowerShell: „Ausführung von Skripts ist deaktiviert“ | Einmalig `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` ausführen. |
-| `BenutzerAuslesen.py` / `KerneAuslesen.py` stürzen unter Linux ab | Diese Skripte sind aktuell nur für Windows geschrieben (Pfad `C:\Logs`). Siehe [Bestandsaufnahme](Bestandsaufnahme.md). |
 | `git push` wird abgelehnt | Erst `git pull` ausführen, Konflikte lösen, dann erneut pushen. Bei Unsicherheit fragen. |

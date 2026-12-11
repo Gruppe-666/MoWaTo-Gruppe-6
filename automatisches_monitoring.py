@@ -3,15 +3,15 @@ import subprocess
 import sys
 from pathlib import Path
 
-from BenutzerAuslesen import (
-    logpfad_konfigurieren,
-    eingeloggte_nutzer_ermitteln
+from src.client.BenutzerAuslesen import (
+    eingeloggte_nutzer_ermitteln,
+    konfiguriere_logger,
 )
 
 
 def automatisches_monitoring():
     """Erfasst und speichert regelmaessig alle Messdaten."""
-    logpfad_konfigurieren(Path("logs"))
+    logger = konfiguriere_logger(Path("logs") / "benutzer.log")
 
     while True:
         subprocess.run(
@@ -19,7 +19,7 @@ def automatisches_monitoring():
             check=True
         )
 
-        eingeloggte_nutzer_ermitteln()
+        eingeloggte_nutzer_ermitteln(logger)
 
         print("Alle Messdaten wurden gespeichert.")
         time.sleep(60)
