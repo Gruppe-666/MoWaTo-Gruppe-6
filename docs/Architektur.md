@@ -75,11 +75,11 @@ Anwendung implementiert.
 ├── src/
 │   ├── backend/              (geplant)
 │   ├── client/               (geplant) Agent
-│   └── frontend/             (geplant)
+│   └── frontend/             (in Arbeit) Datenquelle, Status-Logik, Mock-Daten
 ├── tests/
 │   ├── backend/              (geplant)
 │   ├── client/               (geplant)
-│   ├── frontend/             (geplant)
+│   ├── frontend/             Tests für Datenquelle und Status-Logik
 │   ├── test_alarm.py
 │   └── test_monitoring.py
 ├── *.py                      Prototyp-Skripte (siehe Bestandsaufnahme)

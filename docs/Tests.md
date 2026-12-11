@@ -22,7 +22,7 @@ tests/
 ├── test_integration.py  Integrationstests: monitoring und alarm zusammen
 ├── backend/             (geplant)
 ├── client/              (geplant)
-└── frontend/            (geplant)
+└── frontend/            Tests für src/frontend/ (Datenquelle, Status)
 ```
 
 Regel: Zu `modulname.py` gehört `tests/test_modulname.py`. Testfunktionen
