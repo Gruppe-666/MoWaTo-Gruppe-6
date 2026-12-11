@@ -2,43 +2,147 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
+  {# Ohne diese Zeile zeigen Handys die Seite winzig verkleinert an. #}
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MoWaTo – Übersicht</title>
+  {#
+    url_for('static', ...) baut den Pfad zu einer Datei im Ordner static/.
+    So stimmt der Pfad auch dann, wenn die Seite später unter einer
+    anderen Adresse läuft, z. B. im Cluster.
+  #}
+  <link rel="stylesheet" href="{{ url_for('static', filename='stil.css') }}">
 </head>
 <body>
-  <h1>MoWaTo – Übersicht aller Clients</h1>
-  <p>Stand: {{ stand }}</p>
-
   {#
     Jinja2-Vorlage: {{ ... }} setzt einen Wert ein, {% ... %} ist eine
     Anweisung wie eine Schleife. Flask maskiert Werte in {{ ... }}
     automatisch: Steht im Rechnernamen z. B. <script>, wird das als Text
     angezeigt und nicht als Code ausgeführt.
+
+    Gerechnet wird hier nichts. Alle Texte, Klassen und Zahlen kommen
+    fertig aus app.py. So bleibt die Vorlage einfach und die Logik testbar.
   #}
-  <table>
-    <thead>
-      <tr>
-        <th>Rechnername</th>
-        <th>Betriebssystem</th>
-        <th>Letzte Meldung</th>
-        <th>Status</th>
-        <th>Verbindung</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for zeile in zeilen %}
-      <tr>
-        <td>{{ zeile.rechnername }}</td>
-        <td>{{ zeile.betriebssystem }}</td>
-        <td>{{ zeile.letzte_meldung }}</td>
-        <td>{{ zeile.status }}</td>
-        <td>{{ zeile.verbindung }}</td>
-      </tr>
+  <header class="kopfleiste">
+    <h1>MoWaTo Monitoring</h1>
+    <p class="stand">Stand: {{ stand }}</p>
+  </header>
+
+  <main>
+    <section aria-labelledby="titel-blick">
+      <h2 id="titel-blick">Auf einen Blick</h2>
+      <ul class="kacheln">
+        {% for kachel in kacheln %}
+        <li class="kachel {{ kachel.klasse }}">
+          <span class="kachel-zahl">{{ kachel.anzahl }}</span>
+          <span class="kachel-titel">
+            {% if kachel.symbol %}<span aria-hidden="true">{{ kachel.symbol }}</span>{% endif %}
+            {{ kachel.titel }}
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section class="karte" aria-labelledby="titel-probleme">
+      <h2 id="titel-probleme">Aktuelle Probleme</h2>
+      {% if probleme %}
+      <ul class="probleme">
+        {% for problem in probleme %}
+        <li class="problem">
+          <span class="plakette {{ problem.klasse }}">
+            <span aria-hidden="true">{{ problem.symbol }}</span> {{ problem.stufe }}
+          </span>
+          <a href="{{ problem.detail_url }}">{{ problem.rechnername }}</a>
+          <span class="problem-text">– {{ problem.text }}</span>
+        </li>
+        {% endfor %}
+      </ul>
       {% else %}
-      <tr>
-        <td colspan="5">Keine Clients vorhanden.</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+      <p class="keine-probleme">
+        <span aria-hidden="true">{{ darstellung['ok'].symbol }}</span> Keine Probleme
+      </p>
+      {% endif %}
+    </section>
+
+    <section class="karte" aria-labelledby="titel-clients">
+      <h2 id="titel-clients">Alle Clients</h2>
+      {# Im schmalen Fenster lässt sich die Tabelle seitlich scrollen. #}
+      <div class="tabellen-rahmen">
+        <table>
+          <thead>
+            <tr>
+              <th>Rechnername</th>
+              <th>Status</th>
+              <th>Letzte Meldung</th>
+              {% for spalte in spalten %}
+              <th class="zahl">{{ spalte }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for zeile in zeilen %}
+            <tr class="zeile-{{ zeile.status_klasse }}">
+              <td>
+                <a class="rechnername" href="{{ zeile.detail_url }}">{{ zeile.rechnername }}</a>
+                <span class="betriebssystem">{{ zeile.betriebssystem }}</span>
+              </td>
+              <td>
+                {#
+                  aria-hidden="true": Ein Bildschirmleser liest nur den
+                  Text vor ("hard: Festplatte"), nicht den Namen des Symbols.
+                #}
+                <span class="plakette {{ zeile.status_klasse }}">
+                  <span aria-hidden="true">{{ zeile.status_symbol }}</span>
+                  {{ zeile.status_text }}
+                </span>
+              </td>
+              {# title: Das genaue Datum erscheint, wenn die Maus darauf zeigt. #}
+              <td><span title="{{ zeile.letzte_meldung_genau }}">{{ zeile.letzte_meldung }}</span></td>
+              {% for zelle in zeile.zellen %}
+              <td class="zahl {{ zelle.klasse }}">
+                {% if zelle.fehlt %}
+                <span class="fehlt">{{ zelle.text }}</span>
+                {% else %}
+                <span class="wert">
+                  {% if zelle.symbol %}<span aria-hidden="true">{{ zelle.symbol }}</span>{% endif %}
+                  {{ zelle.text }}
+                </span>
+                {% if zelle.balken is not none %}
+                {#
+                  Die Breite ist die einzige Angabe direkt im HTML, weil sie
+                  für jede Zelle anders ist. Farben und Form stehen in stil.css.
+                #}
+                <span class="balken"><span class="balken-fuellung" style="width: {{ zelle.balken }}%"></span></span>
+                {% endif %}
+                {% endif %}
+              </td>
+              {% endfor %}
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="{{ spalten|length + 3 }}">Keine Clients vorhanden.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="titel-legende">
+      <h2 id="titel-legende" class="unsichtbar">Legende</h2>
+      {# Jeder Eintrag ist ein eigenes <li>, damit er nicht in der Mitte umbricht. #}
+      <ul class="legende">
+        <li><span class="plakette stufe-ok"><span aria-hidden="true">✔</span> ok</span> alle Werte im grünen Bereich</li>
+        <li><span class="plakette stufe-soft"><span aria-hidden="true">⚠</span> soft</span> Softlimit überschritten</li>
+        <li><span class="plakette stufe-hard"><span aria-hidden="true">✖</span> hard</span> Hardlimit überschritten</li>
+        <li><span class="plakette stufe-offline"><span aria-hidden="true">⊘</span> offline</span> seit über {{ offline_minuten }} Min. keine Meldung, Werte veraltet</li>
+        <li><span class="plakette stufe-keine-daten"><span aria-hidden="true">?</span> keine Daten</span> noch nie gemeldet</li>
+      </ul>
+      <p class="legende-hinweis">
+        Balken: Auslastung, bei Prozessen bezogen auf das Hardlimit.
+        Für die Temperatur gibt es noch keine Grenzwerte.
+      </p>
+    </section>
+  </main>
 </body>
 </html>

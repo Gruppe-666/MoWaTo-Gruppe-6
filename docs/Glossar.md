@@ -13,6 +13,7 @@ alphabetisch einsortieren.
 | **CI** (Continuous Integration) | Automatische Prüfung bei jedem Push. Bei uns: GitHub Actions führt `pytest` aus, siehe `.github/workflows/ci.yml`. |
 | **Client** | Ein überwachter Rechner, auf dem der Agent läuft. |
 | **Commit** | Gespeicherter Stand von Änderungen in Git, mit einer Nachricht dazu. |
+| **CSS** | Sprache, die das Aussehen einer Webseite festlegt (Farben, Abstände, Schrift). Bei uns in `src/frontend/static/stil.css`. |
 | **Datenbank** | Speichert die Messwerte dauerhaft. Welche, ist noch nicht entschieden. |
 | **Docstring** | Beschreibungstext in `"""…"""` direkt unter einer Funktion. |
 | **Flask** | Python-Bibliothek (Web-Framework), mit der wir Webseiten und später das Backend bauen. Siehe [Entscheidung 0002](entscheidungen/0002-frontend-technologie.md). |
