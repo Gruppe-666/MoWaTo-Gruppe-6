@@ -19,6 +19,7 @@ python -m pytest -k hardlimit                        # nur Tests mit "hardlimit"
 tests/
 ├── test_alarm.py        Tests für alarm.py
 ├── test_monitoring.py   Tests für monitoring.py
+├── test_integration.py  Integrationstests: monitoring und alarm zusammen
 ├── backend/             (geplant)
 ├── client/              (geplant)
 └── frontend/            Tests für src/frontend/ (Datenquelle, Status)
@@ -26,6 +27,34 @@ tests/
 
 Regel: Zu `modulname.py` gehört `tests/test_modulname.py`. Testfunktionen
 beginnen mit `test_`, sonst findet pytest sie nicht.
+
+## Unit-Tests und Integrationstests
+
+| | Unit-Test | Integrationstest |
+|---|---|---|
+| Prüft | eine einzelne Funktion | mehrere Module im Zusammenspiel |
+| Beispiel | `pruefe_wert(85, 80, 95) == SOFT` | `monitoring.main([...])` mit niedrigem Grenzwert → Logeintrag → Mail |
+| Ersetzt durch Attrappen | alles, was die Funktion nicht selbst ist | nur die Ränder: `psutil` (Messwert) und `smtplib.SMTP` (Mailserver) |
+| Datei | `test_alarm.py`, `test_monitoring.py` | `test_integration.py` |
+
+Unit-Tests finden schnell, *welche* Funktion kaputt ist. Integrationstests
+finden Fehler, die erst entstehen, wenn Teile zusammengesteckt werden, z. B.
+ein falsch weitergereichter Parameter zwischen `monitoring.py` und `alarm.py`.
+
+Im Integrationstest läuft die echte Funktion `sende_email`. Nur der Mailserver
+ist durch die Klasse `FalscherSmtpServer` ersetzt: Sie verschickt nichts,
+merkt sich aber jede Mail, damit der Test Empfänger und Betreff prüfen kann.
+Einen echten lokalen SMTP-Server nutzen wir hier nicht, weil das eine neue
+Abhängigkeit und einen offenen Netzwerk-Port bräuchte. Von Hand geht das mit
+`experimente/mailtest.py` (siehe [Bestandsaufnahme](Bestandsaufnahme.md)).
+
+In der CI laufen beide Arten als eigene Schritte. So sieht man auf GitHub
+sofort, ob Unit- oder Integrationstests rot sind:
+
+```bash
+python -m pytest --ignore=tests/test_integration.py   # nur Unit-Tests
+python -m pytest tests/test_integration.py            # nur Integrationstests
+```
 
 ## Aufbau eines Tests
 

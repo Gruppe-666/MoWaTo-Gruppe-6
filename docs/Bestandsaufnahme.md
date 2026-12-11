@@ -27,7 +27,7 @@ die noch nicht an das Alarmsystem angebunden sind.
 | Datei | Zweck | Aufruf | Plattform | Tests |
 |---|---|---|---|---|
 | `alarm.py` | Zweistufiges Alarmsystem: Wert gegen Soft- und Hardlimit prüfen, Meldung loggen, bei Hardlimit E-Mail senden | Wird von anderen Modulen importiert | alle | ✅ `tests/test_alarm.py` |
-| `monitoring.py` | Plattenplatz und Prozessanzahl messen und ans Alarmsystem geben; Kommandozeilenparameter | `python monitoring.py --help` | alle | ✅ `tests/test_monitoring.py` |
+| `monitoring.py` | Plattenplatz und Prozessanzahl messen und ans Alarmsystem geben; Kommandozeilenparameter | `python monitoring.py --help` | alle | ✅ `tests/test_monitoring.py`, `tests/test_integration.py` |
 | `festplatten_schwellenwerte.py` | Kleines Beispiel: Festplatte mit festen Limits (80/90 %) prüfen | `python festplatten_schwellenwerte.py` | nur Windows (nutzt Standardpfad `C:/`) | ❌ |
 | `BenutzerAuslesen.py` | Angemeldete Benutzer überwachen, An- und Abmeldungen loggen; läuft als Hintergrundprozess | `python BenutzerAuslesen.py` / `--stop` | nur Windows | ❌ |
 | `KerneAuslesen.py` | Anzahl physischer und logischer CPU-Kerne ausgeben und loggen | `python KerneAuslesen.py` | nur Windows (Logpfad) | ❌ |
@@ -92,6 +92,30 @@ In einem zweiten Terminal (aus dem Hauptverzeichnis):
 ```bash
 python -m experimente.mailtest
 ```
+
+Oder mit dem echten Monitoring. Die sehr niedrigen Limits sorgen dafür, dass
+das Hardlimit sicher überschritten wird:
+
+```bash
+python monitoring.py --check processes --processes-soft 1 --processes-hard 2 --mail-empfaenger admin@test.local --mail-port 1025 --kein-tls
+```
+
+`--kein-tls` ist nötig, weil der Testserver keine Verschlüsselung (STARTTLS)
+anbietet. Ohne den Parameter wird keine Mail gesendet, und im Log steht
+`STARTTLS extension not supported by server`.
+
+#### Ergebnis des Tests (7. Dezember 2026)
+
+Getestet unter Windows 11 (Python 3.12) und Linux (Python 3.13):
+
+| Fall | Ergebnis |
+|---|---|
+| `python -m experimente.mailtest` | ✅ Mail kommt beim Testserver an |
+| `monitoring.py` mit niedrigem Hardlimit und `--kein-tls` | ✅ Meldung im Terminal, Eintrag im Log, Mail mit dem Meldungstext kommt an |
+| Wie oben, aber ohne `--kein-tls` | ✅ Kein Absturz, Fehler wird ausgegeben und geloggt |
+| Wie oben, aber Testserver läuft nicht | ✅ Kein Absturz, Fehler „Verbindung verweigert“ wird ausgegeben und geloggt |
+
+Nicht getestet: Versand über einen echten Mailserver mit TLS und Anmeldung.
 
 Echte Zugangsdaten für Mailserver gehören **nie** ins Repository.
 

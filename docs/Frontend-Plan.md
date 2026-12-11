@@ -2,6 +2,7 @@
 
 Stand: Dezember 2026. **In Arbeit:** Schritt 2 und 2b sind umgesetzt, siehe
 [Fortschritt](#fortschritt).
+Stand: Dezember 2026. **Geplant**, noch nicht umgesetzt.
 
 Technik: Python mit serverseitig erzeugten Seiten, siehe
 [Entscheidung 0002](entscheidungen/0002-frontend-technologie.md). Ob Flask oder
