@@ -36,6 +36,7 @@ Eine angenommene Entscheidung wird nicht mehr umgeschrieben. Wenn sie sich
 | [0001](0001-betriebssysteme.md) | Agent unterstützt Windows und Linux | angenommen |
 | [0002](0002-frontend-technologie.md) | Frontend mit Python, Flask und serverseitig erzeugten Seiten | angenommen |
 | [0003](0003-regelmaessig-messen.md) | Regelmäßige Messung über den Aufgabenplaner des Betriebssystems | vorgeschlagen |
+| [0004](0004-backend-technologie.md) | Backend wird mit Flask gebaut | angenommen |
 
 ## Offene Fragen, die eine Entscheidung brauchen
 

@@ -55,7 +55,7 @@ Ziel: Bevor Server-Code entsteht, sind die großen Fragen beantwortet und als
 - [ ] Datenformat und API zwischen Agent und Backend
 - [ ] Authentifizierung der Clients
 - [ ] Datenbank und Aufbewahrungsdauer
-- [ ] Backend-Technologie
+- [x] Backend-Technologie ([0004](entscheidungen/0004-backend-technologie.md))
 - [ ] Frontend-Technologie (Entwurf: [Entscheidung 0002](entscheidungen/0002-frontend-technologie.md))
 - [ ] Python-Version
 - [ ] Zielstruktur `src/` und Umzug der bestehenden Skripte planen
