@@ -3,7 +3,11 @@ from datetime import datetime, timedelta
 from alarm import HARD, OK, SOFT
 from src.frontend.datenquelle import MockDatenquelle
 from src.frontend.status import (
+    KEINE_DATEN,
+    OFFLINE,
+    anzeige_stufe,
     ist_offline,
+    probleme_der_messung,
     status_der_messung,
     status_des_clients,
 )
@@ -137,6 +141,69 @@ def test_eigene_offline_zeit_kann_uebergeben_werden():
     alte_messung = messung("2026-12-10T08:00:00")
 
     assert ist_offline(alte_messung, JETZT, timedelta(hours=2)) is False
+
+
+# --- probleme_der_messung ---
+
+def test_ohne_ueberschreitung_gibt_es_keine_probleme():
+    assert probleme_der_messung(messung()) == []
+
+
+def test_genau_auf_dem_softlimit_ist_kein_problem():
+    assert probleme_der_messung(messung(festplatte_prozent=80.0)) == []
+
+
+def test_ueber_softlimit_nennt_das_softlimit():
+    probleme = probleme_der_messung(messung(ram_prozent=88.0))
+
+    assert probleme == [{
+        "messwert": "ram_prozent",
+        "wert": 88.0,
+        "stufe": SOFT,
+        "limit": 80,
+    }]
+
+
+def test_ueber_hardlimit_nennt_das_hardlimit():
+    probleme = probleme_der_messung(messung(festplatte_prozent=95.5))
+
+    assert probleme[0]["stufe"] == HARD
+    assert probleme[0]["limit"] == 90
+
+
+def test_mehrere_probleme_in_einer_messung():
+    letzte = messung(festplatte_prozent=95.5, prozessanzahl=322)
+
+    probleme = probleme_der_messung(letzte)
+
+    messwerte = [problem["messwert"] for problem in probleme]
+    assert sorted(messwerte) == ["festplatte_prozent", "prozessanzahl"]
+
+
+def test_fehlender_wert_ist_kein_problem():
+    assert probleme_der_messung(messung(cpu_prozent=None)) == []
+
+
+# --- anzeige_stufe ---
+
+def test_client_ohne_messung_hat_stufe_keine_daten():
+    assert anzeige_stufe(None, JETZT) == KEINE_DATEN
+
+
+def test_offline_geht_vor_dem_alten_status():
+    alte_hard_messung = messung("2026-12-10T03:00:00", festplatte_prozent=95.5)
+
+    assert anzeige_stufe(alte_hard_messung, JETZT) == OFFLINE
+
+
+def test_online_client_bekommt_seinen_status():
+    letzte = messung("2026-12-10T09:04:00", festplatte_prozent=95.5)
+
+    assert anzeige_stufe(letzte, JETZT) == HARD
+
+
+def test_genau_fuenf_minuten_alt_ist_noch_nicht_offline():
+    assert anzeige_stufe(messung("2026-12-10T09:00:00"), JETZT) == OK
 
 
 # --- Zusammenspiel mit den mitgelieferten Mock-Daten ---

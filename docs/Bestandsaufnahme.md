@@ -36,21 +36,25 @@ die noch nicht an das Alarmsystem angebunden sind.
 | `experimente/mailtest.py` | Testet den Mailversand gegen einen lokalen SMTP-Testserver (Port 1025) | siehe unten | alle | – |
 | `src/frontend/datenquelle.py` | `MockDatenquelle`: liefert dem Frontend Clients und Messungen aus `mockdaten.json` (`hole_clients()`, `hole_verlauf(client_id)`) | Wird vom Frontend importiert | alle | ✅ `tests/frontend/test_datenquelle.py` |
 | `src/frontend/mockdaten.json` | Erfundene Clients und Messungen, enthält alle Testfälle aus dem [Frontend-Plan](Frontend-Plan.md#fälle-die-in-den-mock-daten-vorkommen-müssen) | – | – | ✅ geprüft in `tests/frontend/test_status.py` |
-| `src/frontend/status.py` | Status je Messung und Client berechnen (über `pruefe_wert()` aus `alarm.py`), offline erkennen; vorläufige Grenzwerte | Wird vom Frontend importiert | alle | ✅ `tests/frontend/test_status.py` |
-| `src/frontend/app.py` | Flask-Anwendung: Übersichtsseite aller Clients mit Status und Verbindung (`erstelle_app(datenquelle, uhr)`) | `python -m src.frontend.app` | alle | ✅ `tests/frontend/test_app.py` |
-| `src/frontend/templates/uebersicht.html` | Jinja2-Vorlage der Übersichtsseite | Wird von `app.py` genutzt | alle | ✅ geprüft in `tests/frontend/test_app.py` |
+| `src/frontend/status.py` | Status je Messung und Client berechnen (über `pruefe_wert()` aus `alarm.py`), offline erkennen, überschrittene Grenzwerte auflisten (`probleme_der_messung`), Anzeige-Stufe je Client (`anzeige_stufe`); vorläufige Grenzwerte | Wird vom Frontend importiert | alle | ✅ `tests/frontend/test_status.py` |
+| `src/frontend/app.py` | Flask-Anwendung (`erstelle_app(datenquelle, uhr)`) und Aufbereitung für die Übersicht: Kacheln, aktuelle Probleme, Tabelle mit Messwerten, Formatierung von Werten und Zeiten | `python -m src.frontend.app` | alle | ✅ `tests/frontend/test_app.py` |
+| `src/frontend/templates/uebersicht.html` | Jinja2-Vorlage der Übersichtsseite: Kopfleiste, Kacheln, Problemliste, Tabelle, Legende | Wird von `app.py` genutzt | alle | ✅ geprüft in `tests/frontend/test_app.py` |
+| `src/frontend/static/stil.css` | Aussehen der Seiten: Farben als Variablen, Kacheln, Plaketten je Stufe, Balken, graue Zeile für offline, schmales Fenster | Wird vom Browser geladen | alle | ✅ Auslieferung geprüft in `tests/frontend/test_app.py` |
 
 ### Frontend (in Arbeit)
 
 Das Frontend wird nach dem [Frontend-Plan](Frontend-Plan.md) mit Flask
-gebaut. Es gibt eine Übersichtsseite aller Clients, die mit Mock-Daten läuft.
-Farbige Hervorhebung und Detailansicht fehlen noch.
+gebaut. Es gibt eine Übersichtsseite, die mit Mock-Daten läuft: Kacheln
+mit der Anzahl je Stufe, eine Liste der aktuellen Probleme mit Grund und eine
+Tabelle mit allen Messwerten, farbig und mit Symbol hervorgehoben. Die
+Detailansicht fehlt noch.
 
 ```mermaid
 flowchart LR
     APP[src/frontend/app.py] --> ST[src/frontend/status.py]
     APP --> DQ[src/frontend/datenquelle.py]
     APP -->|füllt| TPL[templates/uebersicht.html]
+    TPL -->|bindet ein| CSS[static/stil.css]
     ST --> AL[alarm.py<br/>pruefe_wert]
     DQ -->|liest| MD[(mockdaten.json)]
 ```

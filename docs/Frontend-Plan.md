@@ -1,6 +1,6 @@
 # Frontend-Plan: erst mit Mock-Daten, später mit echten Daten
 
-Stand: Dezember 2026. **In Arbeit:** Schritte 1 bis 3 sind umgesetzt, siehe
+Stand: Dezember 2026. **In Arbeit:** Schritte 1 bis 4 sind umgesetzt, siehe
 [Fortschritt](#fortschritt).
 
 Technik: Python mit **Flask** und serverseitig erzeugten Seiten, siehe
@@ -54,6 +54,8 @@ src/frontend/
 ├── datenquelle.py      MockDatenquelle (später auch ApiDatenquelle)
 ├── status.py           Status je Messung und Client berechnen, offline erkennen
 ├── app.py              Web-Anwendung: verbindet Datenquelle und Vorlagen
+├── static/
+│   └── stil.css        Aussehen der Seiten, Farben je Status
 └── templates/
     ├── uebersicht.html Liste aller Clients
     └── detail.html     Verlauf eines Clients
@@ -175,7 +177,7 @@ Schritt 2 und 2b können parallel von verschiedenen Personen bearbeitet werden.
 - [x] 2b Status-Logik: `src/frontend/status.py`
 - [x] 3 Übersicht: `src/frontend/app.py`,
       `src/frontend/templates/uebersicht.html`
-- [ ] 4 Hervorhebung
+- [x] 4 Hervorhebung: `src/frontend/static/stil.css`, `DARSTELLUNG` in `app.py`
 - [ ] 5 Detailansicht
 - [ ] 6 Doku
 - [ ] 7 Echte Daten (nach M3)
@@ -203,10 +205,43 @@ Festgelegt bei der Umsetzung von 3:
   einer anderen Datenquelle später mit `datetime.now`.
 - `baue_uebersicht(clients, jetzt)` rechnet die Tabellenzeilen aus, die
   Vorlage zeigt sie nur an. So ist die Logik ohne Flask testbar.
-- Die Übersicht zeigt neben dem Status schon die Spalte „Verbindung“
-  (`online`/`offline`) als Text. Für einen Client ohne Messungen steht bei
-  Status und letzter Meldung „keine Daten“. Farben und Symbole folgen in
-  Schritt 4.
+- Für einen Client ohne Messungen steht bei Status „keine Daten“.
+  (Die Spalte „Verbindung“ aus Schritt 3 ist bei der Überarbeitung in
+  Schritt 4 im Status aufgegangen, siehe unten.)
+
+Festgelegt bei der Umsetzung von 4 (inklusive Überarbeitung der Übersicht):
+
+- **Aufbau der Seite:** Kopfleiste mit Stand, Kacheln „Auf einen Blick“
+  (gesamt, ok, soft, hard, offline, keine Daten), Liste „Aktuelle Probleme“,
+  Tabelle „Alle Clients“, Legende.
+- **Eine Stufe pro Client** (`anzeige_stufe()` in `status.py`): keine Daten,
+  offline, hard, soft oder ok. **Offline geht vor**: Ein Client mit alter
+  Messung wird nicht mehr grün angezeigt, sondern grau als „offline
+  (zuletzt: ok)“. Die Kacheln addieren sich so genau zu „gesamt“.
+- **Aktuelle Probleme** (`aktuelle_probleme()` in `app.py`): ein Eintrag pro
+  überschrittenem Grenzwert, z. B. „Festplatte 95,5 % (Hardlimit 90 %)“, dazu
+  Offline-Clients mit Dauer. Sortiert hard, soft, offline, dann nach
+  Rechnername. Offline-Clients erscheinen nur mit „offline seit …“, nicht mit
+  ihren veralteten Grenzwerten. „Keine Daten“ ist kein Problem (neuer Client).
+- **Tabelle:** Spalten CPU, RAM, Festplatte, Prozesse, Temperatur mit Wert und
+  Balken (reines CSS), eingefärbt nach der Stufe des einzelnen Messwerts.
+  Fehlende Werte: „nicht verfügbar“. Die Statusspalte nennt den Grund
+  („hard: Festplatte“), aber nur die Messwerte der schlechtesten Stufe.
+  „Letzte Meldung“ relativ („vor 5 Min.“), genaues Datum als Tooltip.
+  Sortierung: hard, soft, offline, keine Daten, ok.
+- **Balken:** Bei Prozentwerten so breit wie der Wert, bei Prozessen bezogen
+  auf das Hardlimit, bei der Temperatur keiner (keine Grenzwerte). Die
+  Breite steht als `style="width: …%"` im HTML, alles andere in `stil.css`.
+- `DARSTELLUNG` in `app.py` legt je Stufe Symbol und CSS-Klasse fest:
+  ✔ ok, ⚠ soft, ✖ hard, ⊘ offline, ? keine Daten. Farbe ist nur ein Zusatz.
+- `ANZEIGE` in `app.py` enthält nur Namen und Einheiten der Messwerte. Die
+  Grenzwerte stehen nur in `GRENZWERTE` in `status.py`.
+- Der Rechnername ist ein Link auf `/clients/<id>`. Die Seite dazu kommt in
+  Schritt 5, bis dahin antwortet der Link mit 404.
+- Tests, die das HTML durchsuchen, prüfen nur einen Abschnitt
+  (`tabelleninhalt()`, `problemliste()` in `test_app.py`). Legende und
+  Problemliste enthalten dieselben Klassen und Texte und würden solche Tests
+  sonst immer grün machen.
 
 ## Issue-Texte
 

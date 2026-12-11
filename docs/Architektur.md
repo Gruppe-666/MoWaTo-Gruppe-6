@@ -76,7 +76,7 @@ Anwendung implementiert.
 ├── src/
 │   ├── backend/              (geplant)
 │   ├── client/               (geplant) Agent
-│   └── frontend/             (in Arbeit) Flask-App, Vorlagen, Datenquelle, Status-Logik, Mock-Daten
+│   └── frontend/             (in Arbeit) Flask-App, Vorlagen, CSS, Datenquelle, Status-Logik, Mock-Daten
 ├── tests/
 │   ├── backend/              (geplant)
 │   ├── client/               (geplant)
