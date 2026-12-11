@@ -40,7 +40,7 @@ def test_fehlende_sensoren_werden_in_der_ausgabe_genannt():
     )
 
     assert "Keine CPU-Temperaturwerte erhalten." in ausgabe
-    assert "Starte PowerShell als Administrator." in ausgabe
+    assert "Mit --als-admin erneut starten." in ausgabe
     assert "Keine GPU-Temperaturwerte gemeldet." in ausgabe
 
 
@@ -108,7 +108,7 @@ def test_temperaturdaten_werden_aus_erhoehter_messung_uebernommen(
         erhoehte_messung,
     )
 
-    assert temperatur_modul.temperaturwerte_ermitteln() == messwerte
+    assert temperatur_modul.temperaturwerte_ermitteln(als_admin=True) == messwerte
     assert aufrufe == [(temperatur_modul.__file__, ["--json"])]
 
 
@@ -125,7 +125,7 @@ def test_erhoehungsfehler_wird_als_nicht_verfuegbar_gemeldet(monkeypatch):
         lambda *args: (_ for _ in ()).throw(OSError("UAC abgelehnt")),
     )
 
-    messwerte = temperatur_modul.temperaturwerte_ermitteln()
+    messwerte = temperatur_modul.temperaturwerte_ermitteln(als_admin=True)
 
     assert messwerte["status"] == "nicht_verfuegbar"
     assert "UAC abgelehnt" in messwerte["hinweis"]
@@ -158,8 +158,40 @@ def test_main_gibt_json_aus(monkeypatch, capsys):
     monkeypatch.setattr(
         temperatur_modul,
         "temperaturwerte_ermitteln",
-        lambda: messwerte,
+        lambda als_admin=False: messwerte,
     )
 
     assert temperatur_modul.main(["--json"]) == 0
     assert json.loads(capsys.readouterr().out) == messwerte
+
+
+def test_ohne_als_admin_wird_keine_uac_abfrage_gestartet(monkeypatch):
+    monkeypatch.setattr(temperatur_modul.os, "name", "nt")
+    monkeypatch.setattr(
+        temperatur_modul.windows_aufgabe,
+        "powershell_erhoehung_noetig",
+        lambda: True,
+    )
+    uac_aufrufe = []
+    monkeypatch.setattr(
+        temperatur_modul.windows_aufgabe,
+        "powershell_mit_admin_starten",
+        lambda *args: uac_aufrufe.append(args),
+    )
+    gpu_wert = {
+        "geraet": "GPU",
+        "hardware": "Grafikkarte",
+        "sensor": "GPU Hot Spot",
+        "temperatur_celsius": 48.0,
+    }
+    monkeypatch.setattr(
+        temperatur_modul,
+        "_temperaturdaten_fuer_windows",
+        lambda: [gpu_wert],
+    )
+
+    messwerte = temperatur_modul.temperaturwerte_ermitteln()
+
+    assert uac_aufrufe == []
+    assert messwerte["werte"] == [gpu_wert]
+    assert messwerte["hinweis"] == temperatur_modul.HINWEIS_OHNE_ADMIN

@@ -84,9 +84,23 @@ def _temperaturdaten_fuer_psutil():
     return ergebnisse
 
 
-def temperaturwerte_ermitteln():
-    """Erfasst Temperaturwerte; unter Windows bei Bedarf mit Administratorrechten."""
-    if os.name == "nt" and windows_aufgabe.powershell_erhoehung_noetig():
+HINWEIS_OHNE_ADMIN = (
+    "Ohne Administratorrechte liefert Windows meist keine CPU-Temperatur. "
+    "Mit --temperatur-als-admin erneut starten."
+)
+
+
+def temperaturwerte_ermitteln(als_admin=False):
+    """Erfasst Temperaturwerte.
+
+    Unter Windows fehlen ohne Administratorrechte meist die CPU-Werte. Nur wenn
+    als_admin=True ist, wird per UAC nachgefragt und erhoeht gemessen. So
+    erscheint nicht bei jedem normalen Messlauf eine UAC-Abfrage.
+    """
+    erhoehung_noetig = (
+        os.name == "nt" and windows_aufgabe.powershell_erhoehung_noetig()
+    )
+    if erhoehung_noetig and als_admin:
         try:
             ausgabe, exit_code = windows_aufgabe.powershell_mit_admin_starten(
                 __file__,
@@ -118,12 +132,16 @@ def temperaturwerte_ermitteln():
         }
 
     if werte:
-        return {"status": "verfuegbar", "werte": werte}
-    return {
-        "status": "nicht_verfuegbar",
-        "werte": [],
-        "hinweis": "Keine Core- oder Hotspot-Temperatursensoren gemeldet.",
-    }
+        ergebnis = {"status": "verfuegbar", "werte": werte}
+    else:
+        ergebnis = {
+            "status": "nicht_verfuegbar",
+            "werte": [],
+            "hinweis": "Keine Core- oder Hotspot-Temperatursensoren gemeldet.",
+        }
+    if erhoehung_noetig:
+        ergebnis["hinweis"] = HINWEIS_OHNE_ADMIN
+    return ergebnis
 
 
 def temperaturausgabe_erstellen(temperaturen, als_administrator=False):
@@ -141,7 +159,7 @@ def temperaturausgabe_erstellen(temperaturen, als_administrator=False):
                 "obwohl das Skript als Administrator läuft. Prüfe, ob "
                 "LibreHardwareMonitor selbst einen CPU-Wert anzeigt."
                 if als_administrator
-                else "Starte PowerShell als Administrator."
+                else "Mit --als-admin erneut starten."
             )
             zeilen.append(f"  Keine CPU-Temperaturwerte erhalten. {hinweis}")
         else:
@@ -173,8 +191,13 @@ def main(argumente=None):
         action="store_true",
         help="Temperaturdaten als JSON ausgeben",
     )
+    parser.add_argument(
+        "--als-admin",
+        action="store_true",
+        help="Unter Windows per UAC Administratorrechte anfordern (fuer CPU-Werte)",
+    )
     parameter = parser.parse_args(argumente)
-    messwerte = temperaturwerte_ermitteln()
+    messwerte = temperaturwerte_ermitteln(als_admin=parameter.als_admin)
 
     if parameter.json:
         print(json.dumps(messwerte, ensure_ascii=False))

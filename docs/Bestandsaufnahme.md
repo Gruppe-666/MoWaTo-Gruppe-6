@@ -63,6 +63,13 @@ startet sie sofort. Die Aufgabe läuft mit höchsten Rechten, benötigt beim
 Einrichten eine einmalige UAC-Bestätigung und startet jede Minute einen kurzen
 Messlauf. Die JSON-Datei wird überschrieben, es entsteht keine Messhistorie.
 
+Temperatur unter Windows: Ohne Administratorrechte liefert Windows meist keine
+CPU-Temperatur. `mowato.py` misst trotzdem ohne Nachfrage und schreibt einen
+Hinweis in `temperatur.hinweis`. Erst mit `--temperatur-als-admin` (bzw.
+`temperatur_auslesen.py --als-admin`) fragt Windows per UAC nach
+Administratorrechten. Die Aufgabe aus `--install-autostart` läuft bereits mit
+Administratorrechten und braucht die Option nicht.
+
 ### Frontend (in Arbeit)
 
 Das Frontend wird nach dem [Frontend-Plan](Frontend-Plan.md) gebaut. Es gibt
@@ -159,9 +166,6 @@ Bitte abhaken bzw. entfernen, wenn erledigt.
 - [ ] `system.py` und `KerneAuslesen.py` lesen teilweise dieselben Werte aus
       (CPU-Kerne). Klären, welches Skript wofür zuständig ist.
 - [ ] Für `system.py` und `festplatten_schwellenwerte.py` gibt es keine Tests.
-- [ ] Unter Windows ohne Adminrechte fragt jeder Lauf von `mowato.py` per UAC
-      nach Adminrechten für die Temperaturmessung und wartet bis zu 120 s.
-      Klären, ob die Erhöhung nur auf ausdrücklichen Wunsch passieren soll.
 - [ ] Nicht alle Funktionen haben Docstrings.
 - [ ] `verteilungsdiagramm.md` liegt im Hauptverzeichnis statt in `docs/`.
 - [ ] Die CI testet nur unter Linux (Ubuntu). Laut

@@ -141,7 +141,7 @@ def uptime_ermitteln():
     }
 
 
-def alle_messwerte_ermitteln(prozesslimit=5):
+def alle_messwerte_ermitteln(prozesslimit=5, temperatur_als_admin=False):
     """Sammelt alle Messwerte in einem JSON-faehigen Dictionary."""
     return {
         "zeitpunkt": datetime.now().isoformat(),
@@ -150,5 +150,5 @@ def alle_messwerte_ermitteln(prozesslimit=5):
         "prozesse": ressourcenintensive_prozesse_ermitteln(prozesslimit),
         "angemeldete_benutzer": angemeldete_benutzer_ermitteln(),
         "uptime": uptime_ermitteln(),
-        "temperatur": temperaturwerte_ermitteln(),
+        "temperatur": temperaturwerte_ermitteln(als_admin=temperatur_als_admin),
     }

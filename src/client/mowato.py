@@ -33,6 +33,14 @@ def lese_parameter(argumente=None):
         help="Messwerte in diese JSON-Datei schreiben",
     )
     parser.add_argument(
+        "--temperatur-als-admin",
+        action="store_true",
+        help=(
+            "Unter Windows per UAC Administratorrechte fuer die "
+            "CPU-Temperatur anfordern"
+        ),
+    )
+    parser.add_argument(
         "--install-autostart",
         action="store_true",
         help="Windows-Aufgabe fuer einen Messlauf pro Minute einrichten",
@@ -104,7 +112,10 @@ def main(argumente=None):
             parameter.prozesslimit,
         )
 
-    messwerte = sammler.alle_messwerte_ermitteln(parameter.prozesslimit)
+    messwerte = sammler.alle_messwerte_ermitteln(
+        parameter.prozesslimit,
+        temperatur_als_admin=parameter.temperatur_als_admin,
+    )
     if parameter.json_datei is not None:
         json_speicher.messwerte_json_schreiben(
             messwerte,
