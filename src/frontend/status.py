@@ -7,7 +7,7 @@ im Frontend dieselbe Regel.
 
 from datetime import datetime, timedelta
 
-from alarm import HARD, OK, SOFT, pruefe_wert
+from src.client.alarm import HARD, OK, SOFT, pruefe_wert
 
 # Vorläufige Grenzwerte je Messwert, siehe docs/Frontend-Plan.md.
 # Festplatte und Prozessanzahl: Standardwerte aus monitoring.py.

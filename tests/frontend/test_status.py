@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta
 
-from alarm import HARD, OK, SOFT
+from src.client.alarm import HARD, OK, SOFT
 from src.frontend.datenquelle import MockDatenquelle
 from src.frontend.status import (
     ist_offline,

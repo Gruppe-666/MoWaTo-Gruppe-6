@@ -8,7 +8,7 @@ die Ränder des Systems: psutil (Messwert) und smtplib.SMTP (Mailserver).
 import smtplib
 from types import SimpleNamespace
 
-import monitoring
+from src.client import monitoring
 
 
 class FalscherSmtpServer:
@@ -41,7 +41,8 @@ def bereite_vor(monkeypatch, belegung_in_prozent):
     """Setzt einen festen Messwert und den falschen Mailserver ein."""
     speicher = SimpleNamespace(total=1024**3, used=0, free=0,
                                percent=belegung_in_prozent)
-    monkeypatch.setattr(monitoring.psutil, "disk_usage", lambda pfad: speicher)
+    monkeypatch.setattr(monitoring.sammler.psutil, "disk_usage",
+                        lambda pfad: speicher)
 
     FalscherSmtpServer.gesendete_nachrichten = []
     FalscherSmtpServer.starttls_aufgerufen = False
