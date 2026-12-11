@@ -1,4 +1,5 @@
 pytest
 psutil
+ruff
 # Temperatursensoren unter Windows; unter Linux liefert psutil die Werte.
 PyLibreHardwareMonitor; sys_platform == "win32"

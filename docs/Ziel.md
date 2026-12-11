@@ -72,8 +72,9 @@ Frontend und K3s-Deployment fehlen noch. Wie es weitergeht, steht in der
 [Roadmap](Roadmap.md).
 
 Noch offen: Messintervall, Schnittstelle zwischen Client und Backend,
-Datenbank und Frontend-Technologie, siehe
-[Entscheidungen](entscheidungen/README.md).
+Datenbank und Web-Framework, siehe
+[Entscheidungen](entscheidungen/README.md). Für das Frontend gibt es einen
+Vorschlag: [Entscheidung 0002](entscheidungen/0002-frontend-technologie.md).
 
 ## Lernziele
 

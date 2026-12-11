@@ -36,7 +36,7 @@ flowchart LR
 | Client-Agent | Messwerte auf einem Client (Windows oder Linux) erfassen, gegen Grenzwerte prüfen und an das Backend übertragen | Lokale Erfassung ist in `src/client/`; Grenzwertprüfung und Backend-Übertragung sind noch nicht vollständig integriert |
 | Backend-Service | Client-Daten entgegennehmen, prüfen und für das Frontend bereitstellen | Geplant |
 | Datenbank | Messwerte und gegebenenfalls benötigte Geräteinformationen speichern | Geplant; Datenbank noch nicht festgelegt |
-| Web-Frontend | Monitoring-Übersicht für gespeicherte Daten bereitstellen | Geplant |
+| Web-Frontend | Monitoring-Übersicht für gespeicherte Daten bereitstellen | Geplant; zuerst mit Mock-Daten, siehe [Frontend-Plan](Frontend-Plan.md) und [Entscheidung 0002](entscheidungen/0002-frontend-technologie.md) |
 | K3s-Deployment | Backend, Datenbank und Frontend im Cluster betreiben | Geplant |
 
 Die konkrete Schnittstelle zwischen Client und Backend, Authentifizierung,
@@ -93,12 +93,12 @@ enthält aber keine eigene Mess- oder Betriebssystemimplementierung.
 ├── src/
 │   ├── backend/              (geplant)
 │   ├── client/               Lokaler Agent und seine Module
-│   └── frontend/             (geplant)
+│   └── frontend/             (in Arbeit) Datenquelle, Status-Logik, Mock-Daten
 ├── tests/
 │   ├── backend/              (geplant)
-│   ├── client/               (geplant)
-│   ├── frontend/             (geplant)
-│   └── test_*.py             Tests der bisherigen Module
+│   ├── frontend/             Tests für Datenquelle und Status-Logik
+│   ├── test_integration.py   Integrationstests: monitoring und alarm zusammen
+│   └── test_*.py             Tests der Client-Module aus src/client/
 ├── *.py                      Verbleibende Prototypen und Startdateien
 ├── AGENTS.md                 Anweisungen für KI-Assistenten
 ├── CONTRIBUTING.md
@@ -123,5 +123,6 @@ Die vollständige, gepflegte Liste steht unter
 - Über welche API und mit welchem Datenformat kommuniziert der Client?
 - Wie werden Clients identifiziert und authentifiziert?
 - Welche Datenbank und welche Aufbewahrungsdauer werden benötigt?
-- Welche Technologie soll das Frontend verwenden?
+- Welches Web-Framework (Flask oder FastAPI) nutzen Frontend und Backend?
+  (Frontend-Technologie: [Entscheidung 0002](entscheidungen/0002-frontend-technologie.md))
 - Wie werden Konfiguration, Geheimnisse, Updates und Ausfälle behandelt?

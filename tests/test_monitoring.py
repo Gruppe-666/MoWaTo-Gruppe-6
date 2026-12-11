@@ -118,3 +118,15 @@ def test_hilfe_zeigt_parameter_und_beendet_programm(capsys):
 
     assert fehler.value.code == 0
     assert "--check" in capsys.readouterr().out
+
+def test_prozesse_pruefen_schreibt_messdaten_log(monkeypatch, tmp_path):
+    monkeypatch.setattr(monitoring.sammler.psutil, "pids", lambda: [1, 2, 3])
+    messdaten = tmp_path / "logs" / "messdaten.log"
+
+    monitoring.prozesse_pruefen(
+        100, 200,
+        messdaten_logdatei=messdaten,
+        logdatei=str(tmp_path / "alarm.log"),
+    )
+
+    assert "Laufende Prozesse: 3" in messdaten.read_text(encoding="utf-8")

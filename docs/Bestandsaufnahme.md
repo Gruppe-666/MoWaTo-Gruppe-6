@@ -33,11 +33,12 @@ Werkzeuge.
 
 | Datei | Zweck | Aufruf | Plattform | Tests |
 |---|---|---|---|---|
-| `src/client/alarm.py` | Zweistufiges Alarmsystem: Wert gegen Soft- und Hardlimit prüfen, Meldung loggen, bei Hardlimit E-Mail senden | Wird von anderen Modulen importiert | alle | ✅ `tests/test_alarm.py` |
-| `src/client/monitoring.py` | Plattenplatz und Prozessanzahl über den Sammler messen und ans Alarmsystem geben | `python monitoring.py --help` (Startdatei im Hauptverzeichnis) | alle | ✅ `tests/test_monitoring.py` |
+| `src/client/alarm.py` | Zweistufiges Alarmsystem: Wert gegen Soft- und Hardlimit prüfen, Meldung loggen, bei Hardlimit E-Mail senden | Wird von anderen Modulen importiert | alle | ✅ `tests/test_alarm.py`, `tests/test_qs_grenzwerte.py` |
+| `src/client/monitoring.py` | Plattenplatz und Prozessanzahl über den Sammler messen, in `messdaten.log` protokollieren und ans Alarmsystem geben | `python monitoring.py --help` (Startdatei im Hauptverzeichnis) | alle | ✅ `tests/test_monitoring.py`, `tests/test_integration.py` |
 | `festplatten_schwellenwerte.py` | Kleines Beispiel: Festplatte mit festen Limits (80/90 %) prüfen | `python festplatten_schwellenwerte.py` | nur Windows (nutzt Standardpfad `C:/`) | ❌ |
 | `src/client/BenutzerAuslesen.py` | Angemeldete Benutzer überwachen, An- und Abmeldungen loggen; läuft als Hintergrundprozess | `python src/client/BenutzerAuslesen.py` / `--stop` / `--logdatei` | Windows und Linux | ✅ `tests/test_benutzerauslesen.py` |
 | `src/client/KerneAuslesen.py` | Anzahl physischer und logischer CPU-Kerne bei Aufruf ausgeben und in benutzerbezogener Logdatei protokollieren | `python src/client/KerneAuslesen.py` | Windows und Linux | ✅ `tests/test_kerne_auslesen.py` |
+| `automatisches_monitoring.py` | Ruft jede Minute `monitoring.py --check all` auf und schreibt die angemeldeten Benutzer nach `logs/benutzer.log` | `python automatisches_monitoring.py` (Strg+C beendet) | alle | ❌ |
 | `system.py` | Systeminfos ausgeben: OS, CPU, RAM, Festplatte, Akku | `python system.py` | alle | ❌ |
 | `src/client/aktivitaetszeit.py` | Berechnet die Laufzeit und formatiert eine Zeitdauer; wird vom Sammler verwendet | Wird importiert | alle (über `psutil`) | ✅ `tests/test_aktivitaetszeit.py` |
 | `src/client/sammler.py` | Erfasst System-, Festplatten-, Prozess-, Benutzer- und Uptime-Messwerte; koordiniert Temperaturmessung | Wird von `mowato.py` und `monitoring.py` importiert | alle | ✅ `tests/test_sammler.py` |
@@ -48,6 +49,9 @@ Werkzeuge.
 | `src/client/mowato.py` | CLI und Ablaufsteuerung für einmalige Messung, Anzeige, JSON-Ausgabe und Autostart | `python src/client/mowato.py --help` | Windows und Linux | ✅ `tests/test_mowato.py` |
 | `script-1.py` | Leere Datei | – | – | – |
 | `experimente/mailtest.py` | Testet den Mailversand gegen einen lokalen SMTP-Testserver (Port 1025) | siehe unten | alle | – |
+| `src/frontend/datenquelle.py` | `MockDatenquelle`: liefert dem Frontend Clients und Messungen aus `mockdaten.json` (`hole_clients()`, `hole_verlauf(client_id)`) | Wird vom Frontend importiert | alle | ✅ `tests/frontend/test_datenquelle.py` |
+| `src/frontend/mockdaten.json` | Erfundene Clients und Messungen, enthält alle Testfälle aus dem [Frontend-Plan](Frontend-Plan.md#fälle-die-in-den-mock-daten-vorkommen-müssen) | – | – | ✅ geprüft in `tests/frontend/test_status.py` |
+| `src/frontend/status.py` | Status je Messung und Client berechnen (über `pruefe_wert()` aus `src/client/alarm.py`), offline erkennen; vorläufige Grenzwerte | Wird vom Frontend importiert | alle | ✅ `tests/frontend/test_status.py` |
 
 Die Standardordner legt `src/client/pfade.py` fest: unter Windows
 `%LOCALAPPDATA%\MoWaTo\`, unter Linux `$XDG_STATE_HOME/MoWaTo/` (sonst
@@ -58,6 +62,22 @@ mit `benutzer.log` und `kerne.log`.
 startet sie sofort. Die Aufgabe läuft mit höchsten Rechten, benötigt beim
 Einrichten eine einmalige UAC-Bestätigung und startet jede Minute einen kurzen
 Messlauf. Die JSON-Datei wird überschrieben, es entsteht keine Messhistorie.
+
+### Frontend (in Arbeit)
+
+Das Frontend wird nach dem [Frontend-Plan](Frontend-Plan.md) gebaut. Es gibt
+bisher nur die Teile, die nicht vom Web-Framework abhängen: Datenquelle und
+Status-Logik. Eine Seite, die man im Browser öffnen kann, gibt es noch nicht.
+
+```mermaid
+flowchart LR
+    ST[src/frontend/status.py] --> AL[src/client/alarm.py<br/>pruefe_wert]
+    DQ[src/frontend/datenquelle.py] -->|liest| MD[(mockdaten.json)]
+```
+
+Mock-Daten ändern: `src/frontend/mockdaten.json` bearbeiten und danach
+`python -m pytest tests/frontend` ausführen. Ein Test prüft, dass weiterhin
+alle Fälle aus dem Plan vorkommen.
 
 ### Alarmstufen in `alarm.py`
 
@@ -79,7 +99,8 @@ Vollständige Liste mit `python monitoring.py --help`. Die wichtigsten:
 | `--pfad` | Wurzel des Laufwerks | Welches Dateisystem geprüft wird |
 | `--disk-soft` / `--disk-hard` | 80 / 90 | Limits Plattenbelegung in % |
 | `--processes-soft` / `--processes-hard` | 250 / 400 | Limits Prozessanzahl |
-| `--logdatei` | `alarm.log` | Wohin geloggt wird |
+| `--logdatei` | `alarm.log` | Wohin Alarme geloggt werden |
+| `--messdaten-logdatei` | `messdaten.log` | Wohin jeder Messwert geloggt wird (auch ohne Alarm) |
 | `--mail-empfaenger` | – | Ohne Angabe keine Mail |
 
 ### Mailversand lokal testen
@@ -97,6 +118,30 @@ In einem zweiten Terminal (aus dem Hauptverzeichnis):
 ```bash
 python -m experimente.mailtest
 ```
+
+Oder mit dem echten Monitoring. Die sehr niedrigen Limits sorgen dafür, dass
+das Hardlimit sicher überschritten wird:
+
+```bash
+python monitoring.py --check processes --processes-soft 1 --processes-hard 2 --mail-empfaenger admin@test.local --mail-port 1025 --kein-tls
+```
+
+`--kein-tls` ist nötig, weil der Testserver keine Verschlüsselung (STARTTLS)
+anbietet. Ohne den Parameter wird keine Mail gesendet, und im Log steht
+`STARTTLS extension not supported by server`.
+
+#### Ergebnis des Tests (7. Dezember 2026)
+
+Getestet unter Windows 11 (Python 3.12) und Linux (Python 3.13):
+
+| Fall | Ergebnis |
+|---|---|
+| `python -m experimente.mailtest` | ✅ Mail kommt beim Testserver an |
+| `monitoring.py` mit niedrigem Hardlimit und `--kein-tls` | ✅ Meldung im Terminal, Eintrag im Log, Mail mit dem Meldungstext kommt an |
+| Wie oben, aber ohne `--kein-tls` | ✅ Kein Absturz, Fehler wird ausgegeben und geloggt |
+| Wie oben, aber Testserver läuft nicht | ✅ Kein Absturz, Fehler „Verbindung verweigert“ wird ausgegeben und geloggt |
+
+Nicht getestet: Versand über einen echten Mailserver mit TLS und Anmeldung.
 
 Echte Zugangsdaten für Mailserver gehören **nie** ins Repository.
 

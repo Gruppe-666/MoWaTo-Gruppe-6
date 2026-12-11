@@ -5,6 +5,7 @@ alphabetisch einsortieren.
 
 | Begriff | Bedeutung |
 |---|---|
+| **ADR** (Architecture Decision Record) | Kurzes Dokument, das eine Entscheidung und ihre Gründe festhält. Bei uns in [docs/entscheidungen/](entscheidungen/README.md). |
 | **Agent** | Programm, das im Hintergrund auf einem Client läuft und Messwerte sammelt. Bei uns: der geplante Client-Teil. |
 | **API** | Schnittstelle, über die Programme miteinander reden, z. B. der Client mit dem Backend. |
 | **Backend** | Zentraler Dienst, der die Daten der Clients annimmt, prüft und speichert. Geplant. |
@@ -16,10 +17,13 @@ alphabetisch einsortieren.
 | **Docstring** | Beschreibungstext in `"""…"""` direkt unter einer Funktion. |
 | **Frontend** | Web-Oberfläche, auf der man die Messwerte ansieht. Geplant. |
 | **Hardlimit** | Obere Grenze. Wird sie überschritten, gibt es einen Alarm mit Logeintrag und E-Mail. |
+| **Integrationstest** | Test, der mehrere Module zusammen laufen lässt, z. B. `monitoring` → `alarm` → Log → Mail. Gegenstück zum Unit-Test. Siehe [Tests](Tests.md). |
 | **Issue** | Aufgabe oder Fehlermeldung auf GitHub. |
+| **Jinja2** | Python-Bibliothek für HTML-Vorlagen: Platzhalter in einer HTML-Datei werden beim Aufruf mit Daten gefüllt. Geplant für das Frontend. |
 | **K3s** | Leichtgewichtige Kubernetes-Variante. Darauf sollen Backend, Datenbank und Frontend später laufen. |
 | **Messwert** | Eine gemessene Zahl, z. B. Plattenbelegung in % oder Anzahl Prozesse. |
 | **Mock / Attrappe** | Ersatz für ein echtes Objekt im Test, damit der Test immer gleich ausgeht. Siehe [Tests](Tests.md). |
+| **Mock-Daten** | Erfundene, aber realistische Daten, mit denen man arbeitet, solange es die echte Datenquelle noch nicht gibt. Siehe [Frontend-Plan](Frontend-Plan.md). |
 | **Monitoring** | Laufende Überwachung von Systemen, um Probleme früh zu erkennen. |
 | **psutil** | Python-Bibliothek, mit der wir Systemwerte (CPU, RAM, Festplatte, Prozesse, Benutzer) auslesen. |
 | **Pull Request (PR)** | Antrag, die Änderungen eines Branches in `main` zu übernehmen. Wird vorher reviewt. |
@@ -28,4 +32,5 @@ alphabetisch einsortieren.
 | **Schwellenwert** | Oberbegriff für Soft- und Hardlimit. |
 | **SMTP** | Protokoll zum Versenden von E-Mails. |
 | **Softlimit** | Untere Warnschwelle. Wird sie überschritten, gibt es eine Warnung und einen Logeintrag, aber keine E-Mail. |
+| **Unit-Test** | Test für eine einzelne Funktion, getrennt vom Rest des Programms. |
 | **venv** | Virtuelle Python-Umgebung nur für dieses Projekt. Siehe [Einstieg](Einstieg.md). |
