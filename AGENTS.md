@@ -31,7 +31,8 @@ Themen berührt.
    einen kurzen Plan und wartest auf Zustimmung. Fertig, wenn der Mensch den
    Plan bestätigt hat.
 3. **Umsetzen:** Kleine Schritte, nur was zum Auftrag gehört. Orientiere dich
-   an `alarm.py` und `tests/test_alarm.py` als Vorbild für Stil und Tests.
+   an `src/client/alarm.py` und `tests/test_alarm.py` als Vorbild für Stil
+   und Tests.
 4. **Testen:** Neues Verhalten bekommt Tests nach [docs/Tests.md](docs/Tests.md).
    Führe `python -m pytest` aus. Fertig, wenn alle Tests grün sind und du die
    echte Ausgabe gesehen hast.
@@ -73,8 +74,10 @@ Themen berührt.
 - Neue Abhängigkeiten in `requirements.txt` nur mit Begründung und Zustimmung.
 - Code muss unter Windows und Linux laufen
   ([Entscheidung 0001](docs/entscheidungen/0001-betriebssysteme.md)).
-- Die Prototyp-Skripte im Hauptverzeichnis bleiben dort, bis die Migration nach
-  `src/` geplant ist ([docs/Architektur.md](docs/Architektur.md)).
+- Code des Client-Agenten gehört nach `src/client/` und wird aus Tests und
+  anderen Modulen als `src.client.<modul>` importiert. Im Hauptverzeichnis
+  bleiben nur Startdateien (z. B. `monitoring.py`) und alte Prototypen, die
+  noch nicht umgezogen sind ([docs/Architektur.md](docs/Architektur.md#client-paket)).
 - Fremde, nicht committete Änderungen lässt du unverändert.
 - Passwörter, Tokens und echte Mailadressen gehören weder in Code noch in
   Ausgaben. Nutze Platzhalter wie `admin@test.local`.

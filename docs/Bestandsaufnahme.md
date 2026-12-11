@@ -7,33 +7,89 @@ Stand: Dezember 2026. Bitte aktualisieren, wenn Skripte hinzukommen, sich
 
 ```mermaid
 flowchart LR
-    FS[festplatten_schwellenwerte.py] --> MON[monitoring.py]
-    FS --> AL[alarm.py]
+    FS[festplatten_schwellenwerte.py] --> MON[src/client/monitoring.py]
+    FS --> AL[src/client/alarm.py]
     MON --> AL
+    MON --> SAM[src/client/sammler.py]
+    MON --> BA
+    CLI[src/client/mowato.py] --> SAM
+    CLI --> JS[src/client/json_speicher.py]
+    CLI --> WA[src/client/windows_aufgabe.py]
+    SAM --> TA[src/client/temperatur_auslesen.py]
+    KA[src/client/KerneAuslesen.py] --> SAM
     AL -->|schreibt| LOG[(alarm.log)]
     AL -.->|bei Hardlimit| SMTP[SMTP-Server]
     MT[experimente/mailtest.py] --> AL
 
-    BA[BenutzerAuslesen.py] -->|schreibt| L1[(C:\Logs\benutzer.log)]
-    KA[KerneAuslesen.py] -->|schreibt| L2[(C:\Logs\kerne.log)]
+    BA[src/client/BenutzerAuslesen.py] -->|schreibt| L1[(benutzer.log)]
     SY[system.py] -->|gibt aus| T[Terminal]
+    SAM --> AZ[src/client/aktivitaetszeit.py]
 ```
 
-Links: die zusammenhängenden Module mit Tests. Rechts: eigenständige Skripte,
-die noch nicht an das Alarmsystem angebunden sind.
+Der Agent-Kern sammelt Messwerte, delegiert die Temperaturmessung und schreibt
+die Ausgabe. Die getrennte Überwachung und Alarmierung bleiben eigene
+Werkzeuge.
 
 ## Module und Skripte
 
 | Datei | Zweck | Aufruf | Plattform | Tests |
 |---|---|---|---|---|
-| `alarm.py` | Zweistufiges Alarmsystem: Wert gegen Soft- und Hardlimit prüfen, Meldung loggen, bei Hardlimit E-Mail senden | Wird von anderen Modulen importiert | alle | ✅ `tests/test_alarm.py` |
-| `monitoring.py` | Plattenplatz und Prozessanzahl messen und ans Alarmsystem geben; Kommandozeilenparameter | `python monitoring.py --help` | alle | ✅ `tests/test_monitoring.py` |
+| `src/client/alarm.py` | Zweistufiges Alarmsystem: Wert gegen Soft- und Hardlimit prüfen, Meldung loggen, bei Hardlimit E-Mail senden | Wird von anderen Modulen importiert | alle | ✅ `tests/test_alarm.py`, `tests/test_qs_grenzwerte.py` |
+| `src/client/monitoring.py` | Plattenplatz und Prozessanzahl über den Sammler messen, in `messdaten.log` protokollieren und ans Alarmsystem geben; zusätzlich System- und Akkudaten loggen und angemeldete Benutzer nach `benutzer.log` schreiben; auf Wunsch wiederholt im Intervall | `python monitoring.py --help` (Startdatei im Hauptverzeichnis) | alle | ✅ `tests/test_monitoring.py`, `tests/test_integration.py` |
 | `festplatten_schwellenwerte.py` | Kleines Beispiel: Festplatte mit festen Limits (80/90 %) prüfen | `python festplatten_schwellenwerte.py` | nur Windows (nutzt Standardpfad `C:/`) | ❌ |
-| `BenutzerAuslesen.py` | Angemeldete Benutzer überwachen, An- und Abmeldungen loggen; läuft als Hintergrundprozess | `python BenutzerAuslesen.py` / `--stop` | nur Windows | ❌ |
-| `KerneAuslesen.py` | Anzahl physischer und logischer CPU-Kerne ausgeben und loggen | `python KerneAuslesen.py` | nur Windows (Logpfad) | ❌ |
+| `src/client/BenutzerAuslesen.py` | Angemeldete Benutzer überwachen, An- und Abmeldungen loggen; läuft als Hintergrundprozess | `python src/client/BenutzerAuslesen.py` / `--stop` / `--logdatei` | Windows und Linux | ✅ `tests/test_benutzerauslesen.py` |
+| `src/client/KerneAuslesen.py` | Anzahl physischer und logischer CPU-Kerne bei Aufruf ausgeben und in benutzerbezogener Logdatei protokollieren | `python src/client/KerneAuslesen.py` | Windows und Linux | ✅ `tests/test_kerne_auslesen.py` |
 | `system.py` | Systeminfos ausgeben: OS, CPU, RAM, Festplatte, Akku | `python system.py` | alle | ❌ |
+| `src/client/aktivitaetszeit.py` | Berechnet die Laufzeit und formatiert eine Zeitdauer; wird vom Sammler verwendet | Wird importiert | alle (über `psutil`) | ✅ `tests/test_aktivitaetszeit.py` |
+| `src/client/sammler.py` | Erfasst System-, Festplatten-, Prozess-, Benutzer- und Uptime-Messwerte; koordiniert Temperaturmessung | Wird von `mowato.py` und `monitoring.py` importiert | alle | ✅ `tests/test_sammler.py` |
+| `src/client/temperatur_auslesen.py` | Erfasst Core- und Hotspot-Temperaturen; kapselt PSUtil- bzw. LibreHardwareMonitor-Sensoren | `python src/client/temperatur_auslesen.py` | Windows und Linux, abhängig von Sensoren | ✅ `tests/test_temperatur_auslesen.py` |
+| `src/client/json_speicher.py` | Überschreibt die aktuelle JSON-Datei atomar | Wird importiert | Windows und Linux | ✅ `tests/test_json_speicher.py` |
+| `src/client/pfade.py` | Benutzerbezogene Standardordner für Messwerte und Logs | Wird importiert | Windows und Linux | ✅ `tests/test_pfade.py` |
+| `src/client/windows_aufgabe.py` | Kapselt UAC, fensterlosen Interpreter und Windows-Aufgabenplanung | Wird importiert | Windows | ✅ `tests/test_windows_aufgabe.py` |
+| `src/client/mowato.py` | CLI und Ablaufsteuerung für einmalige Messung, Anzeige, JSON-Ausgabe und Autostart | `python src/client/mowato.py --help` | Windows und Linux | ✅ `tests/test_mowato.py` |
 | `script-1.py` | Leere Datei | – | – | – |
 | `experimente/mailtest.py` | Testet den Mailversand gegen einen lokalen SMTP-Testserver (Port 1025) | siehe unten | alle | – |
+| `src/frontend/datenquelle.py` | `MockDatenquelle`: liefert dem Frontend Clients und Messungen aus `mockdaten.json` (`hole_clients()`, `hole_verlauf(client_id)`) | Wird vom Frontend importiert | alle | ✅ `tests/frontend/test_datenquelle.py` |
+| `src/frontend/mockdaten.json` | Erfundene Clients und Messungen, enthält alle Testfälle aus dem [Frontend-Plan](Frontend-Plan.md#fälle-die-in-den-mock-daten-vorkommen-müssen) | – | – | ✅ geprüft in `tests/frontend/test_status.py` |
+| `src/frontend/status.py` | Status je Messung und Client berechnen (über `pruefe_wert()` aus `src/client/alarm.py`), offline erkennen; vorläufige Grenzwerte | Wird vom Frontend importiert | alle | ✅ `tests/frontend/test_status.py` |
+
+Die Standardordner legt `src/client/pfade.py` fest: unter Windows
+`%LOCALAPPDATA%\MoWaTo\`, unter Linux `$XDG_STATE_HOME/MoWaTo/` (sonst
+`~/.local/state/MoWaTo/`). Dort liegen `messwerte.json` und der Ordner `logs/`
+mit `benutzer.log` und `kerne.log`.
+
+`--install-autostart` richtet die Windows-Aufgabe `MoWaTo-Monitoring` ein und
+startet sie sofort. Die Aufgabe läuft mit höchsten Rechten, benötigt beim
+Einrichten eine einmalige UAC-Bestätigung und startet jede Minute einen kurzen
+Messlauf. Die JSON-Datei wird überschrieben, es entsteht keine Messhistorie.
+
+Regelmäßig messen geht damit auf zwei Wegen: über den Aufgabenplaner
+(`mowato.py --install-autostart`) oder über `monitoring.py --intervall`.
+Welcher Weg für den Dauerbetrieb gilt, ist in
+[Entscheidung 0003](entscheidungen/0003-regelmaessig-messen.md) vorgeschlagen.
+
+Temperatur unter Windows: Ohne Administratorrechte liefert Windows meist keine
+CPU-Temperatur. `mowato.py` misst trotzdem ohne Nachfrage und schreibt einen
+Hinweis in `temperatur.hinweis`. Erst mit `--temperatur-als-admin` (bzw.
+`temperatur_auslesen.py --als-admin`) fragt Windows per UAC nach
+Administratorrechten. Die Aufgabe aus `--install-autostart` läuft bereits mit
+Administratorrechten und braucht die Option nicht.
+
+### Frontend (in Arbeit)
+
+Das Frontend wird nach dem [Frontend-Plan](Frontend-Plan.md) gebaut. Es gibt
+bisher nur die Teile, die nicht vom Web-Framework abhängen: Datenquelle und
+Status-Logik. Eine Seite, die man im Browser öffnen kann, gibt es noch nicht.
+
+```mermaid
+flowchart LR
+    ST[src/frontend/status.py] --> AL[src/client/alarm.py<br/>pruefe_wert]
+    DQ[src/frontend/datenquelle.py] -->|liest| MD[(mockdaten.json)]
+```
+
+Mock-Daten ändern: `src/frontend/mockdaten.json` bearbeiten und danach
+`python -m pytest tests/frontend` ausführen. Ein Test prüft, dass weiterhin
+alle Fälle aus dem Plan vorkommen.
 
 ### Alarmstufen in `alarm.py`
 
@@ -51,12 +107,21 @@ Vollständige Liste mit `python monitoring.py --help`. Die wichtigsten:
 
 | Parameter | Standard | Bedeutung |
 |---|---|---|
-| `--check` | `all` | `disk`, `processes` oder `all` |
+| `--check` | `all` | `disk`, `processes`, `users`, `system` oder `all` (alles zusammen) |
 | `--pfad` | Wurzel des Laufwerks | Welches Dateisystem geprüft wird |
 | `--disk-soft` / `--disk-hard` | 80 / 90 | Limits Plattenbelegung in % |
 | `--processes-soft` / `--processes-hard` | 250 / 400 | Limits Prozessanzahl |
-| `--logdatei` | `alarm.log` | Wohin geloggt wird |
+| `--logdatei` | `alarm.log` | Wohin Alarme geloggt werden |
+| `--messdaten-logdatei` | `messdaten.log` | Wohin jeder Messwert geloggt wird (auch ohne Alarm) |
 | `--mail-empfaenger` | – | Ohne Angabe keine Mail |
+| `--intervall` | – | Sekunden zwischen zwei Messdurchläufen; ohne Angabe genau ein Durchlauf |
+| `--durchlaeufe` | – | Anzahl der Durchläufe; ohne Angabe läuft es mit `--intervall` bis Strg+C |
+| `--nutzer-logordner` | Logordner aus `pfade.py` | Wohin `benutzer.log` geschrieben wird |
+
+Im Dauerbetrieb (`--intervall`) bricht ein Dateifehler (z. B. Log nicht
+beschreibbar) nur den aktuellen Durchlauf ab; die Meldung steht im Terminal
+(Fehlerausgabe). Ein einzelner Lauf ohne `--intervall` endet dagegen mit dem
+Fehler, damit der Aufgabenplaner ihn als fehlgeschlagen erkennt.
 
 ### Mailversand lokal testen
 
@@ -74,6 +139,30 @@ In einem zweiten Terminal (aus dem Hauptverzeichnis):
 python -m experimente.mailtest
 ```
 
+Oder mit dem echten Monitoring. Die sehr niedrigen Limits sorgen dafür, dass
+das Hardlimit sicher überschritten wird:
+
+```bash
+python monitoring.py --check processes --processes-soft 1 --processes-hard 2 --mail-empfaenger admin@test.local --mail-port 1025 --kein-tls
+```
+
+`--kein-tls` ist nötig, weil der Testserver keine Verschlüsselung (STARTTLS)
+anbietet. Ohne den Parameter wird keine Mail gesendet, und im Log steht
+`STARTTLS extension not supported by server`.
+
+#### Ergebnis des Tests (7. Dezember 2026)
+
+Getestet unter Windows 11 (Python 3.12) und Linux (Python 3.13):
+
+| Fall | Ergebnis |
+|---|---|
+| `python -m experimente.mailtest` | ✅ Mail kommt beim Testserver an |
+| `monitoring.py` mit niedrigem Hardlimit und `--kein-tls` | ✅ Meldung im Terminal, Eintrag im Log, Mail mit dem Meldungstext kommt an |
+| Wie oben, aber ohne `--kein-tls` | ✅ Kein Absturz, Fehler wird ausgegeben und geloggt |
+| Wie oben, aber Testserver läuft nicht | ✅ Kein Absturz, Fehler „Verbindung verweigert“ wird ausgegeben und geloggt |
+
+Nicht getestet: Versand über einen echten Mailserver mit TLS und Anmeldung.
+
 Echte Zugangsdaten für Mailserver gehören **nie** ins Repository.
 
 ## Bekannte Baustellen
@@ -82,13 +171,6 @@ Diese Punkte sind beim Durchsehen aufgefallen. Sie eignen sich gut als Issues.
 Bitte abhaken bzw. entfernen, wenn erledigt.
 
 - [ ] `script-1.py` ist leer: löschen oder mit Inhalt füllen.
-- [ ] `BenutzerAuslesen.py` und `KerneAuslesen.py` schreiben fest nach
-      `C:\Logs` und laufen deshalb nur unter Windows. `BenutzerAuslesen.py`
-      nutzt außerdem `taskkill` und Windows-Prozessflags. Ziel ist Windows
-      und Linux. Der Logpfad sollte
-      einstellbar sein.
-- [ ] `KerneAuslesen.py` und `BenutzerAuslesen.py` legen den Log-Ordner schon
-      beim Import an, nicht erst beim Ausführen. Das erschwert Tests.
 - [ ] `festplatten_schwellenwerte.py` führt beim Import sofort eine Messung aus
       (kein `if __name__ == "__main__":`).
 - [ ] `plattenplatz_ermitteln()` in `monitoring.py` hat `C:/` als Standardpfad,
@@ -96,8 +178,7 @@ Bitte abhaken bzw. entfernen, wenn erledigt.
       beiden sollten zusammenpassen.
 - [ ] `system.py` und `KerneAuslesen.py` lesen teilweise dieselben Werte aus
       (CPU-Kerne). Klären, welches Skript wofür zuständig ist.
-- [ ] Für `system.py`, `KerneAuslesen.py`, `BenutzerAuslesen.py` und
-      `festplatten_schwellenwerte.py` gibt es keine Tests.
+- [ ] Für `system.py` und `festplatten_schwellenwerte.py` gibt es keine Tests.
 - [ ] Nicht alle Funktionen haben Docstrings.
 - [ ] `verteilungsdiagramm.md` liegt im Hauptverzeichnis statt in `docs/`.
 - [ ] Die CI testet nur unter Linux (Ubuntu). Laut
@@ -106,3 +187,22 @@ Bitte abhaken bzw. entfernen, wenn erledigt.
 - [ ] Die CI nutzt eine feste Python-Version. Im Team klären, welche Version
       alle lokal verwenden, und das als [Entscheidung](entscheidungen/README.md)
       festhalten.
+- [ ] [Entscheidung 0003](entscheidungen/0003-regelmaessig-messen.md)
+      (regelmäßig messen) ist nur vorgeschlagen: Aufgabenplaner des
+      Betriebssystems für den Dauerbetrieb, `monitoring.py --intervall` nur für
+      Tests. Annehmen oder ablehnen.
+- [ ] Unter Linux gibt es noch keinen Autostart. Es fehlt eine Einrichtung per
+      cron oder systemd-Timer, passend zu `mowato.py --install-autostart` unter
+      Windows (Folge aus Entscheidung 0003).
+- [ ] `sammler.systemdaten_ermitteln()` liefert unter Linux einen leeren
+      Prozessornamen (`platform.processor()`). `monitoring.py --check system`
+      zeigt deshalb „Prozessor: unbekannt“. Möglicher Ersatz:
+      `platform.machine()`.
+- [ ] `monitoring.py --intervall` meldet Dateifehler nur im Terminal
+      (Fehlerausgabe). Läuft das Monitoring im Hintergrund, sieht sie niemand.
+      Die Meldung sollte zusätzlich in ein Log geschrieben werden.
+- [ ] Die Messschleife in `monitoring.py` (`--intervall`, `--durchlaeufe`,
+      `--check users` und `--check system`) ist nur unter Linux von Hand
+      getestet. Unter Windows ausprobieren.
+- [ ] `ruff check` meldet in `tests/test_monitoring.py` eine unsortierte
+      Import-Reihenfolge (Regel I001). Mit `ruff check --fix` beheben.

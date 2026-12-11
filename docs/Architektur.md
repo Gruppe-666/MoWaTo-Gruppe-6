@@ -33,21 +33,39 @@ flowchart LR
 
 | Bestandteil | Aufgabe | Stand |
 |---|---|---|
-| Client-Agent | Messwerte auf einem Client (Windows oder Linux) erfassen, gegen Grenzwerte prüfen und an das Backend übertragen | Geplant; vorhandene Python-Skripte sind ein früher Prototyp |
+| Client-Agent | Messwerte auf einem Client (Windows oder Linux) erfassen, gegen Grenzwerte prüfen und an das Backend übertragen | Lokale Erfassung ist in `src/client/`; Grenzwertprüfung und Backend-Übertragung sind noch nicht vollständig integriert |
 | Backend-Service | Client-Daten entgegennehmen, prüfen und für das Frontend bereitstellen | Geplant |
 | Datenbank | Messwerte und gegebenenfalls benötigte Geräteinformationen speichern | Geplant; Datenbank noch nicht festgelegt |
-| Web-Frontend | Monitoring-Übersicht für gespeicherte Daten bereitstellen | Geplant |
+| Web-Frontend | Monitoring-Übersicht für gespeicherte Daten bereitstellen | Geplant; zuerst mit Mock-Daten, siehe [Frontend-Plan](Frontend-Plan.md) und [Entscheidung 0002](entscheidungen/0002-frontend-technologie.md) |
 | K3s-Deployment | Backend, Datenbank und Frontend im Cluster betreiben | Geplant |
 
 Die konkrete Schnittstelle zwischen Client und Backend, Authentifizierung,
 Datenschema, Aufbewahrungsdauer und Netzwerkabsicherung müssen vor der
 Implementierung festgelegt werden.
 
-## Vorgeschlagene Verzeichnisstruktur
+## Client-Paket
 
-Die Verzeichnisse sind ein Skelett für die zukünftige Arbeit. Leere Bereiche
-enthalten zunächst nur eine `.gitkeep`-Datei. Es wird hiermit noch keine
-Anwendung implementiert.
+Der lokale Agent ist in kleine Module mit jeweils einer Aufgabe aufgeteilt:
+
+| Modul | Verantwortung |
+|---|---|
+| `mowato.py` | Kommandozeile, Ablaufsteuerung und Terminalausgabe |
+| `sammler.py` | CPU, RAM, Festplatten, Prozesse, Benutzer und Uptime erfassen |
+| `temperatur_auslesen.py` | Temperaturmessung und plattformspezifische Sensoren |
+| `json_speicher.py` | Atomare Speicherung des aktuellen Messstands |
+| `pfade.py` | Standardordner für Messwerte und Logs unter Windows und Linux |
+| `windows_aufgabe.py` | UAC, fensterloser Interpreter und Windows-Aufgabenplanung |
+| `monitoring.py` | Grenzwertprüfungen für Festplatten und Prozessanzahl |
+| `alarm.py` | Alarmstufen, Protokollierung und optionaler Mailversand |
+| `BenutzerAuslesen.py` | An- und Abmeldungen als Hintergrundüberwachung protokollieren |
+| `KerneAuslesen.py` | CPU-Kerne separat ausgeben und protokollieren |
+| `aktivitaetszeit.py` | Uptime-Berechnung und lesbare Zeitdauer |
+
+Die Module importieren sich innerhalb des Pakets relativ. Der Einstieg
+`mowato.py` koordiniert Sammler, Ausgabe, Speicherung und Windows-Aufgabe,
+enthält aber keine eigene Mess- oder Betriebssystemimplementierung.
+
+## Projektstruktur
 
 ```text
 .
@@ -74,15 +92,14 @@ Anwendung implementiert.
 ├── experimente/              Ausprobierskripte, nicht Teil des Produkts
 ├── src/
 │   ├── backend/              (geplant)
-│   ├── client/               (geplant) Agent
-│   └── frontend/             (geplant)
+│   ├── client/               Lokaler Agent und seine Module
+│   └── frontend/             (in Arbeit) Datenquelle, Status-Logik, Mock-Daten
 ├── tests/
 │   ├── backend/              (geplant)
-│   ├── client/               (geplant)
-│   ├── frontend/             (geplant)
-│   ├── test_alarm.py
-│   └── test_monitoring.py
-├── *.py                      Prototyp-Skripte (siehe Bestandsaufnahme)
+│   ├── frontend/             Tests für Datenquelle und Status-Logik
+│   ├── test_integration.py   Integrationstests: monitoring und alarm zusammen
+│   └── test_*.py             Tests der Client-Module aus src/client/
+├── *.py                      Verbleibende Prototypen und Startdateien
 ├── AGENTS.md                 Anweisungen für KI-Assistenten
 ├── CONTRIBUTING.md
 ├── LICENSE
@@ -90,12 +107,11 @@ Anwendung implementiert.
 └── requirements.txt
 ```
 
-Die bereits vorhandenen Python-Dateien im Repository-Hauptverzeichnis und die
-bestehenden Tests bleiben vorerst dort. Sie werden nicht automatisch nach
-`src/` oder in neue Test-Unterverzeichnisse verschoben, damit bestehende
-Aufrufe und Importe nicht unbeabsichtigt verändert werden. Eine spätere
-Migration sollte separat geplant und mit den Tests abgesichert werden
-(Meilenstein M2/M4 in der [Roadmap](Roadmap.md)).
+Der Agent-Kern liegt in `src/client/`. Einige historische Prototypen und
+Startdateien (z. B. `monitoring.py`) liegen weiterhin im Hauptverzeichnis, damit bestehende
+Aufrufe und Importe nicht unbeabsichtigt brechen. Die Tests liegen vorerst
+ebenfalls unter `tests/`; eine weitere Verschiebung in Unterverzeichnisse ist
+nicht Teil dieser Paketstruktur.
 
 ## Noch offene Architekturentscheidungen
 
@@ -104,8 +120,10 @@ Die vollständige, gepflegte Liste steht unter
 
 - Wie wird der Client installiert und als Hintergrunddienst gestartet?
 - In welchem Intervall werden Messwerte erfasst und gesendet?
+  (Wer die Messung auslöst: [Entscheidung 0003](entscheidungen/0003-regelmaessig-messen.md))
 - Über welche API und mit welchem Datenformat kommuniziert der Client?
 - Wie werden Clients identifiziert und authentifiziert?
 - Welche Datenbank und welche Aufbewahrungsdauer werden benötigt?
-- Welche Technologie soll das Frontend verwenden?
+- Welches Web-Framework (Flask oder FastAPI) nutzen Frontend und Backend?
+  (Frontend-Technologie: [Entscheidung 0002](entscheidungen/0002-frontend-technologie.md))
 - Wie werden Konfiguration, Geheimnisse, Updates und Ausfälle behandelt?

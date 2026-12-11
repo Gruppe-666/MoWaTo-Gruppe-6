@@ -47,15 +47,15 @@ Der Agent soll unter **Windows und Linux** laufen. Begründung und Folgen:
 
 | Messwert | Beschreibung | Heute vorhanden in |
 |---|---|---|
-| Festplattenbelegung | Belegter Speicher in % je Laufwerk | `monitoring.py` (mit Alarm) |
-| Prozessanzahl | Anzahl laufender Prozesse | `monitoring.py` (mit Alarm) |
-| CPU-Auslastung | Auslastung in % | `system.py` (nur Ausgabe) |
-| RAM-Auslastung | Belegter Arbeitsspeicher in % | `system.py` (nur Ausgabe) |
-| CPU-Kerne | Physische und logische Kerne (Geräteinfo) | `system.py`, `KerneAuslesen.py` |
-| Angemeldete Benutzer | Wer ist angemeldet, An- und Abmeldungen | `BenutzerAuslesen.py` (nur Windows) |
-| Ressourcenintensive Prozesse | Die Prozesse mit der höchsten CPU- oder RAM-Last | noch nicht vorhanden |
-| Uptime | Wie lange der Rechner schon läuft | noch nicht vorhanden |
-| Temperatur | CPU-/Systemtemperatur, sofern der Rechner sie liefert | noch nicht vorhanden |
+| Festplattenbelegung | Belegter Speicher in % je Laufwerk | `src/client/sammler.py`; `src/client/monitoring.py` mit Alarm |
+| Prozessanzahl | Anzahl laufender Prozesse | `src/client/sammler.py`; `src/client/monitoring.py` mit Alarm |
+| CPU-Auslastung | Auslastung in % | `src/client/sammler.py` |
+| RAM-Auslastung | Belegter Arbeitsspeicher in % | `src/client/sammler.py` |
+| CPU-Kerne | Physische und logische Kerne (Geräteinfo) | `src/client/sammler.py`, `src/client/KerneAuslesen.py` |
+| Angemeldete Benutzer | Wer ist angemeldet, An- und Abmeldungen | `src/client/sammler.py`, `src/client/BenutzerAuslesen.py` |
+| Ressourcenintensive Prozesse | Die Prozesse mit der höchsten CPU- oder RAM-Last | `src/client/sammler.py` |
+| Uptime | Wie lange der Rechner schon läuft | `src/client/sammler.py`, `src/client/aktivitaetszeit.py` |
+| Temperatur | CPU-/Systemtemperatur, sofern der Rechner sie liefert | `src/client/temperatur_auslesen.py` |
 
 Hinweis zur Temperatur: `psutil` liefert Temperaturen nur unter Linux
 zuverlässig. Unter Windows ist dafür vermutlich ein anderer Weg nötig. Das
@@ -72,8 +72,9 @@ Frontend und K3s-Deployment fehlen noch. Wie es weitergeht, steht in der
 [Roadmap](Roadmap.md).
 
 Noch offen: Messintervall, Schnittstelle zwischen Client und Backend,
-Datenbank und Frontend-Technologie, siehe
-[Entscheidungen](entscheidungen/README.md).
+Datenbank und Web-Framework, siehe
+[Entscheidungen](entscheidungen/README.md). Für das Frontend gibt es einen
+Vorschlag: [Entscheidung 0002](entscheidungen/0002-frontend-technologie.md).
 
 ## Lernziele
 
