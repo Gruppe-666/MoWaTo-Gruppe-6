@@ -1,6 +1,6 @@
 import pytest
 
-from alarm import HARD, OK, SOFT, alarm_pruefen, pruefe_wert
+from src.client.alarm import HARD, OK, SOFT, alarm_pruefen, pruefe_wert
 
 
 def test_wert_unter_softlimit_ist_ok():

@@ -1,5 +1,5 @@
 import pytest
-from alarm import pruefe_wert
+from src.client.alarm import pruefe_wert
 
 
 @pytest.mark.parametrize("wert, erwartet", [
