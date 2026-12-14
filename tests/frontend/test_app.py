@@ -9,8 +9,10 @@ from src.frontend.app import (
     MOCK_JETZT,
     NICHT_VERFUEGBAR,
     aktuelle_probleme,
+    alarm_meldungen,
     balken_breite,
     baue_kacheln,
+    baue_testalarm,
     baue_uebersicht,
     baue_zelle,
     datenquelle_aus_umgebung,
@@ -20,6 +22,7 @@ from src.frontend.app import (
     formatiere_dauer,
     formatiere_wert,
     formatiere_zeitpunkt,
+    ist_testalarm_erlaubt,
     uhr_fuer,
     zusammenfassung,
 )
@@ -420,6 +423,85 @@ def test_client_ohne_messungen_ist_kein_problem():
     assert aktuelle_probleme([client("pc-neu", None)], JETZT) == []
 
 
+# --- Schlüssel und Alarmton ---
+
+def test_schluessel_aus_client_messwert_und_stufe():
+    clients = [client("srv-1", messung(festplatte_prozent=95.5))]
+
+    probleme = aktuelle_probleme(clients, JETZT)
+
+    assert probleme[0]["schluessel"] == "srv-1|festplatte_prozent|hard"
+
+
+def test_schluessel_bleibt_gleich_wenn_sich_der_wert_aendert():
+    # Wichtigster Fall: Steigt die Festplatte von 95 auf 96 %, ist das kein
+    # neues Problem. Sonst würde es bei jeder Messung piepen.
+    vorher = aktuelle_probleme(
+        [client("srv-1", messung(festplatte_prozent=95.0))], JETZT)
+    nachher = aktuelle_probleme(
+        [client("srv-1", messung(festplatte_prozent=96.0))], JETZT)
+
+    assert vorher[0]["text"] != nachher[0]["text"]
+    assert vorher[0]["schluessel"] == nachher[0]["schluessel"]
+
+
+def test_schluessel_aendert_sich_von_soft_zu_hard():
+    # Wird aus einer Warnung ein Alarm, ist das ein neues Problem.
+    soft = aktuelle_probleme(
+        [client("srv-1", messung(festplatte_prozent=85.0))], JETZT)
+    hard = aktuelle_probleme(
+        [client("srv-1", messung(festplatte_prozent=95.0))], JETZT)
+
+    assert soft[0]["schluessel"] != hard[0]["schluessel"]
+
+
+def test_schluessel_je_messwert_verschieden():
+    letzte = messung(festplatte_prozent=95.5, ram_prozent=97.0)
+
+    probleme = aktuelle_probleme([client("srv-1", letzte)], JETZT)
+
+    schluessel = [problem["schluessel"] for problem in probleme]
+    assert len(schluessel) == len(set(schluessel))
+
+
+def test_schluessel_fuer_offline():
+    clients = [client("pc-alt", messung("2026-12-10T03:00:00"))]
+
+    probleme = aktuelle_probleme(clients, JETZT)
+
+    assert probleme[0]["schluessel"] == "pc-alt|offline|offline"
+
+
+def test_ton_bei_hard_und_offline():
+    clients = [
+        client("a-alt", messung("2026-12-10T03:00:00")),
+        client("c-hard", messung(festplatte_prozent=95.5)),
+    ]
+
+    meldungen = alarm_meldungen(aktuelle_probleme(clients, JETZT))
+
+    assert [meldung["stufe"] for meldung in meldungen] == [HARD, OFFLINE]
+
+
+def test_kein_ton_bei_soft():
+    clients = [client("b-soft", messung(ram_prozent=88.0))]
+
+    assert alarm_meldungen(aktuelle_probleme(clients, JETZT)) == []
+
+
+def test_alarm_meldung_enthaelt_nur_was_der_browser_braucht():
+    clients = [client("srv-1", messung(festplatte_prozent=95.5))]
+
+    meldungen = alarm_meldungen(aktuelle_probleme(clients, JETZT))
+
+    assert meldungen == [{
+        "schluessel": "srv-1|festplatte_prozent|hard",
+        "rechnername": "srv-1",
+        "stufe": HARD,
+        "text": "Festplatte 95,5 % (Hardlimit 90 %)",
+    }]
+
+
 # --- Darstellung der Stufen ---
 
 def test_jede_stufe_hat_symbol_und_klasse():
@@ -561,6 +643,159 @@ def test_stylesheet_wird_ausgeliefert(tmp_path):
     assert antwort.status_code == 200
     assert ".stufe-hard" in antwort.get_data(as_text=True)
     antwort.close()
+
+
+# --- Alarmton: /alarme.json und alarm.js ---
+
+def test_alarme_json_liefert_hard_alarm(tmp_path):
+    clients = [mock_client("srv-1", [messung(festplatte_prozent=95.5)])]
+
+    antwort = baue_testclient(tmp_path, clients).get("/alarme.json")
+
+    assert antwort.status_code == 200
+    assert antwort.mimetype == "application/json"
+    alarme = antwort.get_json()["alarme"]
+    assert [alarm["schluessel"] for alarm in alarme] == [
+        "srv-1|festplatte_prozent|hard"]
+
+
+def test_alarme_json_ohne_probleme_ist_leere_liste(tmp_path):
+    clients = [mock_client("pc-1", [messung()])]
+
+    antwort = baue_testclient(tmp_path, clients).get("/alarme.json")
+
+    assert antwort.get_json() == {"alarme": []}
+
+
+def test_alarme_json_liest_die_daten_bei_jeder_abfrage_neu(tmp_path):
+    # So kommt ein neuer Alarm an: Die Daten ändern sich, während die Seite
+    # offen ist, und die nächste Abfrage liefert ihn mit.
+    testclient = baue_testclient(tmp_path, [mock_client("pc-1", [messung()])])
+    vorher = testclient.get("/alarme.json").get_json()["alarme"]
+    neue_daten = {"clients": [
+        mock_client("pc-1", [messung(festplatte_prozent=95.5)])]}
+    pfad = tmp_path / "mockdaten.json"
+    pfad.write_text(json.dumps(neue_daten), encoding="utf-8")
+
+    nachher = testclient.get("/alarme.json").get_json()["alarme"]
+
+    assert vorher == []
+    assert len(nachher) == 1
+
+
+def test_startseite_bindet_alarmskript_und_knopf_ein(tmp_path):
+    html = baue_testclient(tmp_path, []).get("/").get_data(as_text=True)
+
+    assert "/static/alarm.js" in html
+    assert 'id="ton-knopf"' in html
+    assert 'data-adresse="/alarme.json"' in html
+
+
+def test_alarmskript_wird_ausgeliefert(tmp_path):
+    testclient = baue_testclient(tmp_path, [])
+
+    antwort = testclient.get("/static/alarm.js")
+
+    assert antwort.status_code == 200
+    assert "function spieleTon" in antwort.get_data(as_text=True)
+    antwort.close()
+
+
+# --- Testalarm zum Vorführen ---
+
+class AndereDatenquelle:
+    """Attrappe für eine Datenquelle ohne Mock-Daten, z. B. später die API."""
+
+    def hole_clients(self):
+        """Gibt keine Clients zurück, mehr braucht der Test nicht."""
+        return []
+
+
+def baue_testclient_ohne_mock():
+    """Gibt den Test-Client einer App zurück, die keine Mock-Daten nutzt."""
+    app = erstelle_app(AndereDatenquelle(), feste_uhr)
+    return app.test_client()
+
+
+def test_baue_testalarm():
+    assert baue_testalarm(3) == {
+        "schluessel": "demo-pc|testalarm|3",
+        "rechnername": "demo-pc",
+        "stufe": HARD,
+        "text": "Testalarm Nr. 3 (nur zur Vorführung)",
+    }
+
+
+def test_testalarm_nur_mit_mock_daten():
+    assert ist_testalarm_erlaubt(MockDatenquelle()) is True
+    assert ist_testalarm_erlaubt(AndereDatenquelle()) is False
+
+
+def test_testalarm_kommt_bei_alarme_json_mit(tmp_path):
+    testclient = baue_testclient(tmp_path, [mock_client("pc-1", [messung()])])
+
+    antwort = testclient.post("/demo/testalarm")
+
+    assert antwort.status_code == 201
+    alarme = testclient.get("/alarme.json").get_json()["alarme"]
+    assert [alarm["schluessel"] for alarm in alarme] == [
+        "demo-pc|testalarm|1"]
+
+
+def test_jeder_testalarm_hat_einen_neuen_schluessel(tmp_path):
+    # Sonst würde nur der erste Klick piepen.
+    testclient = baue_testclient(tmp_path, [])
+
+    testclient.post("/demo/testalarm")
+    testclient.post("/demo/testalarm")
+
+    alarme = testclient.get("/alarme.json").get_json()["alarme"]
+    assert [alarm["schluessel"] for alarm in alarme] == [
+        "demo-pc|testalarm|1", "demo-pc|testalarm|2"]
+
+
+def test_testalarm_kommt_nach_echten_alarmen(tmp_path):
+    clients = [mock_client("srv-1", [messung(festplatte_prozent=95.5)])]
+    testclient = baue_testclient(tmp_path, clients)
+
+    testclient.post("/demo/testalarm")
+
+    alarme = testclient.get("/alarme.json").get_json()["alarme"]
+    assert [alarm["rechnername"] for alarm in alarme] == ["srv-1", "demo-pc"]
+
+
+def test_testalarm_nicht_per_get(tmp_path):
+    # GET darf nichts verändern. 405 heißt: Methode nicht erlaubt.
+    testclient = baue_testclient(tmp_path, [])
+
+    antwort = testclient.get("/demo/testalarm")
+
+    assert antwort.status_code == 405
+    assert testclient.get("/alarme.json").get_json() == {"alarme": []}
+
+
+def test_startseite_mit_mock_zeigt_testalarm_knopf(tmp_path):
+    html = baue_testclient(tmp_path, []).get("/").get_data(as_text=True)
+
+    assert 'id="testalarm-knopf"' in html
+    assert 'data-adresse="/demo/testalarm"' in html
+
+
+def test_ohne_mock_daten_kein_testalarm_knopf():
+    html = baue_testclient_ohne_mock().get("/").get_data(as_text=True)
+
+    assert 'id="testalarm-knopf"' not in html
+    # Der Ton-Knopf bleibt: Echte Alarme sollen weiter piepen.
+    assert 'id="ton-knopf"' in html
+
+
+def test_ohne_mock_daten_gibt_es_die_testalarm_adresse_nicht():
+    testclient = baue_testclient_ohne_mock()
+
+    antwort = testclient.post("/demo/testalarm")
+
+    assert antwort.status_code == 404
+    assert testclient.get("/alarme.json").get_json() == {"alarme": []}
 
 
 def test_startseite_mit_mitgelieferten_mockdaten():

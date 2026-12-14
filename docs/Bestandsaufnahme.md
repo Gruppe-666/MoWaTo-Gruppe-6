@@ -52,9 +52,10 @@ Werkzeuge.
 | `src/frontend/datenquelle.py` | `MockDatenquelle`: liefert dem Frontend Clients und Messungen aus `mockdaten.json` (`hole_clients()`, `hole_verlauf(client_id)`) | Wird vom Frontend importiert | alle | ✅ `tests/frontend/test_datenquelle.py` |
 | `src/frontend/mockdaten.json` | Erfundene Clients und Messungen, enthält alle Testfälle aus dem [Frontend-Plan](Frontend-Plan.md#fälle-die-in-den-mock-daten-vorkommen-müssen) | – | – | ✅ geprüft in `tests/frontend/test_status.py` |
 | `src/frontend/status.py` | Status je Messung und Client berechnen (über `pruefe_wert()` aus `src/client/alarm.py`), offline erkennen, überschrittene Grenzwerte auflisten (`probleme_der_messung`), Anzeige-Stufe je Client (`anzeige_stufe`); vorläufige Grenzwerte | Wird vom Frontend importiert | alle | ✅ `tests/frontend/test_status.py` |
-| `src/frontend/app.py` | Flask-Anwendung (`erstelle_app(datenquelle, uhr)`) und Aufbereitung für die Übersicht: Kacheln, aktuelle Probleme, Tabelle mit Messwerten, Formatierung von Werten und Zeiten | `python -m src.frontend.app` | alle | ✅ `tests/frontend/test_app.py` |
-| `src/frontend/templates/uebersicht.html` | Jinja2-Vorlage der Übersichtsseite: Kopfleiste, Kacheln, Problemliste, Tabelle, Legende | Wird von `app.py` genutzt | alle | ✅ geprüft in `tests/frontend/test_app.py` |
+| `src/frontend/app.py` | Flask-Anwendung (`erstelle_app(datenquelle, uhr)`) und Aufbereitung für die Übersicht: Kacheln, aktuelle Probleme, Tabelle mit Messwerten, Formatierung von Werten und Zeiten; Adresse `/alarme.json` mit den Problemen, die einen Alarmton auslösen (`alarm_meldungen`, `TON_BEI`); nur mit Mock-Daten `POST /demo/testalarm` zum Vorführen (`baue_testalarm`) | `python -m src.frontend.app` | alle | ✅ `tests/frontend/test_app.py` |
+| `src/frontend/templates/uebersicht.html` | Jinja2-Vorlage der Übersichtsseite: Kopfleiste mit Knöpfen „Ton an/aus“ und (nur mit Mock-Daten) „Testalarm“, Hinweis bei neuem Alarm, Kacheln, Problemliste, Tabelle, Legende | Wird von `app.py` genutzt | alle | ✅ geprüft in `tests/frontend/test_app.py` |
 | `src/frontend/static/stil.css` | Aussehen der Seiten: Farben als Variablen, Kacheln, Plaketten je Stufe, Balken, graue Zeile für offline, schmales Fenster | Wird vom Browser geladen | alle | ✅ Auslieferung geprüft in `tests/frontend/test_app.py` |
+| `src/frontend/static/alarm.js` | Fragt alle 10 Sekunden `/alarme.json` ab, zeigt bei einem neuen Hard- oder Offline-Alarm einen Hinweis und spielt einen Ton (erst nach Klick auf „Ton an“) | Wird vom Browser geladen | alle | ⚠️ nur Auslieferung geprüft, Verhalten im Browser von Hand testen |
 
 Die Standardordner legt `src/client/pfade.py` fest: unter Windows
 `%LOCALAPPDATA%\MoWaTo\`, unter Linux `$XDG_STATE_HOME/MoWaTo/` (sonst
@@ -83,8 +84,9 @@ Administratorrechten und braucht die Option nicht.
 Das Frontend wird nach dem [Frontend-Plan](Frontend-Plan.md) mit Flask
 gebaut. Es gibt eine Übersichtsseite, die mit Mock-Daten läuft: Kacheln
 mit der Anzahl je Stufe, eine Liste der aktuellen Probleme mit Grund und eine
-Tabelle mit allen Messwerten, farbig und mit Symbol hervorgehoben. Die
-Detailansicht fehlt noch.
+Tabelle mit allen Messwerten, farbig und mit Symbol hervorgehoben. Kommt ein
+neuer Alarm (hard oder offline) herein, während die Seite offen ist, zeigt
+sie einen Hinweis und spielt einen Ton. Die Detailansicht fehlt noch.
 
 ```mermaid
 flowchart LR
@@ -92,6 +94,8 @@ flowchart LR
     APP --> DQ[src/frontend/datenquelle.py]
     APP -->|füllt| TPL[templates/uebersicht.html]
     TPL -->|bindet ein| CSS[static/stil.css]
+    TPL -->|bindet ein| JS[static/alarm.js]
+    JS -->|fragt alle 10 s ab| API["/alarme.json (app.py)"]
     ST --> AL[src/client/alarm.py<br/>pruefe_wert]
     DQ -->|liest| MD[(mockdaten.json)]
 ```
@@ -109,6 +113,41 @@ Mock-Daten rechnet die Seite mit der festen Zeit 10.12.2026 09:05
 Mock-Daten ändern: `src/frontend/mockdaten.json` bearbeiten und danach
 `python -m pytest tests/frontend` ausführen. Ein Test prüft, dass weiterhin
 alle Fälle aus dem Plan vorkommen.
+
+**Alarmton vorführen oder von Hand testen.** Das JavaScript prüft pytest
+nicht, darum so:
+
+1. Frontend starten, Seite öffnen, oben rechts auf „🔕 Ton aus“ klicken. Der
+   Knopf zeigt „🔔 Ton an“, und es kommt ein Probeton.
+2. Auf „🧪 Testalarm“ klicken. Sofort: ein absteigendes „Dong-dong“ und oben ein roter
+   Hinweis „Neuer Alarm: demo-pc – Testalarm Nr. 1 (nur zur Vorführung)“.
+   Jeder weitere Klick löst einen neuen Testalarm aus.
+
+Der Testalarm nimmt denselben Weg wie ein echter: Der Browser schickt
+`POST /demo/testalarm`, der Server merkt sich einen erfundenen Alarm, und
+`/alarme.json` liefert ihn bei der nächsten Abfrage mit. Den Knopf und die
+Adresse gibt es **nur mit Mock-Daten**. Nach einem Neustart des Servers sind
+die Testalarme weg.
+
+Ohne Knopf, mit geänderten Daten: In `src/frontend/mockdaten.json` bei
+`pc-labor-01` in der letzten Messung (09:00 Uhr) `festplatte_prozent` von
+`72.5` auf `95` setzen und speichern. Nach höchstens 10 Sekunden piept es mit
+„pc-labor-01 – Festplatte 95 % (Hardlimit 90 %)“. Danach den Wert wieder auf
+`72.5` setzen, der Test für die Mock-Daten erwartet genau ihn.
+
+Nach Änderungen am Code den Server mit `Strg+C` beenden und neu starten.
+Ein laufender Server kennt sonst nur den alten Stand.
+
+Zu wissen:
+
+- Browser spielen Töne erst nach einem Klick auf der Seite (Autoplay-Sperre).
+  Nach „Seite aktualisieren“ ist der Ton darum wieder aus und muss neu
+  eingeschaltet werden.
+- Was schon beim Öffnen der Seite ein Problem war, piept nicht. Steigt nur
+  der Wert (95 % → 96 %), piept es auch nicht, es ist dasselbe Problem. Wird
+  aus soft hard, oder verschwindet ein Problem und kommt wieder, piept es.
+- Liegt die Seite in einem Hintergrund-Tab, fragen manche Browser seltener
+  nach. Der Ton kann dann bis zu etwa einer Minute später kommen.
 
 ### Alarmstufen in `alarm.py`
 

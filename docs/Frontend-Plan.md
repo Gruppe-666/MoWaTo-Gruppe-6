@@ -56,7 +56,8 @@ src/frontend/
 ├── status.py           Status je Messung und Client berechnen, offline erkennen
 ├── app.py              Web-Anwendung: verbindet Datenquelle und Vorlagen
 ├── static/
-│   └── stil.css        Aussehen der Seiten, Farben je Status
+│   ├── stil.css        Aussehen der Seiten, Farben je Status
+│   └── alarm.js        Ton und Hinweis bei neuem Alarm (einziges JavaScript)
 └── templates/
     ├── uebersicht.html Liste aller Clients
     └── detail.html     Verlauf eines Clients
@@ -243,6 +244,36 @@ Festgelegt bei der Umsetzung von 4 (inklusive Überarbeitung der Übersicht):
   (`tabelleninhalt()`, `problemliste()` in `test_app.py`). Legende und
   Problemliste enthalten dieselben Klassen und Texte und würden solche Tests
   sonst immer grün machen.
+
+Zusätzlich (nicht im ursprünglichen Plan): **Alarmton im Browser**
+
+- Kommt ein neuer Alarm herein, während die Übersicht offen ist, gibt es
+  einen Hinweis oben auf der Seite und zwei absteigende Töne im Stil einer
+  Fehlermeldung (`ALARM_TOENE` in `alarm.js`). Ton nur bei **hard**
+  und **offline** (`TON_BEI` in `app.py`), nicht bei soft, passend zu
+  `alarm.py`, wo auch nur hard eine E-Mail auslöst.
+- **Erstes JavaScript im Projekt:** `static/alarm.js`. Eine Seite, die nur
+  vom Server erzeugt wird, merkt nicht, dass sich etwas ändert. Dafür muss
+  der Browser selbst regelmäßig nachfragen (Polling). Entscheidung 0002 sieht
+  „etwas JavaScript“ für solche Fälle vor.
+- `alarm.js` fragt alle `ABFRAGE_SEKUNDEN` (10) die Adresse `/alarme.json` ab.
+  Welche Probleme einen Ton auslösen, entscheidet Python
+  (`alarm_meldungen()`), damit pytest es prüfen kann. Das Skript vergleicht
+  nur, welche Schlüssel neu sind.
+- **Schlüssel je Problem** (`problem_schluessel()`): `id|messwert|stufe`,
+  bei offline `id|offline|offline`. Der Text eignet sich nicht zum
+  Vergleichen, weil er den Wert enthält und sich bei jeder Messung ändert.
+- **Autoplay-Sperre:** Browser spielen Töne erst nach einem Klick. Darum gibt
+  es den Knopf „Ton an/aus“ mit Probeton. Nach dem Neuladen ist er wieder aus.
+- **Testalarm zum Vorführen:** Knopf „🧪 Testalarm“ → `POST /demo/testalarm`
+  → der Server merkt sich einen erfundenen Alarm (`baue_testalarm()`, jedes
+  Mal mit neuer Nummer im Schlüssel) → `/alarme.json` liefert ihn mit. Knopf
+  und Adresse gibt es nur mit Mock-Daten (`ist_testalarm_erlaubt()`), mit
+  echten Daten antwortet die Adresse mit 404. POST statt GET, weil sich auf
+  dem Server etwas ändert.
+- Nur die Auslieferung von `alarm.js` ist automatisch getestet, das Verhalten
+  im Browser nicht. Anleitung zum Testen von Hand: siehe
+  [Bestandsaufnahme](Bestandsaufnahme.md#frontend-in-arbeit).
 
 ## Issue-Texte
 

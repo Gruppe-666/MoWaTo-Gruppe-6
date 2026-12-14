@@ -8,6 +8,7 @@ alphabetisch einsortieren.
 | **ADR** (Architecture Decision Record) | Kurzes Dokument, das eine Entscheidung und ihre Gründe festhält. Bei uns in [docs/entscheidungen/](entscheidungen/README.md). |
 | **Agent** | Programm, das im Hintergrund auf einem Client läuft und Messwerte sammelt. Bei uns: der geplante Client-Teil. |
 | **API** | Schnittstelle, über die Programme miteinander reden, z. B. der Client mit dem Backend. |
+| **Autoplay-Sperre** | Browser spielen Töne erst ab, nachdem man auf der Seite geklickt oder getippt hat. Darum braucht der Alarmton im Frontend den Knopf „Ton an“. |
 | **Backend** | Zentraler Dienst, der die Daten der Clients annimmt, prüft und speichert. Geplant. |
 | **Branch** | Eigene Arbeitskopie im Git-Repository. Änderungen dort stören `main` nicht. |
 | **CI** (Continuous Integration) | Automatische Prüfung bei jedem Push. Bei uns: GitHub Actions führt `pytest` aus, siehe `.github/workflows/ci.yml`. |
@@ -21,12 +22,15 @@ alphabetisch einsortieren.
 | **Hardlimit** | Obere Grenze. Wird sie überschritten, gibt es einen Alarm mit Logeintrag und E-Mail. |
 | **Integrationstest** | Test, der mehrere Module zusammen laufen lässt, z. B. `monitoring` → `alarm` → Log → Mail. Gegenstück zum Unit-Test. Siehe [Tests](Tests.md). |
 | **Issue** | Aufgabe oder Fehlermeldung auf GitHub. |
+| **JavaScript** | Programmiersprache, die im Browser läuft. Bei uns nur für den Alarmton: `src/frontend/static/alarm.js`. |
 | **Jinja2** | Python-Bibliothek für HTML-Vorlagen: Platzhalter in einer HTML-Datei werden beim Aufruf mit Daten gefüllt. Kommt mit Flask, Vorlagen liegen in `src/frontend/templates/`. |
+| **JSON** | Textformat für Daten aus Listen und Wörterbüchern, z. B. `{"alarme": []}`. Bei uns für die Mock-Daten und die Adresse `/alarme.json`. |
 | **K3s** | Leichtgewichtige Kubernetes-Variante. Darauf sollen Backend, Datenbank und Frontend später laufen. |
 | **Messwert** | Eine gemessene Zahl, z. B. Plattenbelegung in % oder Anzahl Prozesse. |
 | **Mock / Attrappe** | Ersatz für ein echtes Objekt im Test, damit der Test immer gleich ausgeht. Siehe [Tests](Tests.md). |
 | **Mock-Daten** | Erfundene, aber realistische Daten, mit denen man arbeitet, solange es die echte Datenquelle noch nicht gibt. Siehe [Frontend-Plan](Frontend-Plan.md). |
 | **Monitoring** | Laufende Überwachung von Systemen, um Probleme früh zu erkennen. |
+| **Polling** | Regelmäßiges Nachfragen, ob es etwas Neues gibt. Bei uns fragt `alarm.js` alle 10 Sekunden `/alarme.json` ab. |
 | **psutil** | Python-Bibliothek, mit der wir Systemwerte (CPU, RAM, Festplatte, Prozesse, Benutzer) auslesen. |
 | **Pull Request (PR)** | Antrag, die Änderungen eines Branches in `main` zu übernehmen. Wird vorher reviewt. |
 | **pytest** | Werkzeug, mit dem wir Tests schreiben und ausführen. |

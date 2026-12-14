@@ -96,7 +96,7 @@ enthält aber keine eigene Mess- oder Betriebssystemimplementierung.
 ├── src/
 │   ├── backend/              (geplant)
 │   ├── client/               Lokaler Agent und seine Module
-│   └── frontend/             (in Arbeit) Flask-App, Vorlagen, CSS, Datenquelle, Status-Logik, Mock-Daten
+│   └── frontend/             (in Arbeit) Flask-App, Vorlagen, CSS, Alarmton (JS), Datenquelle, Status-Logik, Mock-Daten
 ├── tests/
 │   ├── backend/              (geplant)
 │   ├── frontend/             Tests für App, Datenquelle und Status-Logik
