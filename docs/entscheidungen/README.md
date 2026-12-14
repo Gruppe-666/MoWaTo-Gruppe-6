@@ -50,4 +50,5 @@ Aus [Architektur.md](../Architektur.md#noch-offene-architekturentscheidungen):
 - Backend-Technologie (z. B. FastAPI oder Flask)
 - Web-Framework für Frontend und Backend: Flask oder FastAPI (Frontend-Technologie: siehe 0002)
 - Umgang mit Konfiguration, Geheimnissen, Updates und Ausfällen
+- Vagrant als Deployment-Umgebung für K3s festhalten: Provider (z. B. VirtualBox) und Box
 - Python-Version für Entwicklung und CI

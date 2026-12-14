@@ -66,7 +66,8 @@ Alle Dokumente im Überblick: [docs/README.md](docs/README.md)
 │   └── frontend/       (geplant)
 ├── tests/              Automatische Tests (pytest)
 ├── *.py                Prototyp-Skripte im Hauptverzeichnis
-└── requirements.txt    Python-Abhängigkeiten
+├── requirements.txt    Python-Abhängigkeiten
+└── Vagrantfile         (geplant) VM, in der K3s für das Deployment läuft
 ```
 
 Die aktuelle Aufteilung des Clients steht in

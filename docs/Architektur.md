@@ -22,10 +22,12 @@ flowchart LR
     API -->|"speichert und liest"| DB
     UI -->|"fragt Daten ab"| API
 
-    subgraph K3s
-        API
-        DB
-        UI
+    subgraph VM["Vagrant-VM (Linux)"]
+        subgraph K3s
+            API
+            DB
+            UI
+        end
     end
 ```
 
@@ -104,7 +106,8 @@ enthält aber keine eigene Mess- oder Betriebssystemimplementierung.
 ├── CONTRIBUTING.md
 ├── LICENSE
 ├── README.md
-└── requirements.txt
+├── requirements.txt
+└── Vagrantfile               (geplant) VM mit K3s für das Deployment
 ```
 
 Der Agent-Kern liegt in `src/client/`. Einige historische Prototypen und
@@ -127,3 +130,4 @@ Die vollständige, gepflegte Liste steht unter
 - Welches Web-Framework (Flask oder FastAPI) nutzen Frontend und Backend?
   (Frontend-Technologie: [Entscheidung 0002](entscheidungen/0002-frontend-technologie.md))
 - Wie werden Konfiguration, Geheimnisse, Updates und Ausfälle behandelt?
+- Welcher Vagrant-Provider (z. B. VirtualBox) und welche Box (Linux-Distribution) für die K3s-VM?
