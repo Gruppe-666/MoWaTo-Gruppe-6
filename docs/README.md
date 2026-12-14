@@ -9,6 +9,7 @@ müssen. Neue Teammitglieder lesen am besten in dieser Reihenfolge:
 4. [Architektur](Architektur.md) – Wie soll es aufgebaut sein?
 5. [Roadmap](Roadmap.md) – In welchen Schritten kommen wir dahin?
 6. [Mitarbeiten](../CONTRIBUTING.md) – Wie arbeiten wir zusammen?
+7. [Lizenzen und Kosten](Lizenzen.md) – Welche Lizenzen und laufenden Kosten sind relevant?
 
 ## Nachschlagen
 

@@ -49,6 +49,7 @@ Ausführliche Anleitung: [docs/Einstieg.md](docs/Einstieg.md)
 | [Glossar](docs/Glossar.md) | Begriffe, die im Projekt vorkommen |
 | [KI-Nutzung](docs/KI-Nutzung.md) | Wie wir KI-Assistenten sinnvoll einsetzen |
 | [Mitarbeiten](CONTRIBUTING.md) | Branches, Commits, Pull Requests, Definition of Done |
+| [Lizenzen und Kosten](docs/Lizenzen.md) | Projektlizenz, Abhaengigkeiten und Betriebskosten |
 
 Alle Dokumente im Überblick: [docs/README.md](docs/README.md)
 
