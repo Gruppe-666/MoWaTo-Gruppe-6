@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from alarm import HARD, OK, SOFT
+from src.client.alarm import HARD, OK, SOFT
 from src.frontend.app import (
     DARSTELLUNG,
     MOCK_JETZT,
