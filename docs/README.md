@@ -22,6 +22,7 @@ müssen. Neue Teammitglieder lesen am besten in dieser Reihenfolge:
 | [Lizenzen und Kosten](Lizenzen.md) | Welche Lizenzen und laufenden Kosten relevant sind |
 | [Frontend-Plan](Frontend-Plan.md) | Geplanter Aufbau des Frontends, erst mit Mock-Daten |
 | [Verteilungsdiagramm](../verteilungsdiagramm.md) | Wie der heutige Prototyp auf einem Rechner läuft |
+| [Infrastruktur und Lock-in](Infrastruktur-und-Lock-in.md) | Genutzte Dienste, Abhängigkeit von Anbietern und Gegenmaßnahmen |
 
 ## Regeln für die Dokumentation
 
