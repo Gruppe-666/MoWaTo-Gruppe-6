@@ -1,130 +1,110 @@
 """Modul app: das Backend (Flask). Nimmt Messwerte an und gibt sie heraus.
 
 Die Clients schicken ihre Messungen per POST an /messwerte. Das Backend prüft
-sie und speichert sie über einen Speicher (siehe datenbank.py). Das Frontend
-fragt die Daten über GET /clients und GET /clients/<id>/messungen ab. Die
-Antworten haben dasselbe Format wie src/frontend/mockdaten.json.
-Beschreibung aller Endpunkte: docs/API.md.
+sie (pruefung.py) und speichert sie über einen Speicher (datenbank.py). Das
+Frontend fragt die Daten über GET /clients und GET /clients/<id>/messungen
+ab. Beide melden sich mit einem Schlüssel an (anmeldung.py). Die Antworten
+haben dasselbe Format wie src/frontend/mockdaten.json.
+Beschreibung aller Endpunkte und Einstellungen: docs/API.md.
 
-Starten (aus dem Hauptverzeichnis des Repositorys):
+Starten (aus dem Hauptverzeichnis des Repositorys, Variablen gesetzt):
 
-    MOWATO_DATENBANK_URL=postgresql://... python -m src.backend.app
+    python -m src.backend.app
 
 Danach antwortet http://127.0.0.1:5001/status mit "OK".
 """
 
+import logging
 import os
-from datetime import datetime
 
 from flask import Flask, jsonify, request
+from werkzeug.exceptions import HTTPException
 
-from src.backend.datenbank import PostgresSpeicher
+from src.backend.anmeldung import ist_schluessel_gueltig
+from src.backend.datenbank import DatenbankNichtErreichbar, PostgresSpeicher
+from src.backend.konfiguration import lade_konfiguration
+from src.backend.pruefung import pruefe_messung
 
-# Port 5000 nutzt schon das Frontend. So können beide gleichzeitig laufen.
-STANDARD_PORT = 5001
-
-# Felder mit Text, die in jeder Messung vorkommen und nicht leer sein dürfen.
-TEXTFELDER = ["client_id", "rechnername", "betriebssystem"]
-
-# Felder mit Prozentwerten: eine Zahl von 0 bis 100.
-PROZENTFELDER = ["festplatte_prozent", "cpu_prozent", "ram_prozent"]
-
-
-def ist_zahl(wert):
-    """Gibt True zurück, wenn der Wert eine Zahl ist (int oder float)."""
-    # Vorsicht: In Python ist True eine Zahl (True == 1). Ein Client, der
-    # "cpu_prozent": true schickt, hat aber einen Fehler. Darum extra prüfen.
-    if isinstance(wert, bool):
-        return False
-    return isinstance(wert, (int, float))
+# Ein eigener Logger für das Backend. Meldungen landen im Terminal bzw. in
+# K3s im Log des Pods (kubectl logs).
+logger = logging.getLogger("mowato.backend")
 
 
-def pruefe_zeitpunkt(wert):
-    """Prüft den Zeitpunkt und gibt eine Fehlermeldung oder None zurück."""
-    if not isinstance(wert, str):
-        return "zeitpunkt muss ein Text sein, z. B. 2026-12-10T09:00:00."
-    try:
-        zeitpunkt = datetime.fromisoformat(wert)
-    except ValueError:
-        return f"zeitpunkt '{wert}' ist kein gültiges Datum im ISO-Format."
-    # Das Frontend rechnet zurzeit mit Zeiten ohne Zeitzone. Gemischte Werte
-    # ließen sich nicht vergleichen. Siehe docs/Offene-Fragen-Client.md, 6.
-    if zeitpunkt.tzinfo is not None:
-        return "zeitpunkt darf (noch) keine Zeitzone enthalten."
-    return None
+def fehler_antwort(meldung, statuscode):
+    """Baut eine JSON-Antwort {"fehler": [meldung]} mit dem Statuscode."""
+    # Alle Fehler haben dasselbe Format wie die Prüffehler von /messwerte.
+    # So muss ein Client nur eine Art von Fehlerantwort verstehen.
+    return jsonify({"fehler": [meldung]}), statuscode
 
 
-def pruefe_messung(daten):
-    """Prüft eine Messung und gibt die Liste der Fehler zurück (leer = gültig)."""
-    # Wir sammeln alle Fehler statt beim ersten aufzuhören. So sieht der
-    # Client auf einen Blick alles, was er reparieren muss.
-    if not isinstance(daten, dict):
-        return ["Die Messung muss ein JSON-Objekt sein."]
-
-    fehler = []
-    for feld in TEXTFELDER:
-        wert = daten.get(feld)
-        if not isinstance(wert, str) or wert.strip() == "":
-            fehler.append(f"{feld} fehlt oder ist leer.")
-
-    if "zeitpunkt" not in daten:
-        fehler.append("zeitpunkt fehlt.")
-    else:
-        meldung = pruefe_zeitpunkt(daten["zeitpunkt"])
-        if meldung is not None:
-            fehler.append(meldung)
-
-    for feld in PROZENTFELDER:
-        wert = daten.get(feld)
-        if not ist_zahl(wert) or not 0 <= wert <= 100:
-            fehler.append(f"{feld} muss eine Zahl von 0 bis 100 sein.")
-
-    prozessanzahl = daten.get("prozessanzahl")
-    if (isinstance(prozessanzahl, bool) or not isinstance(prozessanzahl, int)
-            or prozessanzahl < 0):
-        fehler.append("prozessanzahl muss eine ganze Zahl ab 0 sein.")
-
-    # Die Temperatur ist Pflicht, darf aber null sein: Unter Windows ist sie
-    # ohne Adminrechte nicht lesbar (siehe docs/Offene-Fragen-Client.md, 3).
-    if "temperatur_grad" not in daten:
-        fehler.append("temperatur_grad fehlt (null ist erlaubt).")
-    elif daten["temperatur_grad"] is not None and not ist_zahl(
-            daten["temperatur_grad"]):
-        fehler.append("temperatur_grad muss eine Zahl oder null sein.")
-
-    return fehler
+def anmeldung_fehlt(erwarteter_schluessel):
+    """Gibt eine 401-Antwort zurück, wenn der Schlüssel fehlt oder falsch ist, sonst None."""
+    header = request.headers.get("Authorization")
+    if ist_schluessel_gueltig(header, erwarteter_schluessel):
+        return None
+    # 401 heißt "Unauthorized": Wer bist du? Bitte anmelden.
+    return fehler_antwort(
+        "Anmeldung fehlt oder Schlüssel ist falsch "
+        "(Header: Authorization: Bearer <schlüssel>).", 401)
 
 
-def speicher_aus_umgebung():
-    """Baut den PostgresSpeicher mit der URL aus MOWATO_DATENBANK_URL."""
-    url = os.environ.get("MOWATO_DATENBANK_URL")
-    if not url:
-        raise ValueError(
-            "Umgebungsvariable MOWATO_DATENBANK_URL fehlt, z. B. "
-            "postgresql://mowato:PASSWORT@localhost:5432/mowato")
-    return PostgresSpeicher(url)
+def registriere_fehlerbehandlung(app):
+    """Sorgt dafür, dass auch jeder Fehler als JSON beantwortet wird."""
+    # Ohne das schickt Flask bei Fehlern eine HTML-Seite. Ein Client, der
+    # JSON erwartet, könnte damit nichts anfangen.
+
+    @app.errorhandler(HTTPException)
+    def http_fehler(fehler):
+        """Beantwortet 404, 405 usw. mit JSON statt HTML."""
+        return fehler_antwort(fehler.description, fehler.code)
+
+    @app.errorhandler(DatenbankNichtErreichbar)
+    def datenbank_fehler(fehler):
+        """Antwortet mit 503, wenn die Datenbank nicht erreichbar ist."""
+        logger.error("Datenbank nicht erreichbar: %s", fehler)
+        # 503 heißt "Service Unavailable": später noch einmal versuchen.
+        # Den Grund (z. B. Rechnername der Datenbank) verraten wir nicht.
+        return fehler_antwort("Datenbank zurzeit nicht erreichbar.", 503)
+
+    @app.errorhandler(Exception)
+    def unerwarteter_fehler(fehler):
+        """Antwortet mit 500 und schreibt den ganzen Fehler ins Log."""
+        # logger.exception schreibt auch den Traceback, also wo genau der
+        # Fehler passiert ist. Der Client bekommt nur eine kurze Meldung.
+        logger.exception("Unerwarteter Fehler")
+        return fehler_antwort("Interner Fehler im Backend.", 500)
 
 
-def erstelle_app(speicher):
-    """Baut die Flask-Anwendung mit dem übergebenen Speicher und gibt sie zurück."""
-    # Der Speicher kommt von außen, wie die Datenquelle im Frontend und
-    # mail_sender in alarm.py. Tests geben einen falschen Speicher hinein,
-    # der keine Datenbank braucht.
+def erstelle_app(speicher, konfiguration):
+    """Baut die Flask-Anwendung mit Speicher und Konfiguration und gibt sie zurück."""
+    # Speicher und Konfiguration kommen von außen, wie die Datenquelle im
+    # Frontend und mail_sender in alarm.py. Tests geben einen falschen
+    # Speicher hinein, der keine Datenbank braucht.
     app = Flask(__name__)
+    registriere_fehlerbehandlung(app)
 
     @app.route("/status", methods=["GET"])
     def status():
-        """Antwortet mit OK, solange der Server läuft."""
+        """Meldet, ob Backend und Datenbank bereit sind (ohne Anmeldung)."""
+        # K3s fragt diese Adresse regelmäßig ab. Nur bei 200 schickt es
+        # Anfragen an das Backend (readinessProbe in deploy/k3s/).
+        if not speicher.ist_erreichbar():
+            return jsonify({"status": "FEHLER",
+                            "meldung": "Datenbank nicht erreichbar"}), 503
         return jsonify({"status": "OK", "meldung": "Server läuft"}), 200
 
     @app.route("/messwerte", methods=["POST"])
     def messwerte_annehmen():
         """Nimmt eine Messung als JSON an, prüft sie und speichert sie."""
+        fehlende_anmeldung = anmeldung_fehlt(konfiguration.client_schluessel)
+        if fehlende_anmeldung is not None:
+            return fehlende_anmeldung
+
         # silent=True: Bei kaputtem JSON gibt Flask None zurück, statt selbst
         # eine Fehlerseite zu schicken. So antworten wir immer mit JSON.
         daten = request.get_json(silent=True)
         if daten is None:
-            return jsonify({"fehler": ["Der Inhalt ist kein gültiges JSON."]}), 400
+            return fehler_antwort("Der Inhalt ist kein gültiges JSON.", 400)
 
         fehler = pruefe_messung(daten)
         if fehler:
@@ -138,27 +118,43 @@ def erstelle_app(speicher):
     @app.route("/clients", methods=["GET"])
     def clients():
         """Gibt alle Clients mit ihrer letzten Messung zurück."""
+        fehlende_anmeldung = anmeldung_fehlt(konfiguration.lese_schluessel)
+        if fehlende_anmeldung is not None:
+            return fehlende_anmeldung
         return jsonify(speicher.hole_clients()), 200
 
     @app.route("/clients/<client_id>/messungen", methods=["GET"])
     def messungen(client_id):
         """Gibt alle Messungen eines Clients zurück, die älteste zuerst."""
+        fehlende_anmeldung = anmeldung_fehlt(konfiguration.lese_schluessel)
+        if fehlende_anmeldung is not None:
+            return fehlende_anmeldung
         try:
             verlauf = speicher.hole_verlauf(client_id)
         except KeyError:
             # 404 heißt "Not Found": Diesen Client gibt es nicht.
-            return jsonify(
-                {"fehler": [f"Unbekannte Client-ID: {client_id}"]}), 404
+            return fehler_antwort(f"Unbekannte Client-ID: {client_id}", 404)
         return jsonify(verlauf), 200
 
     return app
 
 
 def main():
-    """Verbindet sich mit der Datenbank, legt die Tabellen an und startet."""
-    speicher = speicher_aus_umgebung()
-    speicher.lege_tabellen_an()
-    erstelle_app(speicher).run(port=STANDARD_PORT)
+    """Liest die Konfiguration, legt die Tabellen an und startet den Server."""
+    logging.basicConfig(level=logging.INFO,
+                        format="%(asctime)s %(levelname)s %(message)s")
+    try:
+        konfiguration = lade_konfiguration(os.environ)
+        speicher = PostgresSpeicher(konfiguration.datenbank_url)
+        speicher.lege_tabellen_an()
+    except (ValueError, DatenbankNichtErreichbar) as fehler:
+        # SystemExit beendet das Programm mit Exit-Code 1 und gibt nur die
+        # Meldung aus, ohne langen Traceback. K3s startet den Pod dann neu.
+        raise SystemExit(f"Backend startet nicht: {fehler}") from fehler
+    logger.info("Backend startet auf %s:%s", konfiguration.host,
+                konfiguration.port)
+    erstelle_app(speicher, konfiguration).run(host=konfiguration.host,
+                                              port=konfiguration.port)
 
 
 if __name__ == "__main__":

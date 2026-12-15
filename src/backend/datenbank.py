@@ -10,8 +10,14 @@ postgresql://mowato:PASSWORT@localhost:5432/mowato
 Sie kommt aus der Umgebungsvariable MOWATO_DATENBANK_URL und steht nie im Code.
 """
 
+from datetime import timedelta
+
 import psycopg
 from psycopg.rows import dict_row
+
+# So viele Sekunden wartet das Backend höchstens auf die Datenbank. Danach
+# gibt es einen Fehler, statt dass der Client ewig auf eine Antwort wartet.
+VERBINDUNG_TIMEOUT_SEKUNDEN = 5
 
 # SQL, das die Tabellen anlegt. "IF NOT EXISTS" heißt: Gibt es die Tabelle
 # schon, passiert nichts. So darf lege_tabellen_an() bei jedem Start laufen.
@@ -33,8 +39,12 @@ CREATE TABLE IF NOT EXISTS messungen (
     temperatur_grad    DOUBLE PRECISION
 );
 
+-- Ein Index ist wie das Register eines Buchs: Die Datenbank findet die
+-- Messungen eines Clients oder alle alten Messungen, ohne alles zu lesen.
 CREATE INDEX IF NOT EXISTS messungen_client_zeit
     ON messungen (client_id, zeitpunkt);
+CREATE INDEX IF NOT EXISTS messungen_zeit
+    ON messungen (zeitpunkt);
 """
 
 # Neuer Client: anlegen. Bekannter Client: Rechnername und Betriebssystem
@@ -58,6 +68,12 @@ VALUES (%(client_id)s, %(zeitpunkt)s, %(festplatte_prozent)s,
         %(temperatur_grad)s)
 """
 
+CLIENTS_SQL = """
+SELECT id, rechnername, betriebssystem
+FROM clients
+ORDER BY id
+"""
+
 # Die neueste Messung eines Clients. %s ist der Platzhalter für die ID.
 LETZTE_MESSUNG_SQL = """
 SELECT zeitpunkt, festplatte_prozent, prozessanzahl,
@@ -68,6 +84,8 @@ ORDER BY zeitpunkt DESC
 LIMIT 1
 """
 
+CLIENT_VORHANDEN_SQL = "SELECT id FROM clients WHERE id = %s"
+
 # Alle Messungen eines Clients, die älteste zuerst.
 VERLAUF_SQL = """
 SELECT zeitpunkt, festplatte_prozent, prozessanzahl,
@@ -76,6 +94,12 @@ FROM messungen
 WHERE client_id = %s
 ORDER BY zeitpunkt
 """
+
+ALTE_MESSUNGEN_LOESCHEN_SQL = "DELETE FROM messungen WHERE zeitpunkt < %s"
+
+
+class DatenbankNichtErreichbar(Exception):
+    """Die Datenbank antwortet nicht (Server aus, Netzwerk weg, falsches Passwort)."""
 
 
 def messung_als_dict(zeile):
@@ -99,7 +123,24 @@ class PostgresSpeicher:
         # Jede Methode öffnet ihre eigene Verbindung und schließt sie wieder.
         # Das ist nicht das Schnellste, aber einfach und robust. Ein
         # Verbindungspool wäre der nächste Schritt, wenn es zu langsam wird.
-        return psycopg.connect(self.verbindungs_url, row_factory=dict_row)
+        try:
+            return psycopg.connect(
+                self.verbindungs_url, row_factory=dict_row,
+                connect_timeout=VERBINDUNG_TIMEOUT_SEKUNDEN)
+        except psycopg.OperationalError as fehler:
+            # Wir übersetzen den Fehler von psycopg in unseren eigenen. So
+            # muss app.py nichts über psycopg wissen. Das "from fehler" hängt
+            # den Originalfehler an, damit er im Log nicht verloren geht.
+            raise DatenbankNichtErreichbar(str(fehler)) from fehler
+
+    def ist_erreichbar(self):
+        """Gibt True zurück, wenn die Datenbank auf eine Abfrage antwortet."""
+        try:
+            with self._verbinde() as verbindung:
+                verbindung.execute("SELECT 1")
+        except DatenbankNichtErreichbar:
+            return False
+        return True
 
     def lege_tabellen_an(self):
         """Legt die Tabellen an, falls es sie noch nicht gibt."""
@@ -120,9 +161,7 @@ class PostgresSpeicher:
         """Gibt alle Clients mit ihrer letzten Messung zurück."""
         ergebnis = []
         with self._verbinde() as verbindung:
-            clients = verbindung.execute(
-                "SELECT id, rechnername, betriebssystem FROM clients "
-                "ORDER BY id").fetchall()
+            clients = verbindung.execute(CLIENTS_SQL).fetchall()
             for client in clients:
                 # Für jeden Client eine eigene Abfrage. Bei vielen Clients
                 # ginge das mit einem JOIN schneller, wäre aber schwerer zu
@@ -145,9 +184,19 @@ class PostgresSpeicher:
         """Gibt alle Messungen eines Clients nach Zeit sortiert zurück."""
         with self._verbinde() as verbindung:
             client = verbindung.execute(
-                "SELECT id FROM clients WHERE id = %s",
-                (client_id,)).fetchone()
+                CLIENT_VORHANDEN_SQL, (client_id,)).fetchone()
             if client is None:
                 raise KeyError(f"Unbekannte Client-ID: {client_id}")
             zeilen = verbindung.execute(VERLAUF_SQL, (client_id,)).fetchall()
         return [messung_als_dict(zeile) for zeile in zeilen]
+
+    def loesche_alte_messungen(self, tage, jetzt):
+        """Löscht Messungen, die älter als `tage` Tage sind; gibt die Anzahl zurück."""
+        # jetzt wird übergeben statt hier datetime.now() aufzurufen. So kann
+        # ein Test eine feste Zeit vorgeben, wie die Uhr im Frontend.
+        grenze = jetzt - timedelta(days=tage)
+        with self._verbinde() as verbindung:
+            ergebnis = verbindung.execute(ALTE_MESSUNGEN_LOESCHEN_SQL,
+                                          (grenze,))
+            # rowcount: wie viele Zeilen der Befehl geändert/gelöscht hat.
+            return ergebnis.rowcount
