@@ -19,7 +19,7 @@ from urllib.parse import quote
 from flask import Flask, abort, jsonify, render_template
 
 from src.client.alarm import HARD, OK, SOFT
-from src.frontend.datenquelle import MockDatenquelle
+from src.frontend.datenquelle import ApiDatenquelle, BackendFehler, MockDatenquelle
 from src.frontend.status import (
     GRENZWERTE,
     KEINE_DATEN,
@@ -83,9 +83,17 @@ def datenquelle_aus_umgebung():
     art = os.environ.get("MOWATO_DATENQUELLE", "mock")
     if art == "mock":
         return MockDatenquelle()
-    # "api" kommt erst, wenn es das Backend gibt (Schritt 7 im Frontend-Plan).
+    if art == "api":
+        # Adresse und Lese-Schlüssel des Backends, siehe docs/API.md.
+        url = os.environ.get("MOWATO_BACKEND_URL", "")
+        schluessel = os.environ.get("MOWATO_LESE_SCHLUESSEL", "")
+        if url == "" or schluessel == "":
+            raise ValueError(
+                "Für MOWATO_DATENQUELLE=api müssen MOWATO_BACKEND_URL und "
+                "MOWATO_LESE_SCHLUESSEL gesetzt sein.")
+        return ApiDatenquelle(url, schluessel)
     raise ValueError(
-        f"Unbekannte Datenquelle '{art}'. Zurzeit gibt es nur 'mock'.")
+        f"Unbekannte Datenquelle '{art}'. Erlaubt sind 'mock' und 'api'.")
 
 
 def uhr_fuer(datenquelle):
@@ -388,6 +396,16 @@ def erstelle_app(datenquelle=None, uhr=None):
     testalarme = []
 
     app = Flask(__name__)
+
+    # Ist das Backend weg, soll keine leere Fehlerseite kommen, sondern ein
+    # verständlicher Hinweis. 503 heißt "Dienst gerade nicht verfügbar".
+    # alarm.js prüft antwort.ok und versucht es beim nächsten Mal wieder.
+    @app.errorhandler(BackendFehler)
+    def backend_fehler(fehler):
+        """Zeigt einen Hinweis, wenn das Backend nicht antwortet."""
+        app.logger.error("Backend-Fehler: %s", fehler)
+        hinweis = "Das Backend ist gerade nicht erreichbar. Bitte später neu laden."
+        return hinweis, 503, {"Content-Type": "text/plain; charset=utf-8"}
 
     # @app.route("/") verbindet die Adresse "/" (Startseite) mit der Funktion
     # darunter. Ruft jemand die Seite auf, führt Flask sie aus und schickt

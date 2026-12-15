@@ -26,7 +26,7 @@ from src.frontend.app import (
     uhr_fuer,
     zusammenfassung,
 )
-from src.frontend.datenquelle import MockDatenquelle
+from src.frontend.datenquelle import ApiDatenquelle, BackendFehler, MockDatenquelle
 from src.frontend.status import KEINE_DATEN, OFFLINE, status_der_messung
 
 # Feste "aktuelle Zeit" für alle Tests, damit sie immer gleich ausgehen.
@@ -531,6 +531,44 @@ def test_unbekannte_datenquelle_ist_fehler(monkeypatch):
 
     with pytest.raises(ValueError):
         datenquelle_aus_umgebung()
+
+
+def test_api_datenquelle_aus_der_umgebung(monkeypatch):
+    monkeypatch.setenv("MOWATO_DATENQUELLE", "api")
+    monkeypatch.setenv("MOWATO_BACKEND_URL", "http://backend.test:5001")
+    monkeypatch.setenv("MOWATO_LESE_SCHLUESSEL", "lese-schluessel-0123456789")
+
+    quelle = datenquelle_aus_umgebung()
+
+    assert isinstance(quelle, ApiDatenquelle)
+    assert quelle.basis_url == "http://backend.test:5001"
+    assert quelle.schluessel == "lese-schluessel-0123456789"
+
+
+def test_api_datenquelle_ohne_backend_url_ist_fehler(monkeypatch):
+    monkeypatch.setenv("MOWATO_DATENQUELLE", "api")
+    monkeypatch.delenv("MOWATO_BACKEND_URL", raising=False)
+    monkeypatch.setenv("MOWATO_LESE_SCHLUESSEL", "lese-schluessel-0123456789")
+
+    with pytest.raises(ValueError, match="MOWATO_BACKEND_URL"):
+        datenquelle_aus_umgebung()
+
+
+def test_nicht_erreichbares_backend_zeigt_hinweis_mit_503():
+    class WegesBackend:
+        """Datenquelle, deren Backend nicht antwortet."""
+
+        def hole_clients(self):
+            raise BackendFehler("Verbindung verweigert")
+
+    testclient = erstelle_app(WegesBackend(), feste_uhr).test_client()
+
+    seite = testclient.get("/")
+    alarme = testclient.get("/alarme.json")
+
+    assert seite.status_code == 503
+    assert "Backend ist gerade nicht erreichbar" in seite.get_data(as_text=True)
+    assert alarme.status_code == 503
 
 
 def test_mock_datenquelle_bekommt_feste_uhr():
