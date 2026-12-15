@@ -1,4 +1,4 @@
-"""Modul alarm: zweistufiges Alarmsystem (Soft- und Hardlimit)."""
+"""Module alarm: two-level alarm system (soft limit and hard limit)."""
 
 import smtplib
 import socket
@@ -10,65 +10,65 @@ SOFT = "soft"
 HARD = "hard"
 
 
-def pruefe_wert(wert, softlimit, hardlimit):
-    """Vergleicht einen Wert mit den Grenzwerten und gibt die Stufe zurück."""
-    if softlimit >= hardlimit:
-        raise ValueError("Das Softlimit muss kleiner als das Hardlimit sein.")
-    if wert > hardlimit:
+def check_value(value, soft_limit, hard_limit):
+    """Compares a value with the limits and returns the level."""
+    if soft_limit >= hard_limit:
+        raise ValueError("The soft limit must be lower than the hard limit.")
+    if value > hard_limit:
         return HARD
-    if wert > softlimit:
+    if value > soft_limit:
         return SOFT
     return OK
 
 
-def erstelle_meldung(infotext, wert):
-    """Baut die Meldung: Datum/Uhrzeit | Rechnername | Infotext | Wert."""
-    zeitpunkt = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    rechnername = socket.gethostname()
-    return f"{zeitpunkt} | {rechnername} | {infotext} | {wert}"
+def build_message(info_text, value):
+    """Builds the message: date/time | hostname | info text | value."""
+    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    hostname = socket.gethostname()
+    return f"{timestamp} | {hostname} | {info_text} | {value}"
 
 
-def schreibe_log(meldung, logdatei="alarm.log"):
-    """Hängt die Meldung an das Ende der Logdatei an."""
-    with open(logdatei, "a", encoding="utf-8") as datei:
-        datei.write(meldung + "\n")
+def write_log(message, log_file="alarm.log"):
+    """Appends the message to the end of the log file."""
+    with open(log_file, "a", encoding="utf-8") as file:
+        file.write(message + "\n")
 
 
-def sende_email(meldung, einstellungen):
-    """Sendet die Meldung per SMTP an den Empfänger."""
-    nachricht = EmailMessage()
-    nachricht["Subject"] = "Monitoring-Alarm: Hardlimit überschritten"
-    nachricht["From"] = einstellungen["absender"]
-    nachricht["To"] = einstellungen["empfaenger"]
-    nachricht.set_content(meldung)
+def send_email(message, settings):
+    """Sends the message to the recipient via SMTP."""
+    email = EmailMessage()
+    email["Subject"] = "Monitoring alarm: hard limit exceeded"
+    email["From"] = settings["sender"]
+    email["To"] = settings["recipient"]
+    email.set_content(message)
 
-    with smtplib.SMTP(einstellungen["server"], einstellungen["port"]) as server:
-        if einstellungen.get("tls", True):
+    with smtplib.SMTP(settings["server"], settings["port"]) as server:
+        if settings.get("tls", True):
             server.starttls()
-        if einstellungen.get("benutzer"):
-            server.login(einstellungen["benutzer"], einstellungen["passwort"])
-        server.send_message(nachricht)
+        if settings.get("user"):
+            server.login(settings["user"], settings["password"])
+        server.send_message(email)
 
 
-def alarm_pruefen(wert, softlimit, hardlimit, meldungstext,
-                  logdatei="alarm.log", mail_einstellungen=None,
-                  mail_sender=sende_email):
-    """Prüft den Wert und löst je nach Stufe Warnung, Log und E-Mail aus."""
-    stufe = pruefe_wert(wert, softlimit, hardlimit)
-    if stufe == OK:
-        return stufe
+def check_alarm(value, soft_limit, hard_limit, message_text,
+                log_file="alarm.log", mail_settings=None,
+                mail_sender=send_email):
+    """Checks the value and, depending on the level, warns, logs and sends mail."""
+    level = check_value(value, soft_limit, hard_limit)
+    if level == OK:
+        return level
 
-    praefix = "WARNUNG (Softlimit)" if stufe == SOFT else "ALARM (Hardlimit)"
-    meldung = erstelle_meldung(f"{praefix}: {meldungstext}", wert)
-    print(meldung)
-    schreibe_log(meldung, logdatei)
+    prefix = "WARNING (soft limit)" if level == SOFT else "ALARM (hard limit)"
+    message = build_message(f"{prefix}: {message_text}", value)
+    print(message)
+    write_log(message, log_file)
 
-    if stufe == HARD and mail_einstellungen is not None:
+    if level == HARD and mail_settings is not None:
         try:
-            mail_sender(meldung, mail_einstellungen)
-        except OSError as fehler:
-            fehlermeldung = erstelle_meldung(
-                f"E-Mail konnte nicht gesendet werden: {fehler}", wert)
-            print(fehlermeldung)
-            schreibe_log(fehlermeldung, logdatei)
-    return stufe
+            mail_sender(message, mail_settings)
+        except OSError as error:
+            error_message = build_message(
+                f"Email could not be sent: {error}", value)
+            print(error_message)
+            write_log(error_message, log_file)
+    return level

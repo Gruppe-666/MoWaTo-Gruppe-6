@@ -1,22 +1,22 @@
-"""Modul agent: Kommandozeile des MoWaTo-Agenten. Steuert alle anderen Module.
+"""Module agent: command line of the MoWaTo agent. Controls all other modules.
 
-Aufruf aus dem Hauptverzeichnis des Repositorys:
+Call it from the root folder of the repository:
 
-    python mowato.py messen                # einmal messen und anzeigen
-    python mowato.py messen --json         # so, wie es ans Backend geht
-    python mowato.py lauf                  # messen, prüfen, senden
-    python mowato.py lauf --intervall 60   # jede Minute, bis Strg+C
-    python mowato.py konfiguration         # config.json anlegen und anzeigen
-    python mowato.py autostart einrichten  # jede Minute im Hintergrund
-    python mowato.py autostart entfernen
+    python mowato.py measure               # measure once and show the values
+    python mowato.py measure --json        # as it is sent to the backend
+    python mowato.py run                   # measure, check, send
+    python mowato.py run --interval 60     # every minute, until Ctrl+C
+    python mowato.py config                # create and show config.json
+    python mowato.py autostart setup       # every minute in the background
+    python mowato.py autostart remove
 
-Ein Lauf hat fünf Schritte:
+A run has five steps:
 
-    messung.alles_messen()          alle Messwerte erfassen
-    nachricht.nachricht_bauen()     ins Format der API bringen
-    speicher.json_atomar_schreiben  letzte Messung als messwerte.json ablegen
-    pruefung.grenzwerte_pruefen()   Soft-/Hardlimit prüfen (Log, Mail)
-    versand.messung_zustellen()     ans Backend senden oder puffern
+    measurement.measure_all()            collect all measurements
+    message.build_message()              convert to the API format
+    storage.write_json_atomically()      save as last_measurement.json
+    checks.check_thresholds()            check soft/hard limits (log, mail)
+    delivery.deliver_measurement()       send to the backend or buffer
 """
 
 import argparse
@@ -27,203 +27,202 @@ import time
 from pathlib import Path
 
 from src.client import (
-    ausgabe,
     autostart,
-    konfiguration,
-    messung,
-    nachricht,
-    pfade,
-    pruefung,
-    speicher,
-    versand,
+    checks,
+    config,
+    delivery,
+    measurement,
+    message,
+    output,
+    paths,
+    storage,
 )
 
 logger = logging.getLogger(__name__)
 
 
-def pfade_bauen(datenordner):
-    """Gibt alle Dateien und Ordner zurück, die der Agent im Datenordner nutzt."""
-    datenordner = Path(datenordner)
+def build_paths(data_dir):
+    """Returns all files and folders the agent uses in the data folder."""
+    data_dir = Path(data_dir)
     return {
-        "konfiguration": datenordner / "config.json",
-        "messwerte": datenordner / "messwerte.json",
-        "puffer": datenordner / "puffer",
-        "logordner": datenordner / "logs",
-        "agent_log": datenordner / "logs" / "agent.log",
-        "alarm_log": datenordner / "logs" / "alarm.log",
+        "config": data_dir / "config.json",
+        "last_measurement": data_dir / "last_measurement.json",
+        "buffer": data_dir / "buffer",
+        "log_dir": data_dir / "logs",
+        "agent_log": data_dir / "logs" / "agent.log",
+        "alarm_log": data_dir / "logs" / "alarm.log",
     }
 
 
-def logging_einrichten(logdatei):
-    """Leitet Logmeldungen in die Logdatei und ins Terminal um."""
-    logdatei = Path(logdatei)
-    logdatei.parent.mkdir(parents=True, exist_ok=True)
-    format_ = logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
+def setup_logging(log_file):
+    """Sends log messages to the log file and to the terminal."""
+    log_file = Path(log_file)
+    log_file.parent.mkdir(parents=True, exist_ok=True)
+    formatter = logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
 
-    handler = [logging.FileHandler(logdatei, encoding="utf-8")]
-    # Unter pythonw.exe (Windows-Aufgabe) gibt es kein Terminal: stderr ist None.
+    handlers = [logging.FileHandler(log_file, encoding="utf-8")]
+    # Under pythonw.exe (Windows task) there is no terminal: stderr is None.
     if sys.stderr is not None:
-        handler.append(logging.StreamHandler())
+        handlers.append(logging.StreamHandler())
 
-    wurzel = logging.getLogger()
-    wurzel.setLevel(logging.INFO)
-    for eintrag in handler:
-        eintrag.setFormatter(format_)
-        wurzel.addHandler(eintrag)
-    return handler
-
-
-def logging_beenden(handler):
-    """Entfernt die Handler wieder und schließt die Logdatei."""
-    wurzel = logging.getLogger()
-    for eintrag in handler:
-        wurzel.removeHandler(eintrag)
-        eintrag.close()
+    root = logging.getLogger()
+    root.setLevel(logging.INFO)
+    for handler in handlers:
+        handler.setFormatter(formatter)
+        root.addHandler(handler)
+    return handlers
 
 
-def ein_lauf(einstellungen, pfade_agent,
-             messen=messung.alles_messen, sender=versand.messung_senden):
-    """Misst einmal, prüft die Grenzwerte und sendet. Gibt das Versandergebnis zurück."""
-    # alarm.py schreibt in alarm.log, legt den Ordner aber nicht selbst an.
-    pfade_agent["logordner"].mkdir(parents=True, exist_ok=True)
-    messwerte = messen(prozesslimit=einstellungen["prozesslimit"])
-    client_id = konfiguration.client_id_ermitteln(einstellungen)
-    neue_nachricht = nachricht.nachricht_bauen(messwerte, client_id)
+def stop_logging(handlers):
+    """Removes the handlers again and closes the log file."""
+    root = logging.getLogger()
+    for handler in handlers:
+        root.removeHandler(handler)
+        handler.close()
 
-    speicher.json_atomar_schreiben(neue_nachricht, pfade_agent["messwerte"])
-    pruefung.grenzwerte_pruefen(
-        neue_nachricht,
-        einstellungen["grenzwerte"],
-        pfade_agent["alarm_log"],
-        mail_einstellungen=einstellungen["mail"],
+
+def single_run(settings, agent_paths,
+               measure=measurement.measure_all, sender=delivery.send_measurement):
+    """Measures once, checks the thresholds and sends. Returns the delivery result."""
+    # alarm.py writes to alarm.log but does not create the folder itself.
+    agent_paths["log_dir"].mkdir(parents=True, exist_ok=True)
+    measurements = measure(process_limit=settings["process_limit"])
+    client_id = config.determine_client_id(settings)
+    new_message = message.build_message(measurements, client_id)
+
+    storage.write_json_atomically(new_message, agent_paths["last_measurement"])
+    checks.check_thresholds(
+        new_message,
+        settings["thresholds"],
+        agent_paths["alarm_log"],
+        mail_settings=settings["mail"],
     )
-    return versand.messung_zustellen(
-        neue_nachricht,
-        einstellungen["backend_url"],
-        einstellungen["client_schluessel"],
-        pfade_agent["puffer"],
+    return delivery.deliver_measurement(
+        new_message,
+        settings["backend_url"],
+        settings["client_key"],
+        agent_paths["buffer"],
         sender,
     )
 
 
-def laeufe_ausfuehren(einstellungen, pfade_agent, intervall=None, durchlaeufe=None,
-                      messen=messung.alles_messen, sender=versand.messung_senden):
-    """Führt einen Lauf oder (mit intervall) mehrere Läufe aus. Gibt den Exit-Code zurück.
+def execute_runs(settings, agent_paths, interval=None, runs=None,
+                 measure=measurement.measure_all, sender=delivery.send_measurement):
+    """Executes one run or (with interval) several runs. Returns the exit code.
 
-    Exit-Code 0: Messung gesendet. 1: gepuffert oder abgelehnt. 2: Fehler.
-    Ohne intervall ist das genau ein Lauf, so wie ihn der Aufgabenplaner
-    jede Minute startet. Der Exit-Code zeigt dort, ob der Lauf geklappt hat.
+    Exit code 0: measurement sent. 1: buffered or rejected. 2: error.
+    Without interval this is exactly one run, the way the task scheduler
+    starts it every minute. There the exit code shows whether the run worked.
     """
     exit_code = 0
-    nummer = 0
+    number = 0
     while True:
-        nummer += 1
+        number += 1
         try:
-            ergebnis = ein_lauf(einstellungen, pfade_agent, messen, sender)
-            exit_code = 0 if ergebnis == versand.GESENDET else 1
+            result = single_run(settings, agent_paths, measure, sender)
+            exit_code = 0 if result == delivery.SENT else 1
         except Exception:
-            # Ausnahmsweise fangen wir hier jeden Fehler ab: Im Hintergrund
-            # sieht niemand das Terminal. Nur so landet der Fehler mit
-            # vollständigem Traceback in agent.log.
-            logger.exception("Lauf %s fehlgeschlagen.", nummer)
+            # As an exception we catch every error here: in the background
+            # nobody sees the terminal. Only this way does the error end up
+            # in agent.log with a complete traceback.
+            logger.exception("Run %s failed.", number)
             exit_code = 2
 
-        if intervall is None:
+        if interval is None:
             return exit_code
-        if durchlaeufe is not None and nummer >= durchlaeufe:
+        if runs is not None and number >= runs:
             return exit_code
-        time.sleep(intervall)
+        time.sleep(interval)
 
 
-def parameter_lesen(argumente=None):
-    """Definiert die Kommandozeilenparameter (Hilfe mit -h)."""
+def parse_arguments(arguments=None):
+    """Defines the command line parameters (help with -h)."""
     parser = argparse.ArgumentParser(
         prog="mowato.py",
-        description="MoWaTo-Agent: misst den Rechner und meldet ans Backend.")
+        description="MoWaTo agent: measures the computer and reports to the backend.")
     parser.add_argument(
-        "--datenordner", type=Path, default=pfade.datenordner_standard(),
-        help="Ordner für config.json, Logs und Puffer "
-             "(Standard: %(default)s)")
-    befehle = parser.add_subparsers(dest="befehl", required=True)
+        "--data-dir", type=Path, default=paths.default_data_dir(),
+        help="folder for config.json, logs and buffer "
+             "(default: %(default)s)")
+    commands = parser.add_subparsers(dest="command", required=True)
 
-    messen = befehle.add_parser("messen", help="einmal messen und anzeigen")
-    messen.add_argument("--json", action="store_true",
-                        help="als JSON ausgeben, so wie es ans Backend geht")
+    measure = commands.add_parser("measure", help="measure once and show the values")
+    measure.add_argument("--json", action="store_true",
+                         help="print as JSON, the way it is sent to the backend")
 
-    lauf = befehle.add_parser("lauf", help="messen, prüfen und ans Backend senden")
-    lauf.add_argument("--backend-url", help="überschreibt backend_url aus config.json")
-    lauf.add_argument("--intervall", type=int,
-                      help="alle N Sekunden wiederholen, bis Strg+C")
-    lauf.add_argument("--durchlaeufe", type=int,
-                      help="nach N Läufen aufhören (nur mit --intervall)")
+    run = commands.add_parser("run", help="measure, check and send to the backend")
+    run.add_argument("--backend-url", help="overrides backend_url from config.json")
+    run.add_argument("--interval", type=int,
+                     help="repeat every N seconds, until Ctrl+C")
+    run.add_argument("--runs", type=int,
+                     help="stop after N runs (only with --interval)")
 
-    befehle.add_parser("konfiguration", help="config.json anlegen und anzeigen")
+    commands.add_parser("config", help="create and show config.json")
 
-    start = befehle.add_parser("autostart", help="Lauf jede Minute im Hintergrund")
-    start.add_argument("aktion", choices=["einrichten", "entfernen"])
+    start = commands.add_parser("autostart", help="run every minute in the background")
+    start.add_argument("action", choices=["setup", "remove"])
 
-    parameter = parser.parse_args(argumente)
-    if parameter.befehl == "lauf":
-        if parameter.intervall is not None and parameter.intervall < 1:
-            parser.error("--intervall muss mindestens 1 sein.")
-        if parameter.durchlaeufe is not None:
-            if parameter.durchlaeufe < 1:
-                parser.error("--durchlaeufe muss mindestens 1 sein.")
-            if parameter.intervall is None:
-                parser.error("--durchlaeufe geht nur zusammen mit --intervall.")
-    return parameter
+    parameters = parser.parse_args(arguments)
+    if parameters.command == "run":
+        if parameters.interval is not None and parameters.interval < 1:
+            parser.error("--interval must be at least 1.")
+        if parameters.runs is not None:
+            if parameters.runs < 1:
+                parser.error("--runs must be at least 1.")
+            if parameters.interval is None:
+                parser.error("--runs only works together with --interval.")
+    return parameters
 
 
-def main(argumente=None):
-    """Startet den gewählten Befehl und gibt den Exit-Code zurück."""
-    parameter = parameter_lesen(argumente)
-    pfade_agent = pfade_bauen(parameter.datenordner)
+def main(arguments=None):
+    """Starts the chosen command and returns the exit code."""
+    parameters = parse_arguments(arguments)
+    agent_paths = build_paths(parameters.data_dir)
 
-    if parameter.befehl == "autostart":
-        if parameter.aktion == "einrichten":
-            print(autostart.autostart_einrichten())
+    if parameters.command == "autostart":
+        if parameters.action == "setup":
+            print(autostart.setup_autostart())
         else:
-            print(autostart.autostart_entfernen())
+            print(autostart.remove_autostart())
         return 0
 
-    if parameter.befehl == "konfiguration":
-        if konfiguration.beispiel_konfiguration_schreiben(pfade_agent["konfiguration"]):
-            print(f"Neu angelegt: {pfade_agent['konfiguration']}")
+    if parameters.command == "config":
+        if config.write_example_config(agent_paths["config"]):
+            print(f"Created: {agent_paths['config']}")
         else:
-            print(f"Vorhanden: {pfade_agent['konfiguration']}")
-        print(pfade_agent["konfiguration"].read_text(encoding="utf-8"))
+            print(f"Exists: {agent_paths['config']}")
+        print(agent_paths["config"].read_text(encoding="utf-8"))
         return 0
 
-    if parameter.befehl == "messen":
-        einstellungen = konfiguration.konfiguration_laden(pfade_agent["konfiguration"])
-        messwerte = messung.alles_messen(prozesslimit=einstellungen["prozesslimit"])
-        if parameter.json:
-            client_id = konfiguration.client_id_ermitteln(einstellungen)
-            neue_nachricht = nachricht.nachricht_bauen(messwerte, client_id)
-            print(json.dumps(neue_nachricht, ensure_ascii=False, indent=2))
+    if parameters.command == "measure":
+        settings = config.load_config(agent_paths["config"])
+        measurements = measurement.measure_all(process_limit=settings["process_limit"])
+        if parameters.json:
+            client_id = config.determine_client_id(settings)
+            new_message = message.build_message(measurements, client_id)
+            print(json.dumps(new_message, ensure_ascii=False, indent=2))
         else:
-            print(ausgabe.lesbar_formatieren(messwerte))
+            print(output.format_readable(measurements))
         return 0
 
-    # parameter.befehl == "lauf"
-    # Logging zuerst, damit auch ein Fehler in config.json in agent.log landet.
-    handler = logging_einrichten(pfade_agent["agent_log"])
+    # parameters.command == "run"
+    # Logging first, so that an error in config.json ends up in agent.log too.
+    handlers = setup_logging(agent_paths["agent_log"])
     try:
         try:
-            einstellungen = konfiguration.konfiguration_laden(
-                pfade_agent["konfiguration"])
-        except (ValueError, TypeError) as fehler:
-            logger.error("Fehler in der Konfiguration: %s", fehler)
+            settings = config.load_config(agent_paths["config"])
+        except (ValueError, TypeError) as error:
+            logger.error("Error in the configuration: %s", error)
             return 2
-        if parameter.backend_url:
-            einstellungen["backend_url"] = parameter.backend_url
-        return laeufe_ausfuehren(
-            einstellungen, pfade_agent, parameter.intervall, parameter.durchlaeufe)
+        if parameters.backend_url:
+            settings["backend_url"] = parameters.backend_url
+        return execute_runs(
+            settings, agent_paths, parameters.interval, parameters.runs)
     except KeyboardInterrupt:
-        logger.info("Agent mit Strg+C beendet.")
+        logger.info("Agent stopped with Ctrl+C.")
         return 0
     finally:
-        logging_beenden(handler)
+        stop_logging(handlers)
 
 
 if __name__ == "__main__":

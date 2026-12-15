@@ -1,8 +1,8 @@
-"""Startdatei des MoWaTo-Agenten: python mowato.py --help
+"""Start file of the MoWaTo agent: python mowato.py --help
 
-Der Code liegt in src/client/agent.py. Diese Datei liegt im Hauptverzeichnis,
-damit Python das Paket src findet, egal aus welchem Ordner der Aufgabenplaner
-sie startet.
+The code lives in src/client/agent.py. This file is in the root folder so
+that Python finds the package src, no matter from which folder the task
+scheduler starts it.
 """
 
 from src.client.agent import main

@@ -1,12 +1,9 @@
 import json
 from datetime import datetime, timedelta
 
-import pytest
-
 from src.client.alarm import HARD, OK, SOFT
-from src.frontend.app import (
+from src.frontend.anzeige import (
     DARSTELLUNG,
-    MOCK_JETZT,
     NICHT_VERFUEGBAR,
     aktuelle_probleme,
     alarm_meldungen,
@@ -15,18 +12,26 @@ from src.frontend.app import (
     baue_testalarm,
     baue_uebersicht,
     baue_zelle,
-    datenquelle_aus_umgebung,
     detail_url,
-    erstelle_app,
     formatiere_alter,
     formatiere_dauer,
     formatiere_wert,
     formatiere_zeitpunkt,
-    ist_testalarm_erlaubt,
-    uhr_fuer,
     zusammenfassung,
 )
-from src.frontend.datenquelle import ApiDatenquelle, BackendFehler, MockDatenquelle
+from src.frontend.app import (
+    MOCK_JETZT,
+    baue_datenquelle,
+    erstelle_app,
+    uhr_fuer,
+)
+from src.frontend.datenquelle import (
+    ApiDatenquelle,
+    BackendFehler,
+    MockDatenquelle,
+    ZwischenspeicherDatenquelle,
+)
+from src.frontend.konfiguration import Konfiguration
 from src.frontend.status import KEINE_DATEN, OFFLINE, status_der_messung
 
 # Feste "aktuelle Zeit" für alle Tests, damit sie immer gleich ausgehen.
@@ -520,38 +525,31 @@ def test_stufen_sind_auch_ohne_farbe_unterscheidbar():
 
 # --- Datenquelle und Uhr wählen ---
 
-def test_ohne_umgebungsvariable_wird_mock_genommen(monkeypatch):
-    monkeypatch.delenv("MOWATO_DATENQUELLE", raising=False)
+def test_mock_konfiguration_ergibt_mock_datenquelle():
+    quelle = baue_datenquelle(Konfiguration(zwischenspeicher_sekunden=0))
 
-    assert isinstance(datenquelle_aus_umgebung(), MockDatenquelle)
-
-
-def test_unbekannte_datenquelle_ist_fehler(monkeypatch):
-    monkeypatch.setenv("MOWATO_DATENQUELLE", "gibt-es-nicht")
-
-    with pytest.raises(ValueError):
-        datenquelle_aus_umgebung()
+    assert isinstance(quelle, MockDatenquelle)
 
 
-def test_api_datenquelle_aus_der_umgebung(monkeypatch):
-    monkeypatch.setenv("MOWATO_DATENQUELLE", "api")
-    monkeypatch.setenv("MOWATO_BACKEND_URL", "http://backend.test:5001")
-    monkeypatch.setenv("MOWATO_LESE_SCHLUESSEL", "lese-schluessel-0123456789")
+def test_api_konfiguration_ergibt_api_datenquelle():
+    konfiguration = Konfiguration(
+        datenquelle="api", backend_url="http://backend.test:5001",
+        lese_schluessel="lese-schluessel-0123456789",
+        zwischenspeicher_sekunden=0)
 
-    quelle = datenquelle_aus_umgebung()
+    quelle = baue_datenquelle(konfiguration)
 
     assert isinstance(quelle, ApiDatenquelle)
     assert quelle.basis_url == "http://backend.test:5001"
     assert quelle.schluessel == "lese-schluessel-0123456789"
 
 
-def test_api_datenquelle_ohne_backend_url_ist_fehler(monkeypatch):
-    monkeypatch.setenv("MOWATO_DATENQUELLE", "api")
-    monkeypatch.delenv("MOWATO_BACKEND_URL", raising=False)
-    monkeypatch.setenv("MOWATO_LESE_SCHLUESSEL", "lese-schluessel-0123456789")
+def test_mit_zwischenspeicher_wird_die_datenquelle_verpackt():
+    quelle = baue_datenquelle(Konfiguration(zwischenspeicher_sekunden=5))
 
-    with pytest.raises(ValueError, match="MOWATO_BACKEND_URL"):
-        datenquelle_aus_umgebung()
+    assert isinstance(quelle, ZwischenspeicherDatenquelle)
+    assert isinstance(quelle.innere, MockDatenquelle)
+    assert quelle.sekunden == 5
 
 
 def test_nicht_erreichbares_backend_zeigt_hinweis_mit_503():
@@ -572,14 +570,13 @@ def test_nicht_erreichbares_backend_zeigt_hinweis_mit_503():
 
 
 def test_mock_datenquelle_bekommt_feste_uhr():
-    uhr = uhr_fuer(MockDatenquelle())
+    uhr = uhr_fuer(Konfiguration(datenquelle="mock"))
 
     assert uhr() == MOCK_JETZT
 
 
-def test_andere_datenquelle_bekommt_echte_uhr():
-    # Ein beliebiges Objekt steht hier für die spätere ApiDatenquelle.
-    uhr = uhr_fuer(object())
+def test_api_datenquelle_bekommt_echte_uhr():
+    uhr = uhr_fuer(Konfiguration(datenquelle="api"))
 
     # == statt is: datetime.now ist bei jedem Zugriff ein neues Objekt,
     # das aber dieselbe Methode meint.
@@ -764,9 +761,14 @@ def test_baue_testalarm():
     }
 
 
-def test_testalarm_nur_mit_mock_daten():
-    assert ist_testalarm_erlaubt(MockDatenquelle()) is True
-    assert ist_testalarm_erlaubt(AndereDatenquelle()) is False
+def test_testalarm_laesst_sich_ausdruecklich_abschalten(tmp_path):
+    # main() schaltet den Testalarm über die Konfiguration, nicht über die
+    # Klasse der Datenquelle. Die ist im Betrieb ja verpackt.
+    app = erstelle_app(MockDatenquelle(), feste_uhr, mit_testalarm=False)
+
+    antwort = app.test_client().post("/demo/testalarm")
+
+    assert antwort.status_code == 404
 
 
 def test_testalarm_kommt_bei_alarme_json_mit(tmp_path):

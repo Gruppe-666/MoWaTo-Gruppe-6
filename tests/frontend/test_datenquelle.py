@@ -3,9 +3,11 @@ import json
 import pytest
 
 from src.frontend.datenquelle import (
+    AnmeldungFehler,
     ApiDatenquelle,
     BackendFehler,
     MockDatenquelle,
+    ZwischenspeicherDatenquelle,
     hole_json_per_http,
 )
 
@@ -205,3 +207,107 @@ def test_nicht_laufendes_backend_ist_backendfehler():
     # Auf Port 1 läuft nie ein Server. Die Verbindung wird sofort abgelehnt.
     with pytest.raises(BackendFehler, match="nicht erreichbar"):
         hole_json_per_http("http://127.0.0.1:1/clients", "s")
+
+
+def test_api_falscher_schluessel_ist_anmeldungfehler():
+    # AnmeldungFehler ist ein BackendFehler (Test oben), aber genauer: Die
+    # Seite kann dann "Schlüssel prüfen" statt "später neu laden" sagen.
+    backend = FalschesBackend({"/clients/pc-1/messungen": (403, None)})
+    quelle = ApiDatenquelle("http://backend.test", "falsch", backend)
+
+    with pytest.raises(AnmeldungFehler, match="MOWATO_LESE_SCHLUESSEL"):
+        quelle.hole_verlauf("pc-1")
+
+
+# --- ZwischenspeicherDatenquelle -------------------------------------------
+
+class ZaehlendeDatenquelle:
+    """Attrappe: zählt, wie oft sie gefragt wird."""
+
+    def __init__(self):
+        self.anfragen_clients = 0
+        self.anfragen_verlauf = []
+        self.fehler = None
+
+    def hole_clients(self):
+        self.anfragen_clients += 1
+        if self.fehler is not None:
+            raise self.fehler
+        return [{"id": "pc-1", "nummer": self.anfragen_clients}]
+
+    def hole_verlauf(self, client_id):
+        self.anfragen_verlauf.append(client_id)
+        if client_id == "weg":
+            raise KeyError(client_id)
+        return [client_id]
+
+
+class StellbareUhr:
+    """Attrappe für time.monotonic: Der Test stellt die Zeit selbst vor."""
+
+    def __init__(self):
+        self.sekunden = 1000.0
+
+    def __call__(self):
+        return self.sekunden
+
+
+def test_zwischenspeicher_fragt_innerhalb_der_frist_nur_einmal():
+    innere = ZaehlendeDatenquelle()
+    uhr = StellbareUhr()
+    quelle = ZwischenspeicherDatenquelle(innere, 5, uhr)
+
+    erste = quelle.hole_clients()
+    uhr.sekunden += 4.9
+    zweite = quelle.hole_clients()
+
+    assert innere.anfragen_clients == 1
+    assert erste == zweite
+
+
+def test_zwischenspeicher_fragt_nach_der_frist_neu():
+    innere = ZaehlendeDatenquelle()
+    uhr = StellbareUhr()
+    quelle = ZwischenspeicherDatenquelle(innere, 5, uhr)
+
+    quelle.hole_clients()
+    uhr.sekunden += 5
+    neu = quelle.hole_clients()
+
+    assert innere.anfragen_clients == 2
+    assert neu[0]["nummer"] == 2
+
+
+def test_zwischenspeicher_merkt_sich_den_verlauf_je_client():
+    innere = ZaehlendeDatenquelle()
+    quelle = ZwischenspeicherDatenquelle(innere, 5, StellbareUhr())
+
+    quelle.hole_verlauf("pc-1")
+    quelle.hole_verlauf("pc-2")
+    quelle.hole_verlauf("pc-1")
+
+    assert innere.anfragen_verlauf == ["pc-1", "pc-2"]
+    assert quelle.hole_verlauf("pc-2") == ["pc-2"]
+
+
+def test_zwischenspeicher_merkt_sich_keine_fehler():
+    # Ist das Backend kurz weg, soll die nächste Anfrage es wieder
+    # versuchen, statt den Fehler ein paar Sekunden lang zu wiederholen.
+    innere = ZaehlendeDatenquelle()
+    quelle = ZwischenspeicherDatenquelle(innere, 5, StellbareUhr())
+    innere.fehler = BackendFehler("weg")
+
+    with pytest.raises(BackendFehler):
+        quelle.hole_clients()
+    innere.fehler = None
+    quelle.hole_clients()
+
+    assert innere.anfragen_clients == 2
+
+
+def test_zwischenspeicher_gibt_keyerror_weiter():
+    quelle = ZwischenspeicherDatenquelle(ZaehlendeDatenquelle(), 5,
+                                         StellbareUhr())
+
+    with pytest.raises(KeyError):
+        quelle.hole_verlauf("weg")

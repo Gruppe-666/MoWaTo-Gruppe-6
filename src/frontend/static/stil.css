@@ -5,36 +5,89 @@
   - "body" wählt ein HTML-Element aus,
   - ".stufe-hard" (mit Punkt) wählt alle Elemente mit class="stufe-hard",
   - ".kachel .kachel-zahl" wählt .kachel-zahl INNERHALB von .kachel.
+
+  Aufbau der Datei: erst die Farben (Variablen), dann Grundgerüst, dann die
+  einzelnen Bausteine der Seiten.
 */
 
 /*
   Farben an einer Stelle als Variablen (--name). Wer eine Farbe ändern will,
-  ändert sie nur hier. Je Stufe: helle Fläche + dunkle Schrift in derselben
-  Farbe, damit der Text gut lesbar bleibt (genug Kontrast).
+  ändert sie nur hier. Je Stufe: Fläche, Schrift und Balken in derselben
+  Farbe, mit genug Kontrast zwischen Schrift und Fläche.
+  verlauf.js liest einige dieser Variablen, damit die Diagramme dieselben
+  Farben haben wie der Rest der Seite.
 */
 :root {
-  --hintergrund: #f4f5f7;
+  --hintergrund: #f3f5f8;
   --karte: #ffffff;
-  --rand: #dde1e6;
-  --text: #1f2933;
-  --text-leise: #5f6b7a;
-  --kopf: #1f2d3d;
+  --rand: #dfe3ea;
+  --text: #18212d;
+  --text-leise: #5b6778;
+  --kopf: #142033;
+  --kopf-text: #e8edf4;
+  --kopf-leise: #a9b6c8;
+  --akzent: #2563c9;
+  --akzent-flaeche: #e6efff;
+  --zeile-wechsel: #f8f9fb;
+  --schatten: 0 1px 2px rgb(16 24 40 / 6%), 0 1px 3px rgb(16 24 40 / 8%);
 
-  --ok-flaeche: #e3f4e6;
-  --ok-text: #1b5e2b;
-  --ok-balken: #3d9a50;
-  --soft-flaeche: #fff3c4;
-  --soft-text: #6b4e00;
-  --soft-balken: #d9a400;
-  --hard-flaeche: #fbd9d7;
+  --ok-flaeche: #e2f5e7;
+  --ok-text: #17602a;
+  --ok-balken: #2f9a4c;
+  --soft-flaeche: #fff1c2;
+  --soft-text: #6b4c00;
+  --soft-balken: #d39c00;
+  --hard-flaeche: #fcdcda;
   --hard-text: #8f1414;
-  --hard-balken: #d13b3b;
-  --grau-flaeche: #eceef1;
-  --grau-text: #5f6b7a;
-  --grau-balken: #a7b0bb;
+  --hard-balken: #d33b3b;
+  --grau-flaeche: #eceef2;
+  --grau-text: #5b6778;
+  --grau-balken: #a3adbb;
+
+  --radius: 10px;
+}
+
+/*
+  Dunkelmodus: Hat jemand sein Betriebssystem auf "dunkel" gestellt, gelten
+  diese Werte. Weil alle Regeln unten nur Variablen benutzen, reicht es, die
+  Variablen zu ändern.
+*/
+@media (prefers-color-scheme: dark) {
+  :root {
+    --hintergrund: #0f1621;
+    --karte: #172131;
+    --rand: #2a374a;
+    --text: #e6ebf2;
+    --text-leise: #9aa7b9;
+    --kopf: #0a1019;
+    --akzent: #7aa7ff;
+    --akzent-flaeche: #1d2c47;
+    --zeile-wechsel: #1a2536;
+    --schatten: none;
+
+    --ok-flaeche: #143524;
+    --ok-text: #8fe0a6;
+    --ok-balken: #3fb562;
+    --soft-flaeche: #3b2f0a;
+    --soft-text: #f4d27a;
+    --soft-balken: #e0ad1f;
+    --hard-flaeche: #451b1b;
+    --hard-text: #ffaaa5;
+    --hard-balken: #ef5b5b;
+    --grau-flaeche: #253144;
+    --grau-text: #a3adbb;
+    --grau-balken: #66758a;
+  }
 }
 
 /* --- Grundgerüst --- */
+
+/* box-sizing: Breite inklusive Rand und Innenabstand. Rechnet sich leichter. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0;
@@ -42,60 +95,157 @@ body {
   color: var(--text);
   /* Systemschrift: sieht unter Windows und Linux jeweils "normal" aus. */
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  line-height: 1.4;
+  line-height: 1.45;
+  /* Ziffern gleich breit, damit Zahlen in Spalten sauber untereinander stehen. */
+  font-variant-numeric: tabular-nums;
 }
+
+main {
+  max-width: 84rem; /* auf sehr breiten Bildschirmen nicht endlos breit */
+  margin: 0 auto; /* mittig */
+  padding: 1.5rem 1.5rem 3rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.05rem;
+}
+
+section {
+  margin-bottom: 1.25rem;
+}
+
+a {
+  color: var(--akzent);
+  font-weight: 600;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+/* Sichtbarer Rahmen, wenn man mit der Tabulatortaste navigiert. */
+:focus-visible {
+  outline: 3px solid var(--akzent);
+  outline-offset: 2px;
+}
+
+/* Nur für Bildschirmleser sichtbar, nicht auf dem Bildschirm */
+.unsichtbar {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Erst sichtbar, wenn man mit Tab darauf springt: für Tastaturnutzer. */
+.springe-zum-inhalt {
+  position: absolute;
+  left: 1rem;
+  top: -3rem;
+  padding: 0.5rem 1rem;
+  background-color: var(--karte);
+  border-radius: var(--radius);
+  z-index: 10;
+}
+
+.springe-zum-inhalt:focus {
+  top: 0.5rem;
+}
+
+.leise {
+  color: var(--text-leise);
+}
+
+/* --- Kopfleiste --- */
 
 .kopfleiste {
-  display: flex; /* Titel und Stand nebeneinander */
-  flex-wrap: wrap; /* im schmalen Fenster untereinander */
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.5rem 2rem;
-  padding: 1rem 2rem;
   background-color: var(--kopf);
-  color: #ffffff;
+  color: var(--kopf-text);
 }
 
-.kopfleiste h1 {
-  margin: 0;
-  font-size: 1.4rem;
+.kopf-innen {
+  display: flex; /* Marke, Stand und Knöpfe nebeneinander */
+  flex-wrap: wrap; /* im schmalen Fenster untereinander */
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  max-width: 84rem;
+  margin: 0 auto;
+  padding: 0.85rem 1.5rem;
+}
+
+.marke {
+  color: var(--kopf-text);
+  font-size: 1.2rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.marke-zeichen {
+  color: var(--ok-balken);
+}
+
+.marke-zusatz {
+  color: var(--kopf-leise);
+  font-weight: 400;
 }
 
 .stand {
-  margin: 0;
-  color: #c9d2dc;
+  margin: 0 auto 0 0; /* schiebt die Knöpfe nach rechts */
+  color: var(--kopf-leise);
+  font-size: 0.9rem;
 }
 
-/* --- Alarmton (static/alarm.js) --- */
-
-/* Knöpfe "Ton an/aus" und "Testalarm" nebeneinander */
-.kopf-knoepfe {
-  display: flex;
-  gap: 0.5rem;
-}
+/* --- Knöpfe --- */
 
 /*
   Achtung: Hier kein "display" setzen. Knöpfe und Hinweis sind zuerst mit
   dem Attribut hidden versteckt. Ein display aus dem CSS würde hidden
   überstimmen, und sie wären immer zu sehen.
 */
-.kopf-knopf {
-  padding: 0.3rem 0.8rem;
-  border: 1px solid #c9d2dc;
+.knopf {
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--rand);
   border-radius: 999px; /* ganz runde Ecken: "Pille" */
-  background-color: transparent;
-  color: #ffffff;
+  background-color: var(--karte);
+  color: var(--text);
   font: inherit; /* Knöpfe haben sonst eine eigene, kleinere Schrift */
+  font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
 }
 
-.kopf-knopf[aria-pressed="true"] {
-  background-color: #ffffff;
+.knopf-kopf {
+  border-color: #3a4a62;
+  background-color: transparent;
+  color: var(--kopf-text);
+  font-size: 0.9rem;
+}
+
+.knopf-kopf:hover {
+  background-color: rgb(255 255 255 / 8%);
+}
+
+.knopf-kopf[aria-pressed="true"] {
+  background-color: var(--kopf-text);
   color: var(--kopf);
 }
 
+.kopf-knoepfe {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* --- Hinweis bei neuem Alarm (static/alarm.js) --- */
+
 .neue-alarme {
-  padding: 0.75rem 2rem;
+  padding: 0.75rem 1.5rem;
   background-color: var(--hard-flaeche);
   color: var(--hard-text);
   border-bottom: 2px solid var(--hard-balken);
@@ -106,48 +256,74 @@ body {
   color: var(--hard-text);
 }
 
-main {
-  max-width: 80rem; /* auf sehr breiten Bildschirmen nicht endlos breit */
-  margin: 0 auto; /* mittig */
-  padding: 1.5rem 2rem 3rem;
+/* --- Seitenkopf und Brotkrumen --- */
+
+.seitenkopf {
+  margin-bottom: 1.25rem;
 }
 
-h2 {
-  margin: 0 0 0.75rem;
-  font-size: 1.1rem;
+.seitenkopf-text {
+  margin: 0.25rem 0 0;
+  color: var(--text-leise);
 }
 
-section {
-  margin-bottom: 1.5rem;
+/* Auf der Detailseite: Name links, Status-Plakette rechts. */
+.seitenkopf-client {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
 }
 
-/* Weiße Fläche mit Rand für Problemliste und Tabelle */
+.seitenkopf-client .plakette {
+  font-size: 1rem;
+  padding: 0.3rem 0.9rem;
+}
+
+.brotkrumen {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  color: var(--text-leise);
+  font-size: 0.9rem;
+}
+
+/* --- Karten: Fläche mit Rand für Listen, Tabellen, Diagramme --- */
+
 .karte {
   padding: 1rem 1.25rem;
   background-color: var(--karte);
   border: 1px solid var(--rand);
-  border-radius: 8px;
+  border-radius: var(--radius);
+  box-shadow: var(--schatten);
 }
 
-a {
-  color: #1d5fa8;
-  font-weight: 600;
+/* Überschrift links, Zeitraum-Auswahl rechts. */
+.karte-kopf {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.5rem;
 }
 
-/* Nur für Bildschirmleser sichtbar, nicht auf dem Bildschirm */
-.unsichtbar {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
+.karte-kopf h2 {
+  margin: 0;
+}
+
+.leer-hinweis {
+  color: var(--text-leise);
+  font-style: italic;
 }
 
 /* --- Kacheln "Auf einen Blick" --- */
 
 .kacheln {
-  display: flex;
-  flex-wrap: wrap; /* bricht im schmalen Fenster in die nächste Zeile um */
+  display: grid;
+  /* So viele Spalten, wie passen, jede mindestens 9rem breit. */
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
   gap: 0.75rem;
   margin: 0;
   padding: 0;
@@ -155,31 +331,46 @@ a {
 }
 
 .kachel {
-  flex: 1 1 8rem; /* mindestens etwa 8rem breit, sonst gleichmäßig verteilt */
-  padding: 0.75rem 1rem;
+  padding: 0.8rem 1rem;
   background-color: var(--karte);
   border: 1px solid var(--rand);
-  border-left-width: 6px; /* farbiger Streifen links, Farbe je Stufe unten */
-  border-radius: 8px;
+  border-top-width: 4px; /* farbiger Streifen oben, Farbe je Stufe unten */
+  border-radius: var(--radius);
+  box-shadow: var(--schatten);
 }
 
 .kachel-zahl {
   display: block;
-  font-size: 2rem;
+  font-size: 1.9rem;
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.15;
 }
 
 .kachel-titel {
   color: var(--text-leise);
+  font-size: 0.9rem;
 }
 
-.kachel.stufe-gesamt { border-left-color: var(--kopf); }
-.kachel.stufe-ok { border-left-color: var(--ok-balken); }
-.kachel.stufe-soft { border-left-color: var(--soft-balken); }
-.kachel.stufe-hard { border-left-color: var(--hard-balken); }
+.kachel.stufe-gesamt { border-top-color: var(--akzent); }
+.kachel.stufe-ok { border-top-color: var(--ok-balken); }
+.kachel.stufe-soft { border-top-color: var(--soft-balken); }
+.kachel.stufe-hard { border-top-color: var(--hard-balken); }
 .kachel.stufe-offline,
-.kachel.stufe-keine-daten { border-left-color: var(--grau-balken); }
+.kachel.stufe-keine-daten { border-top-color: var(--grau-balken); }
+
+/* Kacheln mit den aktuellen Werten auf der Detailseite */
+.kachel-wert .kachel-zahl {
+  font-size: 1.5rem;
+}
+
+.kachel-wert.wert-ok { border-top-color: var(--ok-balken); }
+.kachel-wert.wert-soft { border-top-color: var(--soft-balken); }
+.kachel-wert.wert-hard { border-top-color: var(--hard-balken); }
+.kachel-wert.wert-unbewertet { border-top-color: var(--grau-balken); }
+.kachel-wert.wert-soft .kachel-zahl { color: var(--soft-text); }
+.kachel-wert.wert-hard .kachel-zahl { color: var(--hard-text); }
+.kachel-wert .balken { width: 100%; margin-top: 0.4rem; }
+.kachel-zahl.fehlt { font-size: 1rem; font-weight: 400; }
 
 /* --- Plaketten: Stufe als kleines, abgerundetes Schild --- */
 
@@ -187,6 +378,7 @@ a {
   display: inline-block;
   padding: 0.1rem 0.6rem;
   border-radius: 999px; /* ganz rund an den Enden */
+  font-size: 0.9rem;
   font-weight: 600;
   white-space: nowrap; /* Symbol und Text nicht umbrechen */
 }
@@ -209,8 +401,8 @@ a {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem 0.6rem;
-  padding: 0.45rem 0;
+  gap: 0.25rem 0.75rem;
+  padding: 0.5rem 0;
   border-bottom: 1px solid var(--rand);
 }
 
@@ -219,7 +411,11 @@ a {
 }
 
 .problem .plakette {
-  min-width: 5.5rem;
+  min-width: 6.5rem; /* alle Plaketten gleich breit: Namen stehen bündig */
+}
+
+.problem-text {
+  color: var(--text-leise);
 }
 
 .keine-probleme {
@@ -228,15 +424,15 @@ a {
   font-weight: 600;
 }
 
-/* --- Tabelle --- */
+/* --- Tabellen --- */
 
 .tabellen-rahmen {
-  overflow-x: auto; /* zu breit? Dann seitlich scrollen statt quetschen */
+  overflow-x: auto; /* im schmalen Fenster seitlich scrollen */
 }
 
 table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: collapse; /* Ränder benachbarter Zellen zusammenlegen */
 }
 
 th,
@@ -244,34 +440,36 @@ td {
   padding: 0.55rem 0.75rem;
   border-bottom: 1px solid var(--rand);
   text-align: left;
-  vertical-align: top;
+  vertical-align: middle;
 }
 
 th {
   color: var(--text-leise);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
   white-space: nowrap;
 }
 
-/* Abwechselnde Zeilenfarben: Das Auge findet die Zeile leichter. */
 tbody tr:nth-child(even) {
-  background-color: #f9fafb;
+  background-color: var(--zeile-wechsel);
 }
 
-/* Zeile unter der Maus hervorheben */
 tbody tr:hover {
-  background-color: #eef3f9;
+  background-color: var(--akzent-flaeche);
 }
 
-/* Zahlen rechtsbündig, damit die Stellen untereinander stehen */
 .zahl {
   text-align: right;
   white-space: nowrap;
 }
 
-.betriebssystem {
+.rechnername {
   display: block;
+}
+
+.betriebssystem {
   color: var(--text-leise);
   font-size: 0.85rem;
 }
@@ -279,26 +477,23 @@ tbody tr:hover {
 .fehlt {
   color: var(--text-leise);
   font-style: italic;
-  font-size: 0.85rem;
 }
 
-/* Wert über einem Grenzwert: fett und in der Farbe der Stufe */
 .wert-soft .wert { color: var(--soft-text); font-weight: 700; }
 .wert-hard .wert { color: var(--hard-text); font-weight: 700; }
 
-/* --- Balken unter dem Wert (reines CSS, kein JavaScript) --- */
+/* --- Balken: Auslastung unter dem Wert --- */
 
 .balken {
   display: block;
   width: 5rem;
-  height: 6px;
-  margin: 0.3rem 0 0 auto; /* "auto" links: rechtsbündig wie die Zahl */
+  height: 0.35rem;
+  margin: 0.25rem 0 0 auto; /* auto links: rechtsbündig wie die Zahl */
   background-color: var(--grau-flaeche);
-  border-radius: 3px;
-  overflow: hidden;
+  border-radius: 999px;
+  overflow: hidden; /* Füllung bleibt innerhalb der runden Ecken */
 }
 
-/* Die Breite steht im HTML (style="width: 72%"), die Farbe hier. */
 .balken-fuellung {
   display: block;
   height: 100%;
@@ -310,32 +505,79 @@ tbody tr:hover {
 .wert-hard .balken-fuellung { background-color: var(--hard-balken); }
 
 /*
-  Offline: Die Werte sind veraltet. Darum wird die ganze Zeile grau und alle
-  Farben der Werte werden zurückgenommen. Ein alter roter Wert soll nicht
-  wie ein aktueller Alarm aussehen.
+  Offline: Die Werte sind veraltet. Sie bleiben lesbar, aber blass und
+  grau, damit sie nicht wie aktuelle Probleme aussehen.
 */
-tr.zeile-stufe-offline td,
 tr.zeile-stufe-offline .wert {
-  color: var(--grau-text);
-  font-weight: normal;
+  color: var(--text-leise);
+  font-weight: 400;
 }
 
 tr.zeile-stufe-offline .balken-fuellung {
   background-color: var(--grau-balken);
 }
 
-/* Rechnername nicht am Bindestrich umbrechen ("srv-linux-" / "01") */
-.rechnername {
-  white-space: nowrap;
+/* --- Zeitraum-Umschalter auf der Detailseite --- */
+
+.umschalter {
+  display: inline-flex;
+  padding: 0.2rem;
+  background-color: var(--grau-flaeche);
+  border-radius: 999px;
+}
+
+.umschalter a {
+  padding: 0.25rem 0.8rem;
+  border-radius: 999px;
+  color: var(--text-leise);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+/* aria-current="true" markiert den gewählten Zeitraum, auch für Bildschirmleser. */
+.umschalter a[aria-current="true"] {
+  background-color: var(--karte);
+  color: var(--text);
+  box-shadow: var(--schatten);
+}
+
+/* --- Diagramme (static/verlauf.js) --- */
+
+.diagramme {
+  display: grid;
+  /* Zwei Spalten, wenn Platz ist, sonst untereinander. */
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: 1rem;
+}
+
+.diagramm {
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--rand);
+  border-radius: var(--radius);
+}
+
+.diagramm figcaption {
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+}
+
+/*
+  Chart.js passt die Größe des Diagramms an den umgebenden Kasten an. Der
+  Kasten braucht dafür eine feste Höhe und position: relative.
+*/
+.diagramm-flaeche {
+  position: relative;
+  height: 12rem;
 }
 
 /* --- Legende --- */
 
 .legende {
   display: flex;
-  flex-wrap: wrap; /* ganze Einträge rutschen in die nächste Zeile */
+  flex-wrap: wrap;
   gap: 0.5rem 1.5rem;
-  margin: 0 0 0.5rem;
+  margin: 0;
   padding: 0;
   list-style: none;
   color: var(--text-leise);
@@ -343,21 +585,46 @@ tr.zeile-stufe-offline .balken-fuellung {
 }
 
 .legende-hinweis {
-  margin: 0;
   color: var(--text-leise);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
 }
 
-/* --- Schmales Fenster (z. B. Handy oder halber Bildschirm) --- */
+/* --- Fehlerseite --- */
+
+.fehler-karte {
+  max-width: 36rem;
+  margin: 3rem auto;
+  text-align: center;
+}
+
+.fehler-code {
+  margin: 0;
+  color: var(--text-leise);
+  font-size: 3rem;
+  font-weight: 700;
+}
+
+/* --- Fußzeile --- */
+
+.fusszeile {
+  padding: 1.5rem;
+  color: var(--text-leise);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+/* --- Schmale Bildschirme (Handy) --- */
 
 @media (max-width: 40rem) {
-  .kopfleiste,
   main {
-    padding-left: 1rem;
-    padding-right: 1rem;
+    padding: 1rem 0.75rem 2rem;
   }
 
-  .kachel-zahl {
-    font-size: 1.5rem;
+  .karte {
+    padding: 0.75rem;
+  }
+
+  .diagramme {
+    grid-template-columns: 1fr; /* Diagramme immer untereinander */
   }
 }

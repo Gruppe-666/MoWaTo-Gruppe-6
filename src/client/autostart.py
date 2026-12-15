@@ -1,17 +1,17 @@
-"""Modul autostart: richtet den minütlichen Lauf des Agenten ein (Entscheidung 0003).
+"""Module autostart: sets up the agent's run every minute (decision 0003).
 
-Windows: Aufgabe "MoWaTo-Agent" in der Aufgabenplanung (schtasks), ohne
-         Administratorrechte (Entscheidung 0009).
-Linux:   systemd-Timer für den angemeldeten Benutzer (systemctl --user).
+Windows: task "MoWaTo-Agent" in Task Scheduler (schtasks), without
+         administrator rights (decision 0009).
+Linux:   systemd timer for the logged-in user (systemctl --user).
 
-Die Funktionen, die Befehle und Dateiinhalte bauen, ändern nichts am System.
-So lassen sie sich unter jedem Betriebssystem testen. Nur die Funktionen
-*_einrichten und *_entfernen rufen wirklich schtasks oder systemctl auf.
+The functions that build commands and file contents change nothing on the
+system. That way they can be tested on every operating system. Only the
+functions *_setup and *_remove really call schtasks or systemctl.
 
-Der Agent läuft auf zwei Arten: aus dem Repository mit Python (python
-mowato.py) oder als fertige Datei, die PyInstaller gebaut hat
-(mowato-agent.exe bzw. mowato-agent, siehe docs/Deployment.md). Im zweiten
-Fall gibt es weder Python noch mowato.py, die Datei startet sich selbst.
+The agent runs in two ways: from the repository with Python (python
+mowato.py) or as a ready-made file built by PyInstaller (mowato-agent.exe
+or mowato-agent, see docs/Deployment.md). In the second case there is
+neither Python nor mowato.py; the file starts itself.
 """
 
 import os
@@ -19,89 +19,89 @@ import subprocess
 import sys
 from pathlib import Path
 
-AUFGABENNAME = "MoWaTo-Agent"
-# Name der alten Aufgabe aus mowato.py --install-autostart. Sie startet ein
-# Skript, das es nicht mehr gibt, und wird beim Einrichten mit entfernt.
-ALTER_AUFGABENNAME = "MoWaTo-Monitoring"
+TASK_NAME = "MoWaTo-Agent"
+# Name of the old task from mowato.py --install-autostart. It starts a
+# script that no longer exists and is removed during setup.
+OLD_TASK_NAME = "MoWaTo-Monitoring"
 SYSTEMD_NAME = "mowato-agent"
 
-# Startdatei im Hauptverzeichnis des Repositorys (mowato.py).
-STARTDATEI = Path(__file__).resolve().parents[2] / "mowato.py"
+# Start file in the root folder of the repository (mowato.py).
+START_FILE = Path(__file__).resolve().parents[2] / "mowato.py"
 
 
-def hintergrund_interpreter(python=None, betriebssystem=None):
-    """Wählt unter Windows die Variante ohne Fenster, falls es sie gibt.
+def background_interpreter(python=None, operating_system=None):
+    """On Windows, chooses the variant without a window if it exists.
 
-    Die Regel ist bei Python und beim fertigen Agenten gleich: Hinter den
-    Namen kommt ein "w" (python.exe -> pythonw.exe, mowato-agent.exe ->
-    mowato-agentw.exe). So geht nicht jede Minute ein schwarzes Fenster auf.
+    The rule is the same for Python and for the ready-made agent: a "w" is
+    added after the name (python.exe -> pythonw.exe, mowato-agent.exe ->
+    mowato-agentw.exe). That way no black window pops up every minute.
     """
     python = Path(python or sys.executable)
-    betriebssystem = betriebssystem or os.name
-    if betriebssystem == "nt":
-        ohne_fenster = python.with_name(python.stem + "w" + python.suffix)
-        if ohne_fenster.is_file():
-            return str(ohne_fenster)
+    operating_system = operating_system or os.name
+    if operating_system == "nt":
+        without_window = python.with_name(python.stem + "w" + python.suffix)
+        if without_window.is_file():
+            return str(without_window)
     return str(python)
 
 
-def startprogramm(eingefroren=None, programm=None, betriebssystem=None):
-    """Gibt (Programm, Startdatei) für den Autostart zurück.
+def start_program(frozen=None, program=None, operating_system=None):
+    """Returns (program, start file) for the autostart.
 
-    PyInstaller setzt sys.frozen in der fertigen Datei ("eingefroren").
-    Dann ist sys.executable der Agent selbst, und es gibt keine Startdatei.
+    PyInstaller sets sys.frozen in the ready-made file ("frozen").
+    Then sys.executable is the agent itself, and there is no start file.
     """
-    if eingefroren is None:
-        eingefroren = getattr(sys, "frozen", False)
-    programm = hintergrund_interpreter(programm, betriebssystem)
-    if eingefroren:
-        return programm, None
-    return programm, STARTDATEI
+    if frozen is None:
+        frozen = getattr(sys, "frozen", False)
+    program = background_interpreter(program, operating_system)
+    if frozen:
+        return program, None
+    return program, START_FILE
 
 
-def aufruf_teile(programm, startdatei):
-    """Baut den Aufruf als Liste: Programm, ggf. Startdatei, Befehl lauf."""
-    teile = [str(programm)]
-    if startdatei is not None:
-        teile.append(str(startdatei))
-    teile.append("lauf")
-    return teile
+def call_parts(program, start_file):
+    """Builds the call as a list: program, start file if any, command run."""
+    parts = [str(program)]
+    if start_file is not None:
+        parts.append(str(start_file))
+    parts.append("run")
+    return parts
 
 
-def windows_befehle(python, startdatei):
-    """Baut die schtasks-Befehle, die die Aufgabe anlegen und sofort starten."""
-    # list2cmdline setzt Anführungszeichen um Pfade mit Leerzeichen.
-    aufruf = subprocess.list2cmdline(aufruf_teile(python, startdatei))
+def windows_commands(python, start_file):
+    """Builds the schtasks commands that create the task and start it right away."""
+    # list2cmdline puts quotes around paths with spaces.
+    call = subprocess.list2cmdline(call_parts(python, start_file))
     return [
-        ["schtasks", "/Create", "/F", "/TN", AUFGABENNAME,
-         "/SC", "MINUTE", "/MO", "1", "/TR", aufruf],
-        ["schtasks", "/Run", "/TN", AUFGABENNAME],
+        ["schtasks", "/Create", "/F", "/TN", TASK_NAME,
+         "/SC", "MINUTE", "/MO", "1", "/TR", call],
+        ["schtasks", "/Run", "/TN", TASK_NAME],
     ]
 
 
-def systemd_ordner():
-    """Gibt den Ordner für systemd-Dateien des Benutzers zurück."""
-    basis = os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"
-    return Path(basis) / "systemd" / "user"
+def systemd_dir():
+    """Returns the folder for the user's systemd files."""
+    base = os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"
+    return Path(base) / "systemd" / "user"
 
 
-def systemd_dateien(python, startdatei):
-    """Baut den Inhalt der .service- und .timer-Datei für systemd."""
-    # systemd trennt an Leerzeichen, darum jeder Pfad in Anführungszeichen.
+def systemd_files(python, start_file):
+    """Builds the content of the .service and .timer file for systemd."""
+    # systemd splits at spaces, so every path goes in quotes.
     exec_start = f'"{python}"'
-    if startdatei is not None:
-        exec_start += f' "{startdatei}"'
+    if start_file is not None:
+        exec_start += f' "{start_file}"'
     service = (
         "[Unit]\n"
-        "Description=MoWaTo-Agent: ein Messlauf\n"
+        "Description=MoWaTo agent: one measurement run\n"
         "\n"
         "[Service]\n"
         "Type=oneshot\n"
-        f"ExecStart={exec_start} lauf\n"
+        f"ExecStart={exec_start} run\n"
     )
     timer = (
         "[Unit]\n"
-        "Description=MoWaTo-Agent jede Minute starten\n"
+        "Description=Start the MoWaTo agent every minute\n"
         "\n"
         "[Timer]\n"
         "OnBootSec=1min\n"
@@ -113,65 +113,65 @@ def systemd_dateien(python, startdatei):
     return {f"{SYSTEMD_NAME}.service": service, f"{SYSTEMD_NAME}.timer": timer}
 
 
-def befehl_ausfuehren(befehl, pruefen=True):
-    """Führt einen Befehl aus und gibt das Ergebnis zurück."""
-    return subprocess.run(befehl, check=pruefen, capture_output=True, text=True)
+def run_command(command, check=True):
+    """Runs a command and returns the result."""
+    return subprocess.run(command, check=check, capture_output=True, text=True)
 
 
-def windows_einrichten(ausfuehren=befehl_ausfuehren):
-    """Legt die Windows-Aufgabe an und startet sie einmal sofort."""
-    ausfuehren(["schtasks", "/Delete", "/F", "/TN", ALTER_AUFGABENNAME], pruefen=False)
-    for befehl in windows_befehle(*startprogramm()):
-        ausfuehren(befehl)
-    return f"Windows-Aufgabe {AUFGABENNAME} eingerichtet (jede Minute)."
+def windows_setup(execute=run_command):
+    """Creates the Windows task and starts it once right away."""
+    execute(["schtasks", "/Delete", "/F", "/TN", OLD_TASK_NAME], check=False)
+    for command in windows_commands(*start_program()):
+        execute(command)
+    return f"Windows task {TASK_NAME} set up (every minute)."
 
 
-def windows_entfernen(ausfuehren=befehl_ausfuehren):
-    """Löscht die Windows-Aufgabe."""
-    ausfuehren(["schtasks", "/Delete", "/F", "/TN", AUFGABENNAME])
-    return f"Windows-Aufgabe {AUFGABENNAME} entfernt."
+def windows_remove(execute=run_command):
+    """Deletes the Windows task."""
+    execute(["schtasks", "/Delete", "/F", "/TN", TASK_NAME])
+    return f"Windows task {TASK_NAME} removed."
 
 
-def linux_einrichten(ausfuehren=befehl_ausfuehren, ordner=None):
-    """Schreibt die systemd-Dateien und startet den Timer."""
-    ordner = Path(ordner or systemd_ordner())
-    ordner.mkdir(parents=True, exist_ok=True)
-    for name, inhalt in systemd_dateien(*startprogramm()).items():
-        (ordner / name).write_text(inhalt, encoding="utf-8")
+def linux_setup(execute=run_command, folder=None):
+    """Writes the systemd files and starts the timer."""
+    folder = Path(folder or systemd_dir())
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, content in systemd_files(*start_program()).items():
+        (folder / name).write_text(content, encoding="utf-8")
 
-    ausfuehren(["systemctl", "--user", "daemon-reload"])
-    ausfuehren(["systemctl", "--user", "enable", "--now", f"{SYSTEMD_NAME}.timer"])
+    execute(["systemctl", "--user", "daemon-reload"])
+    execute(["systemctl", "--user", "enable", "--now", f"{SYSTEMD_NAME}.timer"])
     return (
-        f"systemd-Timer {SYSTEMD_NAME}.timer eingerichtet (jede Minute).\n"
-        "Er läuft, solange du angemeldet bist. Damit er auch ohne Anmeldung "
-        "läuft: loginctl enable-linger"
+        f"systemd timer {SYSTEMD_NAME}.timer set up (every minute).\n"
+        "It runs as long as you are logged in. To make it run without a "
+        "login as well: loginctl enable-linger"
     )
 
 
-def linux_entfernen(ausfuehren=befehl_ausfuehren, ordner=None):
-    """Stoppt den Timer und löscht die systemd-Dateien."""
-    ordner = Path(ordner or systemd_ordner())
-    ausfuehren(["systemctl", "--user", "disable", "--now", f"{SYSTEMD_NAME}.timer"],
-               pruefen=False)
-    for name in systemd_dateien("", ""):
-        (ordner / name).unlink(missing_ok=True)
-    ausfuehren(["systemctl", "--user", "daemon-reload"])
-    return f"systemd-Timer {SYSTEMD_NAME}.timer entfernt."
+def linux_remove(execute=run_command, folder=None):
+    """Stops the timer and deletes the systemd files."""
+    folder = Path(folder or systemd_dir())
+    execute(["systemctl", "--user", "disable", "--now", f"{SYSTEMD_NAME}.timer"],
+            check=False)
+    for name in systemd_files("", ""):
+        (folder / name).unlink(missing_ok=True)
+    execute(["systemctl", "--user", "daemon-reload"])
+    return f"systemd timer {SYSTEMD_NAME}.timer removed."
 
 
-def autostart_einrichten():
-    """Richtet den Autostart passend zum Betriebssystem ein."""
+def setup_autostart():
+    """Sets up the autostart for the current operating system."""
     if os.name == "nt":
-        return windows_einrichten()
+        return windows_setup()
     if sys.platform.startswith("linux"):
-        return linux_einrichten()
-    raise OSError("Autostart gibt es nur für Windows und Linux.")
+        return linux_setup()
+    raise OSError("Autostart is only available on Windows and Linux.")
 
 
-def autostart_entfernen():
-    """Entfernt den Autostart passend zum Betriebssystem."""
+def remove_autostart():
+    """Removes the autostart for the current operating system."""
     if os.name == "nt":
-        return windows_entfernen()
+        return windows_remove()
     if sys.platform.startswith("linux"):
-        return linux_entfernen()
-    raise OSError("Autostart gibt es nur für Windows und Linux.")
+        return linux_remove()
+    raise OSError("Autostart is only available on Windows and Linux.")

@@ -34,3 +34,6 @@ htmlcov/
 *.swp
 .DS_Store
 Thumbs.db
+
+# Lokaler Gesamtstart (lokal_starten.py): Agent-Datenordner
+.lokal/

@@ -1,0 +1,6 @@
+# Was das Frontend zum Laufen braucht, ohne Werkzeuge für Tests.
+# Das Docker-Image installiert nur diese Datei (src/frontend/Dockerfile).
+# Zum Entwickeln reicht die requirements.txt im Hauptverzeichnis.
+flask
+# Server für den Betrieb, wie im Backend. Reines Python, Windows und Linux.
+waitress

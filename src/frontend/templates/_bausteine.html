@@ -1,0 +1,40 @@
+{#
+  Bausteine, die mehrere Seiten brauchen. Ein Makro ist in Jinja2 so etwas
+  wie eine Funktion: einmal schreiben, überall aufrufen. Einbinden mit
+
+      {% from "_bausteine.html" import plakette, messwert_zelle %}
+
+  Der Unterstrich im Dateinamen zeigt: Das ist keine eigene Seite.
+#}
+
+{# Die Stufe als kleines Schild, z. B. "✖ hard: Festplatte". #}
+{% macro plakette(klasse, symbol, text) -%}
+<span class="plakette {{ klasse }}">
+  {#
+    aria-hidden="true": Ein Bildschirmleser liest nur den Text vor
+    ("hard: Festplatte"), nicht den Namen des Symbols.
+  #}
+  {%- if symbol %}<span aria-hidden="true">{{ symbol }}</span> {% endif -%}
+  {{ text }}</span>
+{%- endmacro %}
+
+{# Ein Messwert als Tabellenzelle: Text, Symbol bei Grenzwert, Balken. #}
+{% macro messwert_zelle(zelle) -%}
+<td class="zahl {{ zelle.klasse }}">
+  {% if zelle.fehlt %}
+  <span class="fehlt">{{ zelle.text }}</span>
+  {% else %}
+  <span class="wert">
+    {% if zelle.symbol %}<span aria-hidden="true">{{ zelle.symbol }}</span>{% endif %}
+    {{ zelle.text }}
+  </span>
+  {% if zelle.balken is not none %}
+  {#
+    Die Breite ist die einzige Angabe direkt im HTML, weil sie für jede
+    Zelle anders ist. Farben und Form stehen in stil.css.
+  #}
+  <span class="balken"><span class="balken-fuellung" style="width: {{ zelle.balken }}%"></span></span>
+  {% endif %}
+  {% endif %}
+</td>
+{%- endmacro %}

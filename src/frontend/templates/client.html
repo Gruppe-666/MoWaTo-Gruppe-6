@@ -1,0 +1,146 @@
+{% extends "basis.html" %}
+{% from "_bausteine.html" import plakette, messwert_zelle %}
+
+{% set kopf = detail.kopf %}
+
+{% block titel %}{{ kopf.rechnername }}{% endblock %}
+
+{% block kopf_extra %}
+{#
+  Chart.js liegt als Datei bei uns (static/vendor/), nicht auf einem fremden
+  Server (CDN). So funktioniert die Seite auch ohne Internet, z. B. in der
+  Vagrant-VM, und kein fremder Server erfährt, wer die Seite aufruft.
+  Lizenz: static/vendor/chart.js-LICENSE.md (MIT).
+#}
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='verlauf.js') }}" defer></script>
+{% endblock %}
+
+{% block inhalt %}
+<nav class="brotkrumen" aria-label="Brotkrumen">
+  <a href="{{ url_for('uebersicht') }}">Übersicht</a>
+  <span aria-hidden="true">›</span>
+  <span aria-current="page">{{ kopf.rechnername }}</span>
+</nav>
+
+<div class="seitenkopf seitenkopf-client">
+  <div>
+    <h1>{{ kopf.rechnername }}</h1>
+    <p class="seitenkopf-text">
+      {{ kopf.betriebssystem }} · letzte Meldung
+      <span title="{{ kopf.letzte_meldung_genau }}">{{ kopf.letzte_meldung }}</span>
+    </p>
+  </div>
+  {{ plakette(kopf.status_klasse, kopf.status_symbol, kopf.status_text) }}
+</div>
+
+<section aria-labelledby="titel-aktuell">
+  <h2 id="titel-aktuell" class="unsichtbar">Aktuelle Werte</h2>
+  <ul class="kacheln kacheln-werte">
+    {% for zelle in kopf.zellen %}
+    <li class="kachel kachel-wert {{ zelle.klasse }}">
+      <span class="kachel-titel">{{ spalten[loop.index0] }}</span>
+      <span class="kachel-zahl {% if zelle.fehlt %}fehlt{% endif %}">
+        {% if zelle.symbol %}<span aria-hidden="true">{{ zelle.symbol }}</span>{% endif %}
+        {{ zelle.text }}
+      </span>
+      {% if zelle.balken is not none %}
+      <span class="balken"><span class="balken-fuellung" style="width: {{ zelle.balken }}%"></span></span>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+{% if detail.probleme %}
+<section class="karte" aria-labelledby="titel-probleme">
+  <h2 id="titel-probleme">Aktuelle Probleme</h2>
+  <ul class="probleme">
+    {% for problem in detail.probleme %}
+    <li class="problem">
+      {{ plakette(problem.klasse, problem.symbol, problem.stufe) }}
+      <span class="problem-text">{{ problem.text }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="karte" aria-labelledby="titel-verlauf">
+  <div class="karte-kopf">
+    <h2 id="titel-verlauf">Verlauf</h2>
+    {#
+      Zeitraum wählen: einfache Links mit ?zeitraum=..., kein JavaScript
+      nötig. Der Server liefert dann die passende Seite.
+    #}
+    <nav class="umschalter" aria-label="Zeitraum">
+      {% for eintrag in detail.zeitraum_auswahl %}
+      <a href="?zeitraum={{ eintrag.kuerzel }}"
+         {% if eintrag.aktiv %}aria-current="true"{% endif %}>{{ eintrag.text }}</a>
+      {% endfor %}
+    </nav>
+  </div>
+
+  {% if detail.anzahl_messungen == 0 %}
+  <p class="leer-hinweis">Keine Messungen in den letzten {{ detail.zeitraum_text }}.</p>
+  {% else %}
+  <p class="leise">{{ detail.anzahl_messungen }} Messungen in den letzten {{ detail.zeitraum_text }}. Gestrichelt: Soft- und Hardlimit.</p>
+  <div class="diagramme">
+    {% for reihe in detail.diagramme.reihen %}
+    <figure class="diagramm">
+      <figcaption>{{ reihe.name }}{% if reihe.einheit %} ({{ reihe.einheit }}){% endif %}</figcaption>
+      {% if reihe.hat_werte %}
+      {#
+        Das Diagramm zeichnet verlauf.js in dieses <canvas>. data-reihe sagt,
+        welche Reihe aus den Daten unten hierher gehört.
+        role="img" und aria-label: Bildschirmleser sagen, was das Bild zeigt.
+      #}
+      <div class="diagramm-flaeche">
+        <canvas data-reihe="{{ loop.index0 }}" role="img"
+                aria-label="Verlauf {{ reihe.name }}, Werte in der Tabelle unten">
+        </canvas>
+      </div>
+      {% else %}
+      <p class="leer-hinweis">Keine Werte verfügbar.</p>
+      {% endif %}
+    </figure>
+    {% endfor %}
+  </div>
+  {#
+    Die Daten für die Diagramme als JSON. type="application/json": Der
+    Browser führt das nicht aus, verlauf.js liest es nur. |tojson wandelt
+    das Python-Dict in JSON um und maskiert dabei Zeichen wie < und >,
+    damit niemand über einen Wert eigenen Code einschleusen kann.
+  #}
+  <script type="application/json" id="verlauf-daten">{{ detail.diagramme|tojson }}</script>
+  {% endif %}
+</section>
+
+{% if detail.tabelle %}
+<section class="karte" aria-labelledby="titel-messungen">
+  <h2 id="titel-messungen">Letzte Messungen</h2>
+  <div class="tabellen-rahmen">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Zeitpunkt</th>
+          {% for spalte in spalten %}
+          <th scope="col" class="zahl">{{ spalte }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for zeile in detail.tabelle %}
+        <tr>
+          <td class="leise">{{ zeile.zeitpunkt }}</td>
+          {% for zelle in zeile.zellen %}
+          {{ messwert_zelle(zelle) }}
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

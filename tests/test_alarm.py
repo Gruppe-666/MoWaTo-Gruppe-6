@@ -1,60 +1,60 @@
 import pytest
 
-from src.client.alarm import HARD, OK, SOFT, alarm_pruefen, pruefe_wert
+from src.client.alarm import HARD, OK, SOFT, check_alarm, check_value
 
 
-def test_wert_unter_softlimit_ist_ok():
-    assert pruefe_wert(50, 80, 95) == OK
+def test_value_below_soft_limit_is_ok():
+    assert check_value(50, 80, 95) == OK
 
 
-def test_wert_zwischen_soft_und_hardlimit_ist_soft():
-    assert pruefe_wert(85, 80, 95) == SOFT
+def test_value_between_soft_and_hard_limit_is_soft():
+    assert check_value(85, 80, 95) == SOFT
 
 
-def test_wert_ueber_hardlimit_ist_hard():
-    assert pruefe_wert(99, 80, 95) == HARD
+def test_value_above_hard_limit_is_hard():
+    assert check_value(99, 80, 95) == HARD
 
 
-def test_wert_genau_auf_softlimit_ist_noch_ok():
-    assert pruefe_wert(80, 80, 95) == OK
+def test_value_exactly_on_soft_limit_is_still_ok():
+    assert check_value(80, 80, 95) == OK
 
 
-def test_softlimit_groesser_hardlimit_ist_fehler():
+def test_soft_limit_above_hard_limit_is_an_error():
     with pytest.raises(ValueError):
-        pruefe_wert(10, 95, 80)
+        check_value(10, 95, 80)
 
 
-def test_softlimit_schreibt_log_aber_keine_mail(tmp_path):
-    logdatei = tmp_path / "alarm.log"
-    gesendet = []
+def test_soft_limit_writes_log_but_no_mail(tmp_path):
+    log_file = tmp_path / "alarm.log"
+    sent = []
 
-    alarm_pruefen(85, 80, 95, "Plattenplatz", str(logdatei),
-                  {"empfaenger": "x"}, lambda m, e: gesendet.append(m))
+    check_alarm(85, 80, 95, "Disk space", str(log_file),
+                {"recipient": "x"}, lambda m, s: sent.append(m))
 
-    assert "Plattenplatz" in logdatei.read_text(encoding="utf-8")
-    assert gesendet == []
-
-
-def test_hardlimit_schreibt_log_und_sendet_mail(tmp_path):
-    logdatei = tmp_path / "alarm.log"
-    gesendet = []
-
-    alarm_pruefen(99, 80, 95, "Plattenplatz", str(logdatei),
-                  {"empfaenger": "x"}, lambda m, e: gesendet.append(m))
-
-    assert len(gesendet) == 1
-    assert "99" in logdatei.read_text(encoding="utf-8")
+    assert "Disk space" in log_file.read_text(encoding="utf-8")
+    assert sent == []
 
 
-def test_fehlgeschlagene_mail_bricht_das_programm_nicht_ab(tmp_path):
-    logdatei = tmp_path / "alarm.log"
+def test_hard_limit_writes_log_and_sends_mail(tmp_path):
+    log_file = tmp_path / "alarm.log"
+    sent = []
 
-    def kaputter_mailversand(meldung, einstellungen):
-        raise ConnectionRefusedError("Server nicht erreichbar")
+    check_alarm(99, 80, 95, "Disk space", str(log_file),
+                {"recipient": "x"}, lambda m, s: sent.append(m))
 
-    stufe = alarm_pruefen(99, 80, 95, "Plattenplatz", str(logdatei),
-                          {"empfaenger": "x"}, kaputter_mailversand)
+    assert len(sent) == 1
+    assert "99" in log_file.read_text(encoding="utf-8")
 
-    assert stufe == HARD
-    inhalt = logdatei.read_text(encoding="utf-8")
-    assert "E-Mail konnte nicht gesendet werden" in inhalt
+
+def test_failed_mail_does_not_stop_the_program(tmp_path):
+    log_file = tmp_path / "alarm.log"
+
+    def broken_mail_sender(message, settings):
+        raise ConnectionRefusedError("Server not reachable")
+
+    level = check_alarm(99, 80, 95, "Disk space", str(log_file),
+                        {"recipient": "x"}, broken_mail_sender)
+
+    assert level == HARD
+    content = log_file.read_text(encoding="utf-8")
+    assert "Email could not be sent" in content
