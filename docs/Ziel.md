@@ -6,7 +6,10 @@ MoWaTo ist ein Ausbildungsprojekt. Am Ende soll eine Monitoring-Lösung stehen,
 die auf mehreren Rechnern (Clients) installiert wird. Ein Client-Programm
 (Agent) erfasst im Hintergrund Messwerte und überträgt sie an einen zentralen
 Dienst. Der Dienst speichert die Daten und zeigt sie in einem Web-Frontend an.
-Backend, Datenbank und Frontend laufen in einem K3s-Cluster.
+Backend, Datenbank und Frontend laufen in einem K3s-Cluster. Der Cluster läuft
+in einer virtuellen Maschine (VM), die mit Vagrant aus einer Datei im Repo
+erzeugt wird. So kann jedes Teammitglied die Deployment-Umgebung auf dem
+eigenen Rechner nachbauen.
 
 Neben dem Produkt ist das zweite Ziel, dass das Team lernt, wie
 Softwareentwicklung im Team funktioniert (siehe [Lernziele](#lernziele)).
@@ -19,10 +22,12 @@ flowchart LR
         A1[Agent]
         A2[Agent]
     end
-    subgraph K3s["K3s-Cluster"]
-        B[Backend]
-        D[(Datenbank)]
-        F[Web-Frontend]
+    subgraph VM["Vagrant-VM (Linux)"]
+        subgraph K3s["K3s-Cluster"]
+            B[Backend]
+            D[(Datenbank)]
+            F[Web-Frontend]
+        end
     end
     A1 -->|Messwerte| B
     A2 -->|Messwerte| B
@@ -38,6 +43,10 @@ flowchart LR
 5. Das Backend speichert die Daten in der Datenbank.
 6. Das Frontend zeigt die Daten als Monitoring-Übersicht an.
 
+Backend, Datenbank und Frontend laufen als Container in K3s. K3s selbst läuft
+in einer Linux-VM, die Vagrant mit `vagrant up` erzeugt und einrichtet. Den
+geplanten Ablauf zeigt [Diagramm 3 im Sequenzdiagramm](Sequenzdiagramm.md#diagramm-3-deployment-in-k3s-auf-vagrant-geplant-m6).
+
 ## Unterstützte Betriebssysteme
 
 Der Agent soll unter **Windows und Linux** laufen. Begründung und Folgen:
@@ -47,15 +56,15 @@ Der Agent soll unter **Windows und Linux** laufen. Begründung und Folgen:
 
 | Messwert | Beschreibung | Heute vorhanden in |
 |---|---|---|
-| Festplattenbelegung | Belegter Speicher in % je Laufwerk | `monitoring.py` (mit Alarm) |
-| Prozessanzahl | Anzahl laufender Prozesse | `monitoring.py` (mit Alarm) |
-| CPU-Auslastung | Auslastung in % | `system.py` (nur Ausgabe) |
-| RAM-Auslastung | Belegter Arbeitsspeicher in % | `system.py` (nur Ausgabe) |
-| CPU-Kerne | Physische und logische Kerne (Geräteinfo) | `system.py`, `KerneAuslesen.py` |
-| Angemeldete Benutzer | Wer ist angemeldet, An- und Abmeldungen | `BenutzerAuslesen.py` (nur Windows) |
-| Ressourcenintensive Prozesse | Die Prozesse mit der höchsten CPU- oder RAM-Last | noch nicht vorhanden |
-| Uptime | Wie lange der Rechner schon läuft | noch nicht vorhanden |
-| Temperatur | CPU-/Systemtemperatur, sofern der Rechner sie liefert | noch nicht vorhanden |
+| Festplattenbelegung | Belegter Speicher in % je Laufwerk | `src/client/sammler.py`; `src/client/monitoring.py` mit Alarm |
+| Prozessanzahl | Anzahl laufender Prozesse | `src/client/sammler.py`; `src/client/monitoring.py` mit Alarm |
+| CPU-Auslastung | Auslastung in % | `src/client/sammler.py` |
+| RAM-Auslastung | Belegter Arbeitsspeicher in % | `src/client/sammler.py` |
+| CPU-Kerne | Physische und logische Kerne (Geräteinfo) | `src/client/sammler.py`, `src/client/KerneAuslesen.py` |
+| Angemeldete Benutzer | Wer ist angemeldet, An- und Abmeldungen | `src/client/sammler.py`, `src/client/BenutzerAuslesen.py` |
+| Ressourcenintensive Prozesse | Die Prozesse mit der höchsten CPU- oder RAM-Last | `src/client/sammler.py` |
+| Uptime | Wie lange der Rechner schon läuft | `src/client/sammler.py`, `src/client/aktivitaetszeit.py` |
+| Temperatur | CPU-/Systemtemperatur, sofern der Rechner sie liefert | `src/client/temperatur_auslesen.py` |
 
 Hinweis zur Temperatur: `psutil` liefert Temperaturen nur unter Linux
 zuverlässig. Unter Windows ist dafür vermutlich ein anderer Weg nötig. Das
@@ -68,12 +77,13 @@ festzulegen.
 
 Die vorhandenen Python-Dateien bilden einen frühen Prototyp für Messung und
 Alarmierung auf einem einzelnen Rechner. Datenübertragung, Backend, Datenbank,
-Frontend und K3s-Deployment fehlen noch. Wie es weitergeht, steht in der
+Frontend, Vagrant-VM und K3s-Deployment fehlen noch. Wie es weitergeht, steht in der
 [Roadmap](Roadmap.md).
 
 Noch offen: Messintervall, Schnittstelle zwischen Client und Backend,
-Datenbank und Frontend-Technologie, siehe
-[Entscheidungen](entscheidungen/README.md).
+Datenbank und Web-Framework, siehe
+[Entscheidungen](entscheidungen/README.md). Für das Frontend gibt es einen
+Vorschlag: [Entscheidung 0002](entscheidungen/0002-frontend-technologie.md).
 
 ## Lernziele
 
@@ -87,7 +97,8 @@ Das Team soll im Laufe des Projekts lernen:
 - **Zusammenarbeit:** Aufgaben über Issues planen, Entscheidungen dokumentieren.
 - **Client-Server:** Wie Programme über eine API Daten austauschen.
 - **Datenbanken:** Messwerte dauerhaft speichern und abfragen.
-- **Betrieb:** CI/CD, Container und Deployment in K3s.
+- **Betrieb:** CI/CD, virtuelle Maschinen mit Vagrant, Container und
+  Deployment in K3s.
 
 ## Leitlinien
 
