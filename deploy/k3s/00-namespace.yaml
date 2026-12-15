@@ -1,0 +1,6 @@
+# Ein eigener Namensraum: Alles von MoWaTo liegt zusammen und lässt sich mit
+# "kubectl get all -n mowato" ansehen oder mit einem Befehl entfernen.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mowato

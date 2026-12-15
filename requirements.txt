@@ -3,7 +3,7 @@ psutil
 ruff
 # Temperatursensoren unter Windows; unter Linux liefert psutil die Werte.
 PyLibreHardwareMonitor; sys_platform == "win32"
+# Flask für Frontend und Backend; die übrigen Pakete des Backends
+# (PostgreSQL-Treiber, Server) stehen in src/backend/requirements.txt.
 flask
-# Treiber für PostgreSQL im Backend (Entscheidung 0005); [binary] bringt
-# die C-Bibliothek libpq mit, damit es ohne Extra-Installation läuft.
-psycopg[binary]
+-r src/backend/requirements.txt

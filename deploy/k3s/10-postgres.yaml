@@ -1,0 +1,73 @@
+# PostgreSQL für die Messwerte (Entscheidung 0005).
+# Ein StatefulSet statt eines Deployments, weil die Datenbank ihren
+# Speicher (PersistentVolumeClaim) behalten muss, auch nach einem Neustart.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: mowato
+spec:
+  # Nur innerhalb des Clusters erreichbar, unter dem Namen "postgres".
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: mowato
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          env:
+            - name: POSTGRES_USER
+              value: mowato
+            - name: POSTGRES_DB
+              value: mowato
+            # Das Passwort kommt aus dem Secret, nie aus dieser Datei.
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mowato-geheimnisse
+                  key: POSTGRES_PASSWORD
+            # Unterordner, weil der Speicher-Ordner selbst nicht leer sein muss.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "mowato", "-d", "mowato"]
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: daten
+              mountPath: /var/lib/postgresql/data
+  # K3s legt den Speicher selbst an (Speicherklasse local-path, auf der
+  # Festplatte des Knotens). Er bleibt, auch wenn der Pod gelöscht wird.
+  volumeClaimTemplates:
+    - metadata:
+        name: daten
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 5Gi

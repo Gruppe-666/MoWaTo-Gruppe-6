@@ -1,0 +1,32 @@
+# Löscht jede Nacht Messungen, die älter als die Aufbewahrungsdauer sind
+# (src/backend/aufraeumen.py, Entscheidung 0008).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: aufraeumen
+  namespace: mowato
+spec:
+  # Minute Stunde Tag Monat Wochentag: jeden Tag um 03:00 Uhr.
+  schedule: "0 3 * * *"
+  timeZone: "Europe/Berlin"
+  # Läuft ein Aufräumen noch, startet kein zweites.
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: aufraeumen
+              image: ghcr.io/fabr-ii/mowato-backend:latest
+              imagePullPolicy: Always
+              command: ["python", "-m", "src.backend.aufraeumen"]
+              env:
+                - name: MOWATO_AUFBEWAHRUNG_TAGE
+                  value: "30"
+                - name: MOWATO_DATENBANK_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: mowato-geheimnisse
+                      key: MOWATO_DATENBANK_URL

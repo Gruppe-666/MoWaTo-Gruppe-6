@@ -1,0 +1,61 @@
+# Das Backend (src/backend/). Das Image baut GitHub bei jedem Push auf main
+# (.github/workflows/backend-image.yml, Entscheidung 0010).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: mowato
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      containers:
+        - name: backend
+          image: ghcr.io/fabr-ii/mowato-backend:latest
+          # Bei "latest" immer nachsehen, ob es ein neueres Image gibt.
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 5001
+          # Datenbank-URL und Schlüssel stehen im Secret mowato-geheimnisse
+          # (anlegen: docs/Deployment.md). Host und Port setzt das Image.
+          envFrom:
+            - secretRef:
+                name: mowato-geheimnisse
+          # Nur wenn /status mit 200 antwortet (Datenbank erreichbar),
+          # schickt K3s Anfragen an diesen Pod.
+          readinessProbe:
+            httpGet:
+              path: /status
+              port: 5001
+            periodSeconds: 10
+          # Lebt der Prozess noch? Bewusst ohne Datenbank: Ist nur die
+          # Datenbank weg, hilft es nichts, das Backend neu zu starten.
+          livenessProbe:
+            tcpSocket:
+              port: 5001
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: mowato
+spec:
+  selector:
+    app: backend
+  ports:
+    - port: 5001
+      targetPort: 5001

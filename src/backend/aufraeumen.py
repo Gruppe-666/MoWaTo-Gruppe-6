@@ -1,7 +1,7 @@
 """Modul aufraeumen: löscht Messungen, die älter als die Aufbewahrungsdauer sind.
 
 Läuft nicht im Backend selbst, sondern als eigener kurzer Befehl. In K3s
-startet ihn ein CronJob jede Nacht (deploy/k3s/50-aufraeumen.yaml). Von Hand:
+startet ihn ein CronJob jede Nacht (deploy/k3s/40-aufraeumen.yaml). Von Hand:
 
     python -m src.backend.aufraeumen
 

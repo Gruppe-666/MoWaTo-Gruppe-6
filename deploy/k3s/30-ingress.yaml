@@ -1,0 +1,21 @@
+# Macht das Backend von außerhalb des Clusters erreichbar, damit die Clients
+# ihre Messungen schicken können. K3s bringt dafür Traefik mit.
+# Der Rechnername ist ein Platzhalter: Er muss auf die IP der VM zeigen
+# (DNS oder Eintrag in der hosts-Datei der Clients), siehe docs/Deployment.md.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: backend
+  namespace: mowato
+spec:
+  rules:
+    - host: backend.mowato.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 5001

@@ -1,0 +1,10 @@
+# Was beim "docker build" nicht an Docker geschickt wird. Spart Zeit und
+# verhindert, dass lokale Dateien (venv, Logs, Geheimnisse) ins Image geraten.
+.git
+.venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+*.log
+.env
+config.json

@@ -1,0 +1,10 @@
+# Was das Backend zum Laufen braucht, ohne Werkzeuge für Tests.
+# Das Docker-Image installiert nur diese Datei (src/backend/Dockerfile).
+# Die requirements.txt im Hauptverzeichnis bindet sie mit -r ein.
+flask
+# Treiber für PostgreSQL (Entscheidung 0005); [binary] bringt die
+# C-Bibliothek libpq mit, damit es ohne Extra-Installation läuft.
+psycopg[binary]
+# Server für den Betrieb; der eingebaute Flask-Server ist nur für die
+# Entwicklung gedacht. Reines Python, läuft unter Windows und Linux.
+waitress

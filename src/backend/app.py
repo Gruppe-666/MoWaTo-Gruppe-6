@@ -17,6 +17,7 @@ Danach antwortet http://127.0.0.1:5001/status mit "OK".
 import logging
 import os
 
+import waitress
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 
@@ -153,8 +154,11 @@ def main():
         raise SystemExit(f"Backend startet nicht: {fehler}") from fehler
     logger.info("Backend startet auf %s:%s", konfiguration.host,
                 konfiguration.port)
-    erstelle_app(speicher, konfiguration).run(host=konfiguration.host,
-                                              port=konfiguration.port)
+    # waitress statt app.run(): app.run() startet den Entwicklungsserver von
+    # Flask, der laut Flask-Doku nicht für den Betrieb gedacht ist. waitress
+    # ist ein richtiger Server und läuft unter Windows und Linux.
+    waitress.serve(erstelle_app(speicher, konfiguration),
+                   host=konfiguration.host, port=konfiguration.port)
 
 
 if __name__ == "__main__":
