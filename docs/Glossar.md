@@ -25,6 +25,7 @@ alphabetisch einsortieren.
 | **JavaScript** | Programmiersprache, die im Browser läuft. Bei uns nur für den Alarmton: `src/frontend/static/alarm.js`. |
 | **Jinja2** | Python-Bibliothek für HTML-Vorlagen: Platzhalter in einer HTML-Datei werden beim Aufruf mit Daten gefüllt. Kommt mit Flask, Vorlagen liegen in `src/frontend/templates/`. |
 | **JSON** | Textformat für Daten aus Listen und Wörterbüchern, z. B. `{"alarme": []}`. Bei uns für die Mock-Daten und die Adresse `/alarme.json`. |
+| **Jinja2** | Python-Bibliothek für HTML-Vorlagen: Platzhalter in einer HTML-Datei werden beim Aufruf mit Daten gefüllt. Kommt mit Flask, Vorlagen liegen in `src/frontend/templates/`. |
 | **K3s** | Leichtgewichtige Kubernetes-Variante. Darauf sollen Backend, Datenbank und Frontend später laufen. |
 | **Messwert** | Eine gemessene Zahl, z. B. Plattenbelegung in % oder Anzahl Prozesse. |
 | **Mock / Attrappe** | Ersatz für ein echtes Objekt im Test, damit der Test immer gleich ausgeht. Siehe [Tests](Tests.md). |
