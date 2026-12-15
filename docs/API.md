@@ -65,7 +65,9 @@ So sieht eine Messung aus, die ein Client an `POST /messwerte` schickt:
 | `prozessanzahl` | ganze Zahl | Pflicht, ab 0. |
 | `temperatur_grad` | Zahl oder `null` | Pflicht, darf aber `null` sein (z. B. Windows ohne Adminrechte). |
 
-Weitere Felder sind erlaubt, werden aber nicht gespeichert.
+Weitere Felder sind erlaubt, werden aber nicht gespeichert. Der Agent
+(`src/client/nachricht.py`) schickt alle übrigen Messwerte (je Laufwerk,
+Netzwerk, Prozesse, Benutzer, Akku …) unter `details` mit.
 
 ## Antworten
 

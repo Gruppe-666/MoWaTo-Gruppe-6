@@ -132,8 +132,8 @@ Vorläufige Grenzwerte, an einer Stelle in `status.py` gesammelt:
 
 | Messwert | Softlimit | Hardlimit | Herkunft |
 |---|---|---|---|
-| Festplatte % | 80 | 90 | Standard in `monitoring.py` |
-| Prozessanzahl | 250 | 400 | Standard in `monitoring.py` |
+| Festplatte % | 80 | 90 | Standard im Agenten (`src/client/konfiguration.py`) |
+| Prozessanzahl | 250 | 400 | Standard im Agenten (`src/client/konfiguration.py`) |
 | CPU % | 80 | 95 | **vorläufig**, noch nicht entschieden |
 | RAM % | 80 | 95 | **vorläufig**, noch nicht entschieden |
 | Offline nach | 5 Minuten | | **vorläufig**, hängt vom Messintervall ab |

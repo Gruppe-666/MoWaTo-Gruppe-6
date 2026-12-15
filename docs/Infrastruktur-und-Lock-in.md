@@ -48,7 +48,7 @@ den Clients. Eine weitere Cloud-Abhängigkeit gibt es bisher nicht.
 - Plattformunabhängigen Python-Code schreiben und Dateipfade mit `pathlib`
   bauen.
 - Betriebssystem-spezifischen Code in eigene Module legen, wie es
-  `src/client/windows_aufgabe.py` und `src/client/temperatur_auslesen.py`
+  `src/client/autostart.py` und `src/client/temperatur.py`
   schon tun. Dann muss man bei einem Wechsel nur diese Stellen anfassen.
 - Tests und Codeprüfung lokal ausführbar halten (`python -m pytest`,
   `python -m ruff check .`). Die CI ruft nur dieselben Befehle auf.

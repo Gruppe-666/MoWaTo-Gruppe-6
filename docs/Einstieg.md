@@ -54,11 +54,11 @@ Am Ende sollte eine Zusammenfassung mit ausschließlich bestandenen Tests
 stehen. Wenn nicht, siehe
 [Häufige Probleme](#häufige-probleme).
 
-Ein Skript ausprobieren:
+Den Agenten ausprobieren:
 
 ```bash
-python monitoring.py --help
-python monitoring.py --check processes
+python mowato.py --help
+python mowato.py messen
 ```
 
 Was die einzelnen Skripte tun, steht in der

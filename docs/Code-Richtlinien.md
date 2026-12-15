@@ -19,7 +19,7 @@ dem offiziellen Python-Stil, und an dem, was im Projekt schon gut funktioniert.
 | Funktionen, Variablen | `klein_mit_unterstrich` | `prozessanzahl_ermitteln`, `logdatei` |
 | Konstanten | `GROSS_MIT_UNTERSTRICH` | `SOFTLIMIT`, `HARD` |
 | Klassen | `GrossGeschrieben` | `MessErgebnis` |
-| Dateien / Module | `klein_mit_unterstrich.py` | `festplatten_schwellenwerte.py` |
+| Dateien / Module | `klein_mit_unterstrich.py` | `test_client_pruefung.py` |
 
 Funktionsnamen beschreiben eine Tätigkeit (`ermitteln`, `pruefen`,
 `schreibe_log`). Namen wie `test1`, `x` oder `script-1` vermeiden.

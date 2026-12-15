@@ -76,8 +76,8 @@ Themen berührt.
   ([Entscheidung 0001](docs/entscheidungen/0001-betriebssysteme.md)).
 - Code des Client-Agenten gehört nach `src/client/` und wird aus Tests und
   anderen Modulen als `src.client.<modul>` importiert. Im Hauptverzeichnis
-  bleiben nur Startdateien (z. B. `monitoring.py`) und alte Prototypen, die
-  noch nicht umgezogen sind ([docs/Architektur.md](docs/Architektur.md#client-paket)).
+  bleiben nur Startdateien wie `mowato.py`
+  ([docs/Architektur.md](docs/Architektur.md#client-paket)).
 - Fremde, nicht committete Änderungen lässt du unverändert.
 - Passwörter, Tokens und echte Mailadressen gehören weder in Code noch in
   Ausgaben. Nutze Platzhalter wie `admin@test.local`.

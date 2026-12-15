@@ -75,9 +75,10 @@ der Abrechnungsseite des jeweiligen GitHub-Kontos.
 
 PyLibreHardwareMonitor wird nur unter Windows installiert und genutzt; unter
 Linux liest `psutil` die Temperaturen. Für CPU-Werte braucht Windows meist
-Administratorrechte (`mowato.py --temperatur-als-admin`). Das kostet keine
-Lizenzgebühr, aber Administratorrechte und Wartung müssen im Betrieb
-eingeplant werden.
+Administratorrechte. Der Agent läuft bewusst ohne
+([Entscheidung 0009](entscheidungen/0009-agent-client-id-rechte-festplatte.md)),
+deshalb fehlt die CPU-Temperatur unter Windows meist. Das kostet keine
+Lizenzgebühr.
 
 ## Prüfschritte für neue Abhängigkeiten
 

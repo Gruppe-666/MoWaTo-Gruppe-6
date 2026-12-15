@@ -56,15 +56,21 @@ Der Agent soll unter **Windows und Linux** laufen. Begründung und Folgen:
 
 | Messwert | Beschreibung | Heute vorhanden in |
 |---|---|---|
-| Festplattenbelegung | Belegter Speicher in % je Laufwerk | `src/client/sammler.py`; `src/client/monitoring.py` mit Alarm |
-| Prozessanzahl | Anzahl laufender Prozesse | `src/client/sammler.py`; `src/client/monitoring.py` mit Alarm |
-| CPU-Auslastung | Auslastung in % | `src/client/sammler.py` |
-| RAM-Auslastung | Belegter Arbeitsspeicher in % | `src/client/sammler.py` |
-| CPU-Kerne | Physische und logische Kerne (Geräteinfo) | `src/client/sammler.py`, `src/client/KerneAuslesen.py` |
-| Angemeldete Benutzer | Wer ist angemeldet, An- und Abmeldungen | `src/client/sammler.py`, `src/client/BenutzerAuslesen.py` |
-| Ressourcenintensive Prozesse | Die Prozesse mit der höchsten CPU- oder RAM-Last | `src/client/sammler.py` |
-| Uptime | Wie lange der Rechner schon läuft | `src/client/sammler.py`, `src/client/aktivitaetszeit.py` |
-| Temperatur | CPU-/Systemtemperatur, sofern der Rechner sie liefert | `src/client/temperatur_auslesen.py` |
+| Festplattenbelegung | Belegter Speicher in % je Laufwerk; ans Backend geht das vollste | `src/client/messung.py` |
+| Prozessanzahl | Anzahl laufender Prozesse | `src/client/messung.py` |
+| CPU-Auslastung | Auslastung in %, gesamt und je Kern, Frequenz, Lastdurchschnitt | `src/client/messung.py` |
+| RAM-Auslastung | Belegter Arbeitsspeicher und Swap in % | `src/client/messung.py` |
+| CPU-Kerne | Physische und logische Kerne (Geräteinfo) | `src/client/messung.py` |
+| Angemeldete Benutzer | Wer ist angemeldet, seit wann | `src/client/messung.py` |
+| Ressourcenintensive Prozesse | Die Prozesse mit der höchsten CPU- oder RAM-Last | `src/client/messung.py` |
+| Uptime | Wie lange der Rechner schon läuft | `src/client/messung.py` |
+| Netzwerk | Gesendete und empfangene Daten, Netzwerkkarten mit IPv4-Adresse | `src/client/messung.py` |
+| Akku | Ladestand und Netzteil, falls vorhanden | `src/client/messung.py` |
+| Temperatur | CPU-/Systemtemperatur, sofern der Rechner sie liefert | `src/client/temperatur.py` |
+
+Grenzwerte prüft der Agent für Festplatte, Prozessanzahl, CPU, RAM und
+Temperatur (`src/client/pruefung.py`). Ans Backend gehen alle Werte: die
+fünf Hauptwerte als eigene Felder, alles andere unter `details`.
 
 Hinweis zur Temperatur: `psutil` liefert Temperaturen nur unter Linux
 zuverlässig. Unter Windows ist dafür vermutlich ein anderer Weg nötig. Das

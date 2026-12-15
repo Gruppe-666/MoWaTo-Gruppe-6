@@ -68,27 +68,36 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     autonumber
-    actor ADM as Admin
-    participant MON as monitoring.py
+    participant PLAN as Aufgabenplaner<br/>(Windows / systemd)
+    participant AG as Agent<br/>(mowato.py lauf)
     participant ALA as alarm.py
     participant LOG as alarm.log
     participant SMTP as SMTP-Server
+    participant PUF as puffer/
+    participant BE as Backend
 
-    ADM->>MON: python monitoring.py --check all --mail-empfaenger admin@test.local
-    loop für Plattenplatz und Prozesse
-        MON->>MON: messen (psutil)
-        MON->>ALA: alarm_pruefen(wert, soft, hard, text)
-        alt wert ≤ Softlimit
-            ALA-->>MON: ok
-        else wert > Softlimit
-            ALA->>LOG: Warnung anhängen (Datei)
-            ALA-->>ADM: Warnung auf Konsole
-        else wert > Hardlimit
-            ALA->>LOG: Alarm anhängen (Datei)
-            ALA-->>ADM: Alarm auf Konsole
-            ALA->>SMTP: E-Mail senden (SMTP, Port 25, STARTTLS)
-            SMTP-->>ADM: E-Mail
+    PLAN->>AG: jede Minute starten
+    AG->>AG: messen (psutil), Nachricht bauen
+    loop für jeden Messwert mit Grenzwert
+        AG->>ALA: alarm_pruefen(wert, soft, hard, text)
+        alt wert > Softlimit
+            ALA->>LOG: Warnung oder Alarm anhängen (Datei)
         end
+        opt wert > Hardlimit und Mail eingestellt
+            ALA->>SMTP: E-Mail senden (SMTP, STARTTLS)
+        end
+    end
+    loop für jede gepufferte Messung, älteste zuerst
+        AG->>BE: POST /messwerte (HTTP, Bearer-Schlüssel)
+        BE-->>AG: 201
+    end
+    AG->>BE: POST /messwerte (neue Messung)
+    alt 201 Created
+        BE-->>AG: gespeichert, Exit-Code 0
+    else nicht erreichbar, 401/403 oder 5xx
+        AG->>PUF: Messung ablegen, Exit-Code 1
+    else 400 Bad Request
+        BE-->>AG: Fehlerliste, Messung verworfen, Exit-Code 1
     end
 ```
 
@@ -183,23 +192,26 @@ es im Diagramm.
 
 ### 4. Betrieb (Software)
 
-Der Admin startet [monitoring.py](../monitoring.py) in der Konsole. Das
-Monitoring misst mit `psutil` die Plattenbelegung in Prozent und die Anzahl der
-Prozesse. Dabei fragt es das eigene Betriebssystem ab, es gibt keinen
-Netzwerkverkehr. Jeden Messwert übergibt es per Funktionsaufruf an
-`alarm_pruefen` in [alarm.py](../alarm.py). `pruefe_wert` vergleicht mit `>`.
-Ein Wert **genau** auf dem Limit gilt deshalb noch nicht als Überschreitung.
+Der Aufgabenplaner des Betriebssystems startet jede Minute
+`python mowato.py lauf` ([Entscheidung 0003](entscheidungen/0003-regelmaessig-messen.md)).
+Der Agent misst mit `psutil` alle Messwerte. Dabei fragt er nur das eigene
+Betriebssystem ab, ohne Netzwerkverkehr. Jeden Messwert mit Grenzwert
+übergibt er per Funktionsaufruf an `alarm_pruefen` in
+[alarm.py](../src/client/alarm.py). `pruefe_wert` vergleicht mit `>`. Ein Wert
+**genau** auf dem Limit gilt deshalb noch nicht als Überschreitung.
 
 - **≤ Softlimit:** nichts außer dem Rückgabewert `"ok"`.
-- **> Softlimit:** Warnung auf der Konsole und eine Zeile in `alarm.log`.
-- **> Hardlimit:** zusätzlich eine E-Mail per SMTP, aber nur, wenn
-  `--mail-empfaenger` angegeben ist. Ohne diesen Parameter wird keine Mail
-  verschickt. Schlägt der Versand fehl, landet die Fehlermeldung auf der
-  Konsole und im Log, und das Programm läuft weiter (nicht im Diagramm).
+- **> Softlimit:** eine Zeile in `logs/alarm.log`.
+- **> Hardlimit:** zusätzlich eine E-Mail per SMTP, aber nur, wenn in
+  `config.json` unter `mail` ein Mailserver eingetragen ist. Schlägt der
+  Versand fehl, landet die Fehlermeldung im Log, und der Lauf geht weiter
+  (nicht im Diagramm).
 
-Standard ist Port 25 mit STARTTLS. Port 587 gibt es nur mit `--mail-port 587`,
-STARTTLS lässt sich mit `--kein-tls` abschalten. Eine Anmeldung am Mailserver
-lässt sich über die Kommandozeile nicht einstellen.
+Danach schickt der Agent die Messung per HTTP an das Backend
+([API.md](API.md)). Vorher schickt er alle Messungen, die noch im Puffer
+liegen, damit das Backend sie in zeitlicher Reihenfolge bekommt. Ist das
+Backend nicht erreichbar, kommt die neue Messung in den Puffer und wird beim
+nächsten Lauf nachgesendet.
 
 ### 5. Deployment in K3s auf Vagrant (geplant)
 
@@ -255,9 +267,10 @@ Container-Registry und wie Passwörter im Cluster abgelegt werden (Roadmap M6).
 | SMTP (TCP, Port 25 oder 587) | alarm.py → SMTP-Server | E-Mail bei Überschreitung des Hardlimits |
 | STARTTLS / TLS | alarm.py → SMTP-Server | Verschlüsselt die SMTP-Verbindung nach dem Verbindungsaufbau |
 | IMAP (Beispiel) | Postfach → Admin | Admin ruft die Mail ab, nicht Teil unseres Codes |
-| *kein Netzprotokoll:* Funktionsaufruf | monitoring.py → alarm.py | Messwert, Limits und Meldungstext übergeben (gleicher Python-Prozess) |
+| HTTP (Port 5001) | Agent → Backend | `POST /messwerte` mit JSON und `Authorization: Bearer <schlüssel>` |
+| *kein Netzprotokoll:* Funktionsaufruf | pruefung.py → alarm.py | Messwert, Limits und Meldungstext übergeben (gleicher Python-Prozess) |
 | *kein Netzprotokoll:* Dateizugriff | alarm.py → alarm.log | Meldung als Zeile anhängen (UTF-8) |
-| *kein Netzprotokoll:* Systemabfrage | monitoring.py → Betriebssystem | `psutil` liest Plattenplatz und Prozessliste |
+| *kein Netzprotokoll:* Systemabfrage | messung.py → Betriebssystem | `psutil` liest CPU, RAM, Festplatten, Netzwerk, Prozesse, Benutzer |
 | HTTPS | Vagrant → Internet | Box (VM-Abbild) beim ersten `vagrant up` herunterladen (geplant) |
 | SSH | Vagrant / Admin → VM | Provisionierung und `vagrant ssh` (geplant) |
 | HTTPS | VM → get.k3s.io | K3s-Installationsskript laden (geplant) |

@@ -1,7 +1,7 @@
 # Offene Fragen zum Client (Agent)
 
-Stand: 11.12.2026, nach dem Merge von PR #18 („Qs leo“) in `main`. Der
-Client-Code liegt dort in `src/client/`.
+Stand: 15.12.2026, nach dem Neuschreiben des Agenten (`python mowato.py`,
+Code in `src/client/`).
 
 Diese Liste sammelt, was beim Review des Clients offen geblieben ist. Fragen,
 die eine Entscheidung brauchen, werden nach
@@ -9,106 +9,53 @@ die eine Entscheidung brauchen, werden nach
 Fehler und Aufräumarbeiten eignen sich als Issues. Bitte erledigte Punkte
 abhaken oder entfernen.
 
+## Erledigt mit dem neuen Agenten
+
+| Frage | Antwort |
+|---|---|
+| 1. Welches Programm ist „der Agent“? | Nur noch eines: `python mowato.py` (`src/client/agent.py`). Es misst alles, prüft alle Grenzwerte und sendet ans Backend. `monitoring.py`, `BenutzerAuslesen.py`, `KerneAuslesen.py` und das alte `mowato.py` sind darin aufgegangen und entfernt. |
+| 2. Messintervall | Eine Minute über den Aufgabenplaner ([Entscheidung 0003](entscheidungen/0003-regelmaessig-messen.md)). |
+| 3. Adminrechte der Windows-Aufgabe | Ohne Adminrechte; die CPU-Temperatur ist unter Windows dann meist `null` ([Entscheidung 0009](entscheidungen/0009-agent-client-id-rechte-festplatte.md)). |
+| 4. Autostart unter Linux | systemd-Timer des Benutzers: `python mowato.py autostart einrichten`. |
+| 6. Client-ID | Rechnername, in `config.json` überschreibbar ([Entscheidung 0009](entscheidungen/0009-agent-client-id-rechte-festplatte.md)). |
+| Fehler: CPU-Last pro Prozess immer 0 | Behoben: zwei Abrufe, dazwischen die Pause der CPU-Messung (`messung.prozesse_vorbereiten`). |
+| Fehler: Logs im Arbeitsordner (`System32`) | Behoben: alle Dateien liegen im Datenordner aus `pfade.py`. |
+| Doppelter Code (Kerne, Benutzer) | Entfernt, alles steht in `messung.py`. |
+| Base64-PowerShell in `windows_aufgabe.py` | Entfällt: Ohne Adminrechte reicht ein einfacher `schtasks`-Aufruf (`autostart.py`). |
+| Altlasten `script-1.py`, `festplatten_schwellenwerte.py`, `system.py`, `C:/` als Standardpfad | Entfernt. |
+
 ## Fragen, die eine Entscheidung brauchen
-
-### 1. Welches Programm ist „der Agent“?
-
-Heute gibt es vier Wege, die jeweils etwas anderes tun:
-
-| Einstieg | Misst | Prüft Grenzwerte | Läuft regelmäßig |
-|---|---|---|---|
-| `src/client/mowato.py` | alle Messwerte, schreibt JSON | nein | ja, über die Windows-Aufgabe |
-| `src/client/monitoring.py` | nur Festplatte und Prozessanzahl | ja | nein |
-| `automatisches_monitoring.py` | ruft `monitoring.py` und die Benutzererfassung auf | ja | ja, als Endlosschleife |
-| `src/client/BenutzerAuslesen.py --start` | nur An- und Abmeldungen | nein | ja, als eigener Dauerprozess |
-
-Folge: Im Hintergrund läuft nie eine Grenzwertprüfung.
-
-- **Vorschlag:** `mowato.py` wird der einzige Agent. Er misst alles, prüft alle
-  Werte mit `alarm.py` und speichert das Ergebnis. `monitoring.py` und
-  `automatisches_monitoring.py` gehen darin auf.
-
-### 2. Messintervall
-
-- **Vorschlag:** jede Minute.
-  - Die Windows-Aufgabenplanung kann nicht öfter als einmal pro Minute starten.
-    Für kürzere Abstände bräuchte man einen Dauerprozess.
-  - Festplatte, Prozessanzahl, Benutzer und Uptime ändern sich langsam.
-  - Das Frontend zeigt einen Client nach 5 Minuten als offline. Bei einer
-    Minute dürfen also vier Läufe ausfallen.
-
-### 3. Adminrechte der Windows-Aufgabe (`/RL HIGHEST`)
-
-- **Mit Adminrechten:** Die CPU-Temperatur ist unter Windows lesbar. Dafür
-  läuft das Programm jede Minute mit vollen Rechten.
-- **Ohne Adminrechte:** Das ist sicherer, aber die CPU-Temperatur fehlt unter
-  Windows. Im JSON steht dann ein Hinweis unter `temperatur.hinweis`.
-
-### 4. Autostart unter Linux
-
-Bisher gibt es nur die Windows-Aufgabe
-([Entscheidung 0001](entscheidungen/0001-betriebssysteme.md) verlangt beide
-Betriebssysteme).
-
-- **systemd-Timer:** Das ist der übliche Weg auf heutigen Distributionen, und
-  die Logs landen in journald. **Vorschlag.**
-- **cron:** Das ist einfacher, aber nicht überall vorinstalliert, und es gibt
-  keine einheitlichen Logs.
 
 ### 5. Grenzwerte
 
-Grenzwerte gibt es nur für Festplatte und Prozessanzahl. Sie werden nur über
-die Kommandozeile eingestellt.
+Der Agent prüft Festplatte, Prozessanzahl, CPU, RAM und Temperatur. Die
+Grenzwerte stehen in `config.json` (Standard in `src/client/konfiguration.py`,
+gleich wie im Frontend). Offen ist nur noch:
 
-- Welche Messwerte bekommen Soft- und Hardlimits (CPU, RAM, Temperatur)?
-- Wie hoch sind sie?
-- Kommen sie aus einer Konfigurationsdatei statt von der Kommandozeile?
+- Wie hoch sind die Grenzwerte endgültig? Besonders die Temperatur
+  (vorläufig 80 / 90 °C).
+- Sollen Agent und Frontend dieselbe Quelle für die Grenzwerte nutzen? Heute
+  stehen sie an zwei Stellen.
 
 ### 6. Datenformat für das Backend (wichtig für M4)
 
-- Der Zeitstempel `zeitpunkt` hat keine Zeitzone.
-- Der Client wird nur über den Rechnernamen erkannt, eine eindeutige
-  Client-ID fehlt.
+Der Agent sendet im Format aus [API.md](API.md) und schickt alle weiteren
+Messwerte unter `details` mit. Noch offen:
+
+- Der Zeitstempel `zeitpunkt` hat keine Zeitzone. Das Backend lehnt Zeitzonen
+  vorerst ab.
 - Das JSON hat keine Schema-Version. Das ist eine Nummer für das Datenformat,
   damit das Backend alte und neue Clients unterscheiden kann.
-
-Das Grundformat steht inzwischen fest
-([Entscheidung 0006](entscheidungen/0006-api-datenformat.md), [API](API.md)).
-Das Backend verlangt eine `client_id` und lehnt Zeitpunkte mit Zeitzone vorerst
-ab. Die drei Punkte oben sind damit aber noch nicht endgültig entschieden.
-
-### 7. Nummer der Backend-Entscheidung (erledigt)
-
-Die Backend-Entscheidung heißt jetzt
-[`0004-backend-technologie.md`](entscheidungen/0004-backend-technologie.md).
+- Das Backend speichert `details` noch nicht.
 
 ## Fehler
 
-- [ ] **Die CPU-Last pro Prozess ist immer 0.** Betroffen ist
-      `ressourcenintensive_prozesse_ermitteln` in `src/client/sammler.py`.
-      psutil liefert beim ersten Abruf von `cpu_percent` je Prozess immer 0.
-      Man braucht zwei Abrufe mit einer kurzen Pause dazwischen. Dadurch ist
-      die Liste `nach_cpu` im Moment wertlos.
-- [ ] **Logdateien landen im aktuellen Arbeitsordner.** Gemeint sind
-      `alarm.log`, `messdaten.log` und `logs/benutzer.log`. Startet die
-      Windows-Aufgabe das Programm, ist das meist `C:\Windows\System32`.
-      Besser: die Standardordner aus `src/client/pfade.py` verwenden.
+- [ ] Bei überschrittenem Hardlimit schickt jeder Lauf eine Mail, also bis
+      zu einer pro Minute. Eine Sperrzeit fehlt.
 
 ## Aufräumen
 
-- [ ] Doppelter Code:
-  - `src/client/KerneAuslesen.py` und `system.py` lesen die CPU-Kerne aus, das
-    macht schon `sammler.cpu_kerne_ermitteln`.
-  - `BenutzerAuslesen.py` doppelt sich mit
-    `sammler.angemeldete_benutzer_ermitteln`.
-- [ ] `src/client/windows_aufgabe.py` baut PowerShell-Befehle über Base64
-      zusammen. Für Anfänger ist das schwer zu lesen, und es lässt sich kaum
-      testen. Vereinfachen, falls die Entscheidung zu Frage 3 das erlaubt.
-- [ ] Altlasten aus der [Bestandsaufnahme](Bestandsaufnahme.md#bekannte-baustellen):
-  - `script-1.py` ist leer.
-  - `festplatten_schwellenwerte.py` misst schon beim Import.
-  - `plattenplatz_ermitteln` hat `C:/` als Standardpfad.
-  - `verteilungsdiagramm.md` liegt im Hauptverzeichnis.
+- [ ] `verteilungsdiagramm.md` liegt im Hauptverzeichnis statt in `docs/`.
 - [ ] In der Bestandsaufnahme ist „Die CI testet nur unter Linux“ veraltet.
       Seit PR #16 gibt es eine Windows-Pipeline, der Punkt kann abgehakt
       werden.

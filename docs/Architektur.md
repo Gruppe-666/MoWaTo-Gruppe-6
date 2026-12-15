@@ -49,25 +49,40 @@ festgelegt werden, bevor das Backend im Betrieb läuft.
 
 ## Client-Paket
 
-Der lokale Agent ist in kleine Module mit jeweils einer Aufgabe aufgeteilt:
+Der Agent ist **ein** Programm mit einem Einstieg: `python mowato.py`. Er ist
+in kleine Module mit jeweils einer Aufgabe aufgeteilt:
 
 | Modul | Verantwortung |
 |---|---|
-| `mowato.py` | Kommandozeile, Ablaufsteuerung und Terminalausgabe |
-| `sammler.py` | CPU, RAM, Festplatten, Prozesse, Benutzer und Uptime erfassen |
-| `temperatur_auslesen.py` | Temperaturmessung und plattformspezifische Sensoren |
-| `json_speicher.py` | Atomare Speicherung des aktuellen Messstands |
-| `pfade.py` | Standardordner für Messwerte und Logs unter Windows und Linux |
-| `windows_aufgabe.py` | UAC, fensterloser Interpreter und Windows-Aufgabenplanung |
-| `monitoring.py` | Grenzwertprüfungen für Festplatten und Prozessanzahl |
-| `alarm.py` | Alarmstufen, Protokollierung und optionaler Mailversand |
-| `BenutzerAuslesen.py` | An- und Abmeldungen als Hintergrundüberwachung protokollieren |
-| `KerneAuslesen.py` | CPU-Kerne separat ausgeben und protokollieren |
-| `aktivitaetszeit.py` | Uptime-Berechnung und lesbare Zeitdauer |
+| `agent.py` | Kommandozeile (`messen`, `lauf`, `konfiguration`, `autostart`) und Ablauf eines Laufs |
+| `messung.py` | Alle Messwerte mit psutil erfassen: System, CPU, RAM und Swap, Festplatten, Netzwerk, Prozesse, Benutzer, Laufzeit, Akku |
+| `temperatur.py` | Temperatursensoren unter Linux (psutil) und Windows (LibreHardwareMonitor) |
+| `nachricht.py` | Messwerte in das Format der API bringen ([API.md](API.md)) |
+| `pruefung.py` | Jeden Messwert mit Grenzwert an `alarm.py` übergeben |
+| `alarm.py` | Alarmstufen, Protokollierung und optionaler Mailversand (nutzt auch das Frontend) |
+| `versand.py` | Messung per HTTP an das Backend senden, bei Fehlern puffern und nachsenden |
+| `speicher.py` | JSON-Dateien atomar schreiben, Puffer verwalten |
+| `konfiguration.py` | `config.json` lesen, Standardwerte |
+| `autostart.py` | Jede Minute starten: Windows-Aufgabenplanung oder systemd-Timer |
+| `ausgabe.py` | Lesbare Terminalausgabe |
+| `pfade.py` | Standard-Datenordner unter Windows und Linux |
 
-Die Module importieren sich innerhalb des Pakets relativ. Der Einstieg
-`mowato.py` koordiniert Sammler, Ausgabe, Speicherung und Windows-Aufgabe,
-enthält aber keine eigene Mess- oder Betriebssystemimplementierung.
+Ein Lauf (`python mowato.py lauf`) geht so:
+
+```mermaid
+flowchart LR
+    M[messung.alles_messen] --> N[nachricht.nachricht_bauen]
+    N --> S[speicher: messwerte.json]
+    N --> P[pruefung + alarm: alarm.log, Mail]
+    N --> V[versand.messung_zustellen]
+    V -->|201| B[(Backend)]
+    V -->|nicht erreichbar| PU[(puffer/)]
+    PU -->|nächster Lauf| V
+```
+
+Die Module importieren sich mit vollem Namen (`from src.client import
+messung`). Darum muss das Programm aus dem Hauptverzeichnis heraus starten.
+Dafür gibt es die Startdatei `mowato.py`.
 
 ## Projektstruktur
 
@@ -103,7 +118,7 @@ enthält aber keine eigene Mess- oder Betriebssystemimplementierung.
 │   ├── frontend/             Tests für App, Datenquelle und Status-Logik
 │   ├── test_integration.py   Integrationstests: monitoring und alarm zusammen
 │   └── test_*.py             Tests der Client-Module aus src/client/
-├── *.py                      Verbleibende Prototypen und Startdateien
+├── mowato.py                 Startdatei des Agenten
 ├── AGENTS.md                 Anweisungen für KI-Assistenten
 ├── CONTRIBUTING.md
 ├── LICENSE
@@ -112,9 +127,8 @@ enthält aber keine eigene Mess- oder Betriebssystemimplementierung.
 └── Vagrantfile               (geplant) VM mit K3s für das Deployment
 ```
 
-Der Agent-Kern liegt in `src/client/`. Einige historische Prototypen und
-Startdateien (z. B. `monitoring.py`) liegen weiterhin im Hauptverzeichnis, damit bestehende
-Aufrufe und Importe nicht unbeabsichtigt brechen. Die Tests liegen vorerst
+Der Agent liegt in `src/client/`. Im Hauptverzeichnis liegt nur seine
+Startdatei `mowato.py`. Die Tests liegen vorerst
 ebenfalls unter `tests/`; eine weitere Verschiebung in Unterverzeichnisse ist
 nicht Teil dieser Paketstruktur.
 

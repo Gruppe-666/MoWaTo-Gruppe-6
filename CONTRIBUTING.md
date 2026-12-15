@@ -64,7 +64,7 @@ Bezug auf ein Issue: #12
 
 Beispiele:
 
-- ✅ `RAM-Auslastung in monitoring.py ermitteln`
+- ✅ `Swap-Auslastung in messung.py ermitteln`
 - ✅ `Logpfad unter Linux korrigieren (#14)`
 - ❌ `änderungen`
 - ❌ `kleiner fix`

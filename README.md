@@ -24,13 +24,13 @@ pip install -r requirements.txt
 python -m pytest
 ```
 
-Alle geplanten lokalen Messwerte können gemeinsam als JSON ausgegeben werden:
+Den Agenten ausprobieren (aus dem Hauptverzeichnis):
 
 ```bash
-python src/client/mowato.py --format json
+python mowato.py messen          # alle Messwerte lesbar anzeigen
+python mowato.py messen --json   # so, wie sie ans Backend gehen
+python mowato.py --help          # alle Befehle
 ```
-
-Für eine lesbare Terminalansicht kann `--format lesbar` verwendet werden.
 
 Ausführliche Anleitung: [docs/Einstieg.md](docs/Einstieg.md)
 
@@ -66,7 +66,7 @@ Alle Dokumente im Überblick: [docs/README.md](docs/README.md)
 │   ├── backend/        (geplant)
 │   └── frontend/       (geplant)
 ├── tests/              Automatische Tests (pytest)
-├── *.py                Prototyp-Skripte im Hauptverzeichnis
+├── mowato.py           Startdatei des Agenten
 ├── requirements.txt    Python-Abhängigkeiten
 └── Vagrantfile         (geplant) VM, in der K3s für das Deployment läuft
 ```
@@ -79,32 +79,29 @@ Prototypen und Startdateien liegen weiterhin im Hauptverzeichnis.
 
 Das Alarmsystem in `alarm.py` weiß nicht, *was* gemessen wird. Es bekommt nur
 einen Wert, zwei Limits und einen Text. Deshalb kann jede neue Messgröße es
-ohne Änderung nutzen. Alle Änderungen passieren in `monitoring.py`.
+ohne Änderung nutzen.
 
-Beispiel: RAM-Auslastung in Prozent.
+Beispiel: Swap-Auslastung in Prozent soll einen Alarm auslösen.
 
-1. **Messen:** Eine Funktion `ram_ermitteln()` schreiben, die den Wert mit
-   `psutil` ausliest, ausgibt und zurückgibt. Vorbild:
-   `prozessanzahl_ermitteln()`.
-2. **Prüfen:** Eine Funktion `ram_pruefen(softlimit, hardlimit, **alarm_optionen)`
-   schreiben, die den Messwert an `alarm_pruefen()` übergibt. Vorbild:
-   `prozesse_pruefen()`.
-3. **Parameter:** In `lese_parameter()` die Parameter `--ram-soft` und
-   `--ram-hard` ergänzen und bei `--check` den Wert `"ram"` erlauben.
-4. **Aufrufen:** In `main()` einen `if`-Zweig für `"ram"` ergänzen.
-5. **Testen:** Tests in `tests/test_monitoring.py` schreiben. Vorbild:
-   `test_prozessanzahl_ermitteln_zaehlt_pids`. Dort ersetzt `monkeypatch` die
+1. **Messen:** Steht der Wert schon in `src/client/messung.py`? Swap ja
+   (`ram_ermitteln()`). Sonst dort eine Funktion `..._ermitteln()` schreiben
+   und in `alles_messen()` aufrufen.
+2. **Ans Backend:** Alle Messwerte gehen unter `details` ohnehin mit. Soll der
+   Wert ein eigenes Feld werden, in `src/client/nachricht.py` ergänzen und
+   mit dem Backend abstimmen ([API.md](docs/API.md)).
+3. **Prüfen:** In `src/client/konfiguration.py` den Grenzwert in
+   `STANDARD_GRENZWERTE` eintragen und in `src/client/pruefung.py` einen Text
+   in `BESCHREIBUNGEN`. Mehr ist nicht nötig: `grenzwerte_pruefen()` geht
+   automatisch über alle Grenzwerte.
+4. **Testen:** Tests in `tests/test_messung.py` bzw.
+   `tests/test_client_pruefung.py` schreiben. Dort ersetzt `monkeypatch` die
    `psutil`-Funktion durch einen festen Wert, damit der Test auf jedem Rechner
    gleich läuft.
-6. **Dokumentieren:** Die Parametertabelle in
+5. **Dokumentieren:** [docs/Ziel.md](docs/Ziel.md#messwerte) und
    [docs/Bestandsaufnahme.md](docs/Bestandsaufnahme.md) ergänzen.
 
-**Gut gelöst:** Messen und Bewerten sind getrennt. Eine neue Messung braucht
-keine eigene Log- oder Mail-Logik.
-
-**Noch umständlich:** Für jede neue Messgröße muss man `monitoring.py` an vier
-Stellen ändern, und die erlaubten Werte für `--check` stehen fest im Code. Ob
-sich ein Umbau lohnt, entscheidet das Team.
+**Gut gelöst:** Messen, Prüfen und Senden sind getrennte Module. Eine neue
+Messung braucht keine eigene Log-, Mail- oder Versandlogik.
 
 ## Lizenz
 

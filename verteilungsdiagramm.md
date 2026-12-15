@@ -2,21 +2,23 @@
 
 ```mermaid
 flowchart TD
-    subgraph Windows["Windows-Rechner"]
+    subgraph Client["Client-Rechner (Windows oder Linux)"]
+        PLAN["Aufgabenplaner / systemd-Timer"]
         subgraph Python["Python-Laufzeitumgebung"]
-            A["festplatten_schwellenwerte.py"]
-            B["monitoring.py"]
+            A["mowato.py (Agent)"]
             C["alarm.py"]
         end
-        D["Dateisystem"]
-        E["alarm.log"]
+        D["Betriebssystem (psutil)"]
+        E["Datenordner: config.json, logs/, puffer/"]
 
-        A --> B
+        PLAN -->|jede Minute| A
+        A -->|Messwerte erfassen| D
         A --> C
-        B -->|Messdaten erfassen| D
+        A -->|Puffer, Logs| E
         C -->|Alarm speichern| E
     end
 
+    A -->|HTTP POST /messwerte| B["Backend"]
     C -.->|Optionaler E-Mail-Versand| F["SMTP-Server"]
     F -.-> G["Kunde"]
 ```

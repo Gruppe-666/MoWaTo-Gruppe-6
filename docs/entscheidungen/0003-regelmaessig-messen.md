@@ -1,8 +1,8 @@
 # 0003: Regelmäßige Messung über den Aufgabenplaner des Betriebssystems
 
-- **Status:** vorgeschlagen
+- **Status:** angenommen (2026-12-15)
 - **Datum:** 2026-12-11
-- **Beteiligt:** Gruppe 6
+- **Beteiligt:** Gruppe 6, Konrad
 
 ## Ausgangslage
 
@@ -25,15 +25,21 @@ welcher der beiden übrigen Wege für den Dauerbetrieb gilt.
 
 ## Entscheidung
 
-Vorschlag: Wir nehmen **A, den Aufgabenplaner des Betriebssystems**, für den
+Wir nehmen **A, den Aufgabenplaner des Betriebssystems**, für den
 Dauerbetrieb, weil er Neustarts und Abstürze übersteht und es für Windows
 schon eine getestete Umsetzung gibt. `monitoring.py --intervall` bleibt für
 Tests von Hand und Vorführungen.
 
+**Nachtrag 2026-12-15:** Mit dem neuen Agenten heißen die Befehle
+`python mowato.py autostart einrichten` (Aufgabenplaner) und
+`python mowato.py lauf --intervall 60` (von Hand). Unter Linux ist der
+Aufgabenplaner ein systemd-Timer des Benutzers. Die Aufgabe läuft ohne
+Administratorrechte ([Entscheidung 0009](0009-agent-client-id-rechte-festplatte.md)).
+
 ## Folgen
 
 - Für Linux braucht es noch eine Einrichtung per cron oder systemd-Timer
-  (eigenes Issue).
+  (erledigt: systemd-Timer, `src/client/autostart.py`).
 - Ein einzelner Lauf muss bei einem Fehler mit einem Exit-Code ungleich 0
   enden, damit der Aufgabenplaner den Fehler anzeigt. `monitoring.py` tut das
   ohne `--intervall` bereits.

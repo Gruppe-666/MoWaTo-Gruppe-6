@@ -79,11 +79,13 @@ Ziel: Ein Backend nimmt Messwerte entgegen und speichert sie.
 
 Ziel: Der Agent läuft im Hintergrund und überträgt regelmäßig Daten.
 
-- [ ] Agent nach `src/client/` umziehen
-- [ ] Messwerte im festgelegten Intervall senden
-- [ ] Verhalten bei nicht erreichbarem Backend (zwischenspeichern, erneut
-      senden)
+- [x] Agent nach `src/client/` umziehen (ein Einstieg: `python mowato.py`)
+- [x] Messwerte im festgelegten Intervall senden (jede Minute, Entscheidung 0003)
+- [x] Verhalten bei nicht erreichbarem Backend (zwischenspeichern, erneut
+      senden): Ordner `puffer/`, siehe `src/client/versand.py`
 - [ ] Agent als Hintergrunddienst unter Windows und Linux starten
+      (umgesetzt mit `python mowato.py autostart einrichten`, aber noch auf
+      keinem echten Rechner ausprobiert)
 - [ ] Installationsanleitung
 
 **Lernschwerpunkt:** Netzwerkkommunikation, Fehlerbehandlung, Dienste

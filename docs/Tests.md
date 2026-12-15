@@ -17,19 +17,21 @@ python -m pytest -k hardlimit                        # nur Tests mit "hardlimit"
 
 ```text
 tests/
-├── test_aktivitaetszeit.py
+├── conftest.py              Beispiel-Messwerte für die Client-Tests (Fixture)
+├── test_agent.py
 ├── test_alarm.py
-├── test_benutzerauslesen.py
-├── test_integration.py      Integrationstests: monitoring und alarm zusammen
-├── test_json_speicher.py
-├── test_kerne_auslesen.py
-├── test_monitoring.py
-├── test_mowato.py
+├── test_ausgabe.py
+├── test_autostart.py
+├── test_client_konfiguration.py   Name: siehe Ausnahme unten
+├── test_client_pruefung.py        Name: siehe Ausnahme unten
+├── test_integration.py      Integrationstests: Agent sendet an echtes Backend
+├── test_messung.py
+├── test_nachricht.py
 ├── test_pfade.py
 ├── test_qs_grenzwerte.py
-├── test_sammler.py
-├── test_temperatur_auslesen.py
-├── test_windows_aufgabe.py
+├── test_speicher.py
+├── test_temperatur.py
+├── test_versand.py
 ├── backend/                 Tests für src/backend/ (Prüfung, Endpunkte, Datenbank)
 └── frontend/                Tests für src/frontend/ (Datenquelle, Status)
 ```
@@ -41,20 +43,22 @@ Ausnahme: Jeder Dateiname einer Testdatei darf nur **einmal** vorkommen. Die
 Testordner haben keine `__init__.py`, darum kennt pytest eine Testdatei nur
 unter ihrem Namen. Zwei Dateien `test_app.py` (Frontend und Backend) ergeben
 den Fehler `import file mismatch`. Deshalb heißt der Test zu
-`src/backend/app.py` `tests/backend/test_backend_app.py`.
+`src/backend/app.py` `tests/backend/test_backend_app.py`, und die Tests zu
+`src/client/konfiguration.py` und `src/client/pruefung.py` heißen
+`test_client_konfiguration.py` und `test_client_pruefung.py`.
 
 ## Unit-Tests und Integrationstests
 
 | | Unit-Test | Integrationstest |
 |---|---|---|
 | Prüft | eine einzelne Funktion | mehrere Module im Zusammenspiel |
-| Beispiel | `pruefe_wert(85, 80, 95) == SOFT` | `monitoring.main([...])` mit niedrigem Grenzwert → Logeintrag → Mail |
-| Ersetzt durch Attrappen | alles, was die Funktion nicht selbst ist | nur die Ränder: `psutil` (Messwert) und `smtplib.SMTP` (Mailserver) |
-| Datei | `test_alarm.py`, `test_monitoring.py` | `test_integration.py` |
+| Beispiel | `pruefe_wert(85, 80, 95) == SOFT` | `agent.main(["lauf", ...])` misst wirklich → echtes Backend nimmt die Messung an |
+| Ersetzt durch Attrappen | alles, was die Funktion nicht selbst ist | nur die Ränder: Datenbank des Backends und Temperatursensor |
+| Datei | `test_alarm.py`, `test_messung.py` | `test_integration.py` |
 
 Unit-Tests finden schnell, *welche* Funktion kaputt ist. Integrationstests
 finden Fehler, die erst entstehen, wenn Teile zusammengesteckt werden, z. B.
-ein falsch weitergereichter Parameter zwischen `monitoring.py` und `alarm.py`.
+ein Feld, das der Agent anders schreibt, als das Backend es erwartet.
 
 Im Integrationstest läuft die echte Funktion `sende_email`. Nur der Mailserver
 ist durch die Klasse `FalscherSmtpServer` ersetzt: Sie verschickt nichts,
