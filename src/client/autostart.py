@@ -7,6 +7,11 @@ Linux:   systemd-Timer für den angemeldeten Benutzer (systemctl --user).
 Die Funktionen, die Befehle und Dateiinhalte bauen, ändern nichts am System.
 So lassen sie sich unter jedem Betriebssystem testen. Nur die Funktionen
 *_einrichten und *_entfernen rufen wirklich schtasks oder systemctl auf.
+
+Der Agent läuft auf zwei Arten: aus dem Repository mit Python (python
+mowato.py) oder als fertige Datei, die PyInstaller gebaut hat
+(mowato-agent.exe bzw. mowato-agent, siehe docs/Deployment.md). Im zweiten
+Fall gibt es weder Python noch mowato.py, die Datei startet sich selbst.
 """
 
 import os
@@ -25,20 +30,48 @@ STARTDATEI = Path(__file__).resolve().parents[2] / "mowato.py"
 
 
 def hintergrund_interpreter(python=None, betriebssystem=None):
-    """Wählt unter Windows pythonw.exe, damit kein schwarzes Fenster aufgeht."""
+    """Wählt unter Windows die Variante ohne Fenster, falls es sie gibt.
+
+    Die Regel ist bei Python und beim fertigen Agenten gleich: Hinter den
+    Namen kommt ein "w" (python.exe -> pythonw.exe, mowato-agent.exe ->
+    mowato-agentw.exe). So geht nicht jede Minute ein schwarzes Fenster auf.
+    """
     python = Path(python or sys.executable)
     betriebssystem = betriebssystem or os.name
     if betriebssystem == "nt":
-        pythonw = python.with_name("pythonw.exe")
-        if pythonw.is_file():
-            return str(pythonw)
+        ohne_fenster = python.with_name(python.stem + "w" + python.suffix)
+        if ohne_fenster.is_file():
+            return str(ohne_fenster)
     return str(python)
+
+
+def startprogramm(eingefroren=None, programm=None, betriebssystem=None):
+    """Gibt (Programm, Startdatei) für den Autostart zurück.
+
+    PyInstaller setzt sys.frozen in der fertigen Datei ("eingefroren").
+    Dann ist sys.executable der Agent selbst, und es gibt keine Startdatei.
+    """
+    if eingefroren is None:
+        eingefroren = getattr(sys, "frozen", False)
+    programm = hintergrund_interpreter(programm, betriebssystem)
+    if eingefroren:
+        return programm, None
+    return programm, STARTDATEI
+
+
+def aufruf_teile(programm, startdatei):
+    """Baut den Aufruf als Liste: Programm, ggf. Startdatei, Befehl lauf."""
+    teile = [str(programm)]
+    if startdatei is not None:
+        teile.append(str(startdatei))
+    teile.append("lauf")
+    return teile
 
 
 def windows_befehle(python, startdatei):
     """Baut die schtasks-Befehle, die die Aufgabe anlegen und sofort starten."""
     # list2cmdline setzt Anführungszeichen um Pfade mit Leerzeichen.
-    aufruf = subprocess.list2cmdline([python, str(startdatei), "lauf"])
+    aufruf = subprocess.list2cmdline(aufruf_teile(python, startdatei))
     return [
         ["schtasks", "/Create", "/F", "/TN", AUFGABENNAME,
          "/SC", "MINUTE", "/MO", "1", "/TR", aufruf],
@@ -54,13 +87,17 @@ def systemd_ordner():
 
 def systemd_dateien(python, startdatei):
     """Baut den Inhalt der .service- und .timer-Datei für systemd."""
+    # systemd trennt an Leerzeichen, darum jeder Pfad in Anführungszeichen.
+    exec_start = f'"{python}"'
+    if startdatei is not None:
+        exec_start += f' "{startdatei}"'
     service = (
         "[Unit]\n"
         "Description=MoWaTo-Agent: ein Messlauf\n"
         "\n"
         "[Service]\n"
         "Type=oneshot\n"
-        f'ExecStart="{python}" "{startdatei}" lauf\n'
+        f"ExecStart={exec_start} lauf\n"
     )
     timer = (
         "[Unit]\n"
@@ -84,7 +121,7 @@ def befehl_ausfuehren(befehl, pruefen=True):
 def windows_einrichten(ausfuehren=befehl_ausfuehren):
     """Legt die Windows-Aufgabe an und startet sie einmal sofort."""
     ausfuehren(["schtasks", "/Delete", "/F", "/TN", ALTER_AUFGABENNAME], pruefen=False)
-    for befehl in windows_befehle(hintergrund_interpreter(), STARTDATEI):
+    for befehl in windows_befehle(*startprogramm()):
         ausfuehren(befehl)
     return f"Windows-Aufgabe {AUFGABENNAME} eingerichtet (jede Minute)."
 
@@ -99,7 +136,7 @@ def linux_einrichten(ausfuehren=befehl_ausfuehren, ordner=None):
     """Schreibt die systemd-Dateien und startet den Timer."""
     ordner = Path(ordner or systemd_ordner())
     ordner.mkdir(parents=True, exist_ok=True)
-    for name, inhalt in systemd_dateien(sys.executable, STARTDATEI).items():
+    for name, inhalt in systemd_dateien(*startprogramm()).items():
         (ordner / name).write_text(inhalt, encoding="utf-8")
 
     ausfuehren(["systemctl", "--user", "daemon-reload"])

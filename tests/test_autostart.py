@@ -78,3 +78,44 @@ def test_windows_einrichten_entfernt_alte_aufgabe(monkeypatch):
 def test_startdatei_gibt_es():
     assert autostart.STARTDATEI.name == "mowato.py"
     assert autostart.STARTDATEI.is_file()
+
+
+# --- Fertige Datei (PyInstaller) statt python mowato.py ---
+
+
+def test_hintergrund_variante_gilt_auch_fuer_den_fertigen_agenten(tmp_path):
+    agent = tmp_path / "mowato-agent.exe"
+    (tmp_path / "mowato-agentw.exe").write_text("", encoding="utf-8")
+
+    assert autostart.hintergrund_interpreter(agent, "nt") == str(
+        tmp_path / "mowato-agentw.exe")
+
+
+def test_startprogramm_aus_dem_repository_braucht_mowato_py():
+    programm, startdatei = autostart.startprogramm(
+        eingefroren=False, programm="/venv/bin/python", betriebssystem="posix")
+
+    assert programm == "/venv/bin/python"
+    assert startdatei == autostart.STARTDATEI
+
+
+def test_startprogramm_als_fertige_datei_startet_sich_selbst():
+    programm, startdatei = autostart.startprogramm(
+        eingefroren=True, programm="/opt/mowato/mowato-agent",
+        betriebssystem="posix")
+
+    assert programm == "/opt/mowato/mowato-agent"
+    assert startdatei is None
+
+
+def test_windows_befehl_fuer_fertige_datei_ohne_startdatei():
+    befehle = autostart.windows_befehle(r"C:\MoWaTo\mowato-agentw.exe", None)
+
+    anlegen = befehle[0]
+    assert anlegen[anlegen.index("/TR") + 1] == r"C:\MoWaTo\mowato-agentw.exe lauf"
+
+
+def test_systemd_dateien_fuer_fertige_datei():
+    dateien = autostart.systemd_dateien("/opt/mowato/mowato-agent", None)
+
+    assert 'ExecStart="/opt/mowato/mowato-agent" lauf' in dateien["mowato-agent.service"]
