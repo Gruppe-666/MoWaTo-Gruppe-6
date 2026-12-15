@@ -4,3 +4,6 @@ ruff
 # Temperatursensoren unter Windows; unter Linux liefert psutil die Werte.
 PyLibreHardwareMonitor; sys_platform == "win32"
 flask
+# Treiber für PostgreSQL im Backend (Entscheidung 0005); [binary] bringt
+# die C-Bibliothek libpq mit, damit es ohne Extra-Installation läuft.
+psycopg[binary]

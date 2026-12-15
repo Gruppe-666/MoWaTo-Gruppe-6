@@ -72,11 +72,15 @@ die Kommandozeile eingestellt.
 - Das JSON hat keine Schema-Version. Das ist eine Nummer für das Datenformat,
   damit das Backend alte und neue Clients unterscheiden kann.
 
-### 7. Nummer der Backend-Entscheidung
+Das Grundformat steht inzwischen fest
+([Entscheidung 0006](entscheidungen/0006-api-datenformat.md), [API](API.md)).
+Das Backend verlangt eine `client_id` und lehnt Zeitpunkte mit Zeitzone vorerst
+ab. Die drei Punkte oben sind damit aber noch nicht endgültig entschieden.
 
-In diesem Branch heißt die Backend-Entscheidung `0002-backend-technologie.md`.
-Auf `main` ist die `0002` schon an `0002-frontend-technologie.md` vergeben.
-Vor dem Merge braucht die Backend-Entscheidung eine neue Nummer (z. B. `0003`).
+### 7. Nummer der Backend-Entscheidung (erledigt)
+
+Die Backend-Entscheidung heißt jetzt
+[`0004-backend-technologie.md`](entscheidungen/0004-backend-technologie.md).
 
 ## Fehler
 

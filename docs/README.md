@@ -19,6 +19,7 @@ müssen. Neue Teammitglieder lesen am besten in dieser Reihenfolge:
 | [KI-Nutzung](KI-Nutzung.md) | Wie wir KI-Assistenten einsetzen; Anweisungen für die KI in [AGENTS.md](../AGENTS.md) |
 | [Glossar](Glossar.md) | Begriffe wie Softlimit, Agent, CI, K3s |
 | [Entscheidungen](entscheidungen/README.md) | Warum wir etwas so gemacht haben |
+| [API des Backends](API.md) | Endpunkte, Datenformat und Datenbanktabellen des Backends |
 | [Lizenzen und Kosten](Lizenzen.md) | Welche Lizenzen und laufenden Kosten relevant sind |
 | [Frontend-Plan](Frontend-Plan.md) | Geplanter Aufbau des Frontends, erst mit Mock-Daten |
 | [Offene Fragen zum Client](Offene-Fragen-Client.md) | Was beim Review des Clients offen geblieben ist |

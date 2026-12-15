@@ -55,6 +55,8 @@ Werkzeuge.
 | `src/frontend/app.py` | Flask-Anwendung (`erstelle_app(datenquelle, uhr)`) und Aufbereitung für die Übersicht: Kacheln, aktuelle Probleme, Tabelle mit Messwerten, Formatierung von Werten und Zeiten; Adresse `/alarme.json` mit den Problemen, die einen Alarmton auslösen (`alarm_meldungen`, `TON_BEI`); nur mit Mock-Daten `POST /demo/testalarm` zum Vorführen (`baue_testalarm`) | `python -m src.frontend.app` | alle | ✅ `tests/frontend/test_app.py` |
 | `src/frontend/templates/uebersicht.html` | Jinja2-Vorlage der Übersichtsseite: Kopfleiste mit Knöpfen „Ton an/aus“ und (nur mit Mock-Daten) „Testalarm“, Hinweis bei neuem Alarm, Kacheln, Problemliste, Tabelle, Legende | Wird von `app.py` genutzt | alle | ✅ geprüft in `tests/frontend/test_app.py` |
 | `src/frontend/static/stil.css` | Aussehen der Seiten: Farben als Variablen, Kacheln, Plaketten je Stufe, Balken, graue Zeile für offline, schmales Fenster | Wird vom Browser geladen | alle | ✅ Auslieferung geprüft in `tests/frontend/test_app.py` |
+| `src/backend/app.py` | Backend (Flask, `erstelle_app(speicher)`): `GET /status`, `POST /messwerte` mit Prüfung aller Felder (`pruefe_messung`), `GET /clients`, `GET /clients/<id>/messungen`; Port 5001 | `python -m src.backend.app` (braucht `MOWATO_DATENBANK_URL`) | alle | ✅ `tests/backend/test_backend_app.py` |
+| `src/backend/datenbank.py` | `PostgresSpeicher`: legt die Tabellen `clients` und `messungen` an, speichert Messungen, liefert Clients und Verlauf im Format des Frontends | Wird vom Backend importiert | alle | ✅ `tests/backend/test_datenbank.py` (nur mit Test-Datenbank) |
 | `src/frontend/static/alarm.js` | Fragt alle 10 Sekunden `/alarme.json` ab, zeigt bei einem neuen Hard- oder Offline-Alarm einen Hinweis und spielt einen Ton (erst nach Klick auf „Ton an“) | Wird vom Browser geladen | alle | ⚠️ nur Auslieferung geprüft, Verhalten im Browser von Hand testen |
 
 Die Standardordner legt `src/client/pfade.py` fest: unter Windows
@@ -148,6 +150,32 @@ Zu wissen:
   aus soft hard, oder verschwindet ein Problem und kommt wieder, piept es.
 - Liegt die Seite in einem Hintergrund-Tab, fragen manche Browser seltener
   nach. Der Ton kann dann bis zu etwa einer Minute später kommen.
+
+### Backend (erste Version)
+
+Das Backend nimmt Messungen per `POST /messwerte` an, prüft sie und speichert
+sie in PostgreSQL. Das Frontend kann sie über `GET /clients` und
+`GET /clients/<id>/messungen` im Format der Mock-Daten abfragen. Endpunkte,
+Felder und Beispiele: [API.md](API.md).
+
+```mermaid
+flowchart LR
+    CL[Client] -->|POST /messwerte| APP[src/backend/app.py<br/>pruefe_messung]
+    FE[Frontend] -->|GET /clients| APP
+    APP --> DB[src/backend/datenbank.py<br/>PostgresSpeicher]
+    DB -->|SQL| PG[(PostgreSQL)]
+```
+
+Starten: siehe [API.md](API.md#starten). Eine Datenbank zum Ausprobieren
+startet man mit Docker wie in [Tests](Tests.md#datenbanktests).
+
+Noch nicht verbunden: Der Client sendet noch nichts (M4), und das Frontend
+liest noch die Mock-Daten (`ApiDatenquelle` fehlt). Es gibt noch keine
+Anmeldung: Jeder, der das Backend erreicht, kann Messwerte schicken.
+
+Getestet am 15.12.2026 unter Linux (Python 3.14, PostgreSQL 17 in Docker):
+alle Unit-Tests, alle Datenbanktests und ein Durchlauf von Hand mit `curl`.
+Unter Windows noch nicht von Hand ausprobiert.
 
 ### Alarmstufen in `alarm.py`
 

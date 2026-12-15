@@ -30,12 +30,18 @@ tests/
 ├── test_sammler.py
 ├── test_temperatur_auslesen.py
 ├── test_windows_aufgabe.py
-├── backend/                 (geplant)
+├── backend/                 Tests für src/backend/ (Prüfung, Endpunkte, Datenbank)
 └── frontend/                Tests für src/frontend/ (Datenquelle, Status)
 ```
 
 Regel: Zu `modulname.py` gehört `tests/test_modulname.py`. Testfunktionen
 beginnen mit `test_`, sonst findet pytest sie nicht.
+
+Ausnahme: Jeder Dateiname einer Testdatei darf nur **einmal** vorkommen. Die
+Testordner haben keine `__init__.py`, darum kennt pytest eine Testdatei nur
+unter ihrem Namen. Zwei Dateien `test_app.py` (Frontend und Backend) ergeben
+den Fehler `import file mismatch`. Deshalb heißt der Test zu
+`src/backend/app.py` `tests/backend/test_backend_app.py`.
 
 ## Unit-Tests und Integrationstests
 
@@ -64,6 +70,42 @@ sofort, ob Unit- oder Integrationstests rot sind:
 python -m pytest --ignore=tests/test_integration.py   # nur Unit-Tests
 python -m pytest tests/test_integration.py            # nur Integrationstests
 ```
+
+## Datenbanktests
+
+`tests/backend/test_datenbank.py` prüft `src/backend/datenbank.py` gegen eine
+echte PostgreSQL-Datenbank. Die Tests laufen nur, wenn die Umgebungsvariable
+`MOWATO_TEST_DATENBANK_URL` gesetzt ist, sonst überspringt pytest sie (`s` in
+der Ausgabe). In der Linux-CI startet GitHub dafür eine leere Datenbank, unter
+Windows werden sie übersprungen.
+
+**Achtung:** Die Tests löschen vor jedem Test die Tabellen. Nur eine leere
+Test-Datenbank angeben, nie eine mit echten Daten.
+
+Lokal geht das mit [Docker](https://docs.docker.com/get-started/):
+
+```bash
+# Test-Datenbank starten (läuft im Hintergrund)
+docker run -d --rm --name mowato-test-db -e POSTGRES_USER=mowato -e POSTGRES_PASSWORD=nur-zum-testen -e POSTGRES_DB=mowato_test -p 127.0.0.1:55432:5432 postgres:17
+
+# Linux
+export MOWATO_TEST_DATENBANK_URL=postgresql://mowato:nur-zum-testen@127.0.0.1:55432/mowato_test
+# Windows (PowerShell)
+$env:MOWATO_TEST_DATENBANK_URL = "postgresql://mowato:nur-zum-testen@127.0.0.1:55432/mowato_test"
+
+python -m pytest tests/backend
+
+# Test-Datenbank stoppen (--rm löscht sie dabei)
+docker stop mowato-test-db
+```
+
+Das Passwort `nur-zum-testen` ist Absicht: Die Datenbank ist nur von diesem
+Rechner aus erreichbar und wird beim Stoppen gelöscht. Für echte Datenbanken
+gilt das nicht.
+
+Alle anderen Backend-Tests brauchen keine Datenbank. Dort bekommt die App mit
+`erstelle_app(speicher)` einen `FalscherSpeicher`, der alles in einer Liste
+hält. Das ist dasselbe Muster wie `mail_sender` in `alarm.py`.
 
 ## Aufbau eines Tests
 

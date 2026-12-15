@@ -3,9 +3,11 @@
 ## Zielarchitektur
 
 Die folgende Architektur ist ein Vorschlag für die geplante Lösung. Sie ist
-noch nicht implementiert. Frontend und Backend werden mit Flask gebaut
-([Entscheidung 0002](entscheidungen/0002-frontend-technologie.md)). Die
-Datenbank ist noch nicht festgelegt, siehe [Entscheidungen](entscheidungen/README.md).
+erst teilweise implementiert. Frontend und Backend werden mit Flask gebaut
+([Entscheidung 0002](entscheidungen/0002-frontend-technologie.md),
+[0004](entscheidungen/0004-backend-technologie.md)). Die Messwerte liegen in
+PostgreSQL ([Entscheidung 0005](entscheidungen/0005-datenbank-postgresql.md)),
+die Schnittstelle beschreibt [API.md](API.md).
 Der Agent läuft unter Windows und Linux
 ([Entscheidung 0001](entscheidungen/0001-betriebssysteme.md)).
 
@@ -37,14 +39,13 @@ flowchart LR
 | Bestandteil | Aufgabe | Stand |
 |---|---|---|
 | Client-Agent | Messwerte auf einem Client (Windows oder Linux) erfassen, gegen Grenzwerte prüfen und an das Backend übertragen | Lokale Erfassung ist in `src/client/`; Grenzwertprüfung und Backend-Übertragung sind noch nicht vollständig integriert |
-| Backend-Service | Client-Daten entgegennehmen, prüfen und für das Frontend bereitstellen | Geplant; mit Flask |
-| Datenbank | Messwerte und gegebenenfalls benötigte Geräteinformationen speichern | Geplant; Datenbank noch nicht festgelegt |
+| Backend-Service | Client-Daten entgegennehmen, prüfen und für das Frontend bereitstellen | Erste Version in `src/backend/` (Flask), siehe [API.md](API.md); noch ohne Authentifizierung |
+| Datenbank | Messwerte und gegebenenfalls benötigte Geräteinformationen speichern | PostgreSQL ([0005](entscheidungen/0005-datenbank-postgresql.md)); Tabellen `clients` und `messungen` |
 | Web-Frontend | Monitoring-Übersicht für gespeicherte Daten bereitstellen | In Arbeit (Flask); Übersichtsseite läuft mit Mock-Daten, siehe [Frontend-Plan](Frontend-Plan.md) und [Entscheidung 0002](entscheidungen/0002-frontend-technologie.md) |
 | K3s-Deployment | Backend, Datenbank und Frontend im Cluster betreiben | Geplant |
 
-Die konkrete Schnittstelle zwischen Client und Backend, Authentifizierung,
-Datenschema, Aufbewahrungsdauer und Netzwerkabsicherung müssen vor der
-Implementierung festgelegt werden.
+Authentifizierung, Aufbewahrungsdauer und Netzwerkabsicherung müssen noch
+festgelegt werden, bevor das Backend im Betrieb läuft.
 
 ## Client-Paket
 
@@ -94,11 +95,11 @@ enthält aber keine eigene Mess- oder Betriebssystemimplementierung.
 │   └── k3s/                  (geplant) Manifeste für den Cluster
 ├── experimente/              Ausprobierskripte, nicht Teil des Produkts
 ├── src/
-│   ├── backend/              (geplant)
+│   ├── backend/              Flask-App (app.py) und PostgreSQL-Zugriff (datenbank.py)
 │   ├── client/               Lokaler Agent und seine Module
 │   └── frontend/             (in Arbeit) Flask-App, Vorlagen, CSS, Datenquelle, Status-Logik, Mock-Daten
 ├── tests/
-│   ├── backend/              (geplant)
+│   ├── backend/              Tests für Prüfung, Endpunkte und Datenbank
 │   ├── frontend/             Tests für App, Datenquelle und Status-Logik
 │   ├── test_integration.py   Integrationstests: monitoring und alarm zusammen
 │   └── test_*.py             Tests der Client-Module aus src/client/
@@ -125,8 +126,9 @@ Die vollständige, gepflegte Liste steht unter
 - Wie wird der Client installiert und als Hintergrunddienst gestartet?
 - In welchem Intervall werden Messwerte erfasst und gesendet?
   (Wer die Messung auslöst: [Entscheidung 0003](entscheidungen/0003-regelmaessig-messen.md))
-- Über welche API und mit welchem Datenformat kommuniziert der Client?
+- Zeitzone, Schema-Version und eindeutige Client-ID im Datenformat
+  (Grundformat: [Entscheidung 0006](entscheidungen/0006-api-datenformat.md))
 - Wie werden Clients identifiziert und authentifiziert?
-- Welche Datenbank und welche Aufbewahrungsdauer werden benötigt?
+- Wie lange werden Messwerte aufbewahrt? (Datenbank: [Entscheidung 0005](entscheidungen/0005-datenbank-postgresql.md))
 - Wie werden Konfiguration, Geheimnisse, Updates und Ausfälle behandelt?
 - Welcher Vagrant-Provider (z. B. VirtualBox) und welche Box (Linux-Distribution) für die K3s-VM?

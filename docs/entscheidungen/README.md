@@ -37,6 +37,8 @@ Eine angenommene Entscheidung wird nicht mehr umgeschrieben. Wenn sie sich
 | [0002](0002-frontend-technologie.md) | Frontend mit Python, Flask und serverseitig erzeugten Seiten | angenommen |
 | [0003](0003-regelmaessig-messen.md) | Regelmäßige Messung über den Aufgabenplaner des Betriebssystems | vorgeschlagen |
 | [0004](0004-backend-technologie.md) | Backend wird mit Flask gebaut | angenommen |
+| [0005](0005-datenbank-postgresql.md) | Messwerte werden in PostgreSQL gespeichert | angenommen |
+| [0006](0006-api-datenformat.md) | API und Datenformat folgen den Mock-Daten des Frontends | angenommen |
 
 ## Offene Fragen, die eine Entscheidung brauchen
 
@@ -47,9 +49,9 @@ Konkrete Fragen und Vorschläge zum Client: [Offene Fragen zum Client](../Offene
 - Installationsweg des Clients (Betriebssysteme: siehe 0001)
 - Messintervall (Auslöser der regelmäßigen Messung: siehe 0003) sowie Grenzwerte je Messwert (Messwerte selbst: siehe [Ziel](../Ziel.md#messwerte))
 - Temperatur unter Windows auslesen
-- API und Datenformat zwischen Client und Backend
+- Zeitzone, Schema-Version und eindeutige Client-ID im Datenformat (Grundformat: siehe 0006)
 - Identifizierung und Authentifizierung der Clients
-- Datenbank (z. B. PostgreSQL, SQLite oder eine Zeitreihen-Datenbank) und Aufbewahrungsdauer
+- Aufbewahrungsdauer der Messwerte (Datenbank: siehe 0005)
 - Umgang mit Konfiguration, Geheimnissen, Updates und Ausfällen
 - Vagrant als Deployment-Umgebung für K3s festhalten: Provider (z. B. VirtualBox) und Box
 - Python-Version für Entwicklung und CI

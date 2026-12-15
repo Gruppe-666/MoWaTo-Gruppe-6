@@ -52,9 +52,10 @@ Ziel: Bevor Server-Code entsteht, sind die großen Fragen beantwortet und als
 [Entscheidungen](entscheidungen/README.md) festgehalten.
 
 - [ ] Messintervall
-- [ ] Datenformat und API zwischen Agent und Backend
+- [x] Datenformat und API zwischen Agent und Backend ([0006](entscheidungen/0006-api-datenformat.md))
 - [ ] Authentifizierung der Clients
-- [ ] Datenbank und Aufbewahrungsdauer
+- [x] Datenbank ([0005](entscheidungen/0005-datenbank-postgresql.md))
+- [ ] Aufbewahrungsdauer der Messwerte
 - [x] Backend-Technologie ([0004](entscheidungen/0004-backend-technologie.md))
 - [ ] Frontend-Technologie (Entwurf: [Entscheidung 0002](entscheidungen/0002-frontend-technologie.md))
 - [ ] Python-Version
@@ -66,11 +67,11 @@ Ziel: Bevor Server-Code entsteht, sind die großen Fragen beantwortet und als
 
 Ziel: Ein Backend nimmt Messwerte entgegen und speichert sie.
 
-- [ ] API-Endpunkt zum Empfangen von Messwerten
-- [ ] Datenbankschema für Clients und Messwerte
-- [ ] Eingaben prüfen (ungültige Daten ablehnen)
-- [ ] Tests für das Backend in `tests/backend/`
-- [ ] API-Beschreibung in `docs/`
+- [x] API-Endpunkt zum Empfangen von Messwerten
+- [x] Datenbankschema für Clients und Messwerte
+- [x] Eingaben prüfen (ungültige Daten ablehnen)
+- [x] Tests für das Backend in `tests/backend/`
+- [x] API-Beschreibung in `docs/` ([API.md](API.md))
 
 **Lernschwerpunkt:** HTTP, APIs, Datenbanken
 

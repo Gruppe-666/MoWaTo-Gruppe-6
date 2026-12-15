@@ -9,6 +9,26 @@ jobs:
   test:
     runs-on: ubuntu-latest
 
+    # Eine leere PostgreSQL-Datenbank nur für die Tests in
+    # tests/backend/test_datenbank.py. Sie wird nach dem Lauf gelöscht.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: mowato
+          POSTGRES_PASSWORD: nur-zum-testen
+          POSTGRES_DB: mowato_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      MOWATO_TEST_DATENBANK_URL: postgresql://mowato:nur-zum-testen@localhost:5432/mowato_test
+
     steps:
       - name: Code aus dem Repository holen
         uses: actions/checkout@v4
