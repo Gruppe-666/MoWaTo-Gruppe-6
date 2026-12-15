@@ -1,0 +1,323 @@
+/*
+  Stil für das MoWaTo-Frontend.
+
+  Aufbau einer CSS-Regel:  Auswahl { eigenschaft: wert; }
+  - "body" wählt ein HTML-Element aus,
+  - ".stufe-hard" (mit Punkt) wählt alle Elemente mit class="stufe-hard",
+  - ".kachel .kachel-zahl" wählt .kachel-zahl INNERHALB von .kachel.
+*/
+
+/*
+  Farben an einer Stelle als Variablen (--name). Wer eine Farbe ändern will,
+  ändert sie nur hier. Je Stufe: helle Fläche + dunkle Schrift in derselben
+  Farbe, damit der Text gut lesbar bleibt (genug Kontrast).
+*/
+:root {
+  --hintergrund: #f4f5f7;
+  --karte: #ffffff;
+  --rand: #dde1e6;
+  --text: #1f2933;
+  --text-leise: #5f6b7a;
+  --kopf: #1f2d3d;
+
+  --ok-flaeche: #e3f4e6;
+  --ok-text: #1b5e2b;
+  --ok-balken: #3d9a50;
+  --soft-flaeche: #fff3c4;
+  --soft-text: #6b4e00;
+  --soft-balken: #d9a400;
+  --hard-flaeche: #fbd9d7;
+  --hard-text: #8f1414;
+  --hard-balken: #d13b3b;
+  --grau-flaeche: #eceef1;
+  --grau-text: #5f6b7a;
+  --grau-balken: #a7b0bb;
+}
+
+/* --- Grundgerüst --- */
+
+body {
+  margin: 0;
+  background-color: var(--hintergrund);
+  color: var(--text);
+  /* Systemschrift: sieht unter Windows und Linux jeweils "normal" aus. */
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.4;
+}
+
+.kopfleiste {
+  display: flex; /* Titel und Stand nebeneinander */
+  flex-wrap: wrap; /* im schmalen Fenster untereinander */
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem 2rem;
+  padding: 1rem 2rem;
+  background-color: var(--kopf);
+  color: #ffffff;
+}
+
+.kopfleiste h1 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.stand {
+  margin: 0;
+  color: #c9d2dc;
+}
+
+main {
+  max-width: 80rem; /* auf sehr breiten Bildschirmen nicht endlos breit */
+  margin: 0 auto; /* mittig */
+  padding: 1.5rem 2rem 3rem;
+}
+
+h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.1rem;
+}
+
+section {
+  margin-bottom: 1.5rem;
+}
+
+/* Weiße Fläche mit Rand für Problemliste und Tabelle */
+.karte {
+  padding: 1rem 1.25rem;
+  background-color: var(--karte);
+  border: 1px solid var(--rand);
+  border-radius: 8px;
+}
+
+a {
+  color: #1d5fa8;
+  font-weight: 600;
+}
+
+/* Nur für Bildschirmleser sichtbar, nicht auf dem Bildschirm */
+.unsichtbar {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+/* --- Kacheln "Auf einen Blick" --- */
+
+.kacheln {
+  display: flex;
+  flex-wrap: wrap; /* bricht im schmalen Fenster in die nächste Zeile um */
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kachel {
+  flex: 1 1 8rem; /* mindestens etwa 8rem breit, sonst gleichmäßig verteilt */
+  padding: 0.75rem 1rem;
+  background-color: var(--karte);
+  border: 1px solid var(--rand);
+  border-left-width: 6px; /* farbiger Streifen links, Farbe je Stufe unten */
+  border-radius: 8px;
+}
+
+.kachel-zahl {
+  display: block;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.kachel-titel {
+  color: var(--text-leise);
+}
+
+.kachel.stufe-gesamt { border-left-color: var(--kopf); }
+.kachel.stufe-ok { border-left-color: var(--ok-balken); }
+.kachel.stufe-soft { border-left-color: var(--soft-balken); }
+.kachel.stufe-hard { border-left-color: var(--hard-balken); }
+.kachel.stufe-offline,
+.kachel.stufe-keine-daten { border-left-color: var(--grau-balken); }
+
+/* --- Plaketten: Stufe als kleines, abgerundetes Schild --- */
+
+.plakette {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px; /* ganz rund an den Enden */
+  font-weight: 600;
+  white-space: nowrap; /* Symbol und Text nicht umbrechen */
+}
+
+.plakette.stufe-ok { background-color: var(--ok-flaeche); color: var(--ok-text); }
+.plakette.stufe-soft { background-color: var(--soft-flaeche); color: var(--soft-text); }
+.plakette.stufe-hard { background-color: var(--hard-flaeche); color: var(--hard-text); }
+.plakette.stufe-offline,
+.plakette.stufe-keine-daten { background-color: var(--grau-flaeche); color: var(--grau-text); }
+
+/* --- Problemliste --- */
+
+.probleme {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--rand);
+}
+
+.problem:last-child {
+  border-bottom: none;
+}
+
+.problem .plakette {
+  min-width: 5.5rem;
+}
+
+.keine-probleme {
+  margin: 0;
+  color: var(--ok-text);
+  font-weight: 600;
+}
+
+/* --- Tabelle --- */
+
+.tabellen-rahmen {
+  overflow-x: auto; /* zu breit? Dann seitlich scrollen statt quetschen */
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--rand);
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  color: var(--text-leise);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Abwechselnde Zeilenfarben: Das Auge findet die Zeile leichter. */
+tbody tr:nth-child(even) {
+  background-color: #f9fafb;
+}
+
+/* Zeile unter der Maus hervorheben */
+tbody tr:hover {
+  background-color: #eef3f9;
+}
+
+/* Zahlen rechtsbündig, damit die Stellen untereinander stehen */
+.zahl {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.betriebssystem {
+  display: block;
+  color: var(--text-leise);
+  font-size: 0.85rem;
+}
+
+.fehlt {
+  color: var(--text-leise);
+  font-style: italic;
+  font-size: 0.85rem;
+}
+
+/* Wert über einem Grenzwert: fett und in der Farbe der Stufe */
+.wert-soft .wert { color: var(--soft-text); font-weight: 700; }
+.wert-hard .wert { color: var(--hard-text); font-weight: 700; }
+
+/* --- Balken unter dem Wert (reines CSS, kein JavaScript) --- */
+
+.balken {
+  display: block;
+  width: 5rem;
+  height: 6px;
+  margin: 0.3rem 0 0 auto; /* "auto" links: rechtsbündig wie die Zahl */
+  background-color: var(--grau-flaeche);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+/* Die Breite steht im HTML (style="width: 72%"), die Farbe hier. */
+.balken-fuellung {
+  display: block;
+  height: 100%;
+  background-color: var(--grau-balken);
+}
+
+.wert-ok .balken-fuellung { background-color: var(--ok-balken); }
+.wert-soft .balken-fuellung { background-color: var(--soft-balken); }
+.wert-hard .balken-fuellung { background-color: var(--hard-balken); }
+
+/*
+  Offline: Die Werte sind veraltet. Darum wird die ganze Zeile grau und alle
+  Farben der Werte werden zurückgenommen. Ein alter roter Wert soll nicht
+  wie ein aktueller Alarm aussehen.
+*/
+tr.zeile-stufe-offline td,
+tr.zeile-stufe-offline .wert {
+  color: var(--grau-text);
+  font-weight: normal;
+}
+
+tr.zeile-stufe-offline .balken-fuellung {
+  background-color: var(--grau-balken);
+}
+
+/* Rechnername nicht am Bindestrich umbrechen ("srv-linux-" / "01") */
+.rechnername {
+  white-space: nowrap;
+}
+
+/* --- Legende --- */
+
+.legende {
+  display: flex;
+  flex-wrap: wrap; /* ganze Einträge rutschen in die nächste Zeile */
+  gap: 0.5rem 1.5rem;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  list-style: none;
+  color: var(--text-leise);
+  font-size: 0.9rem;
+}
+
+.legende-hinweis {
+  margin: 0;
+  color: var(--text-leise);
+  font-size: 0.9rem;
+}
+
+/* --- Schmales Fenster (z. B. Handy oder halber Bildschirm) --- */
+
+@media (max-width: 40rem) {
+  .kopfleiste,
+  main {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  .kachel-zahl {
+    font-size: 1.5rem;
+  }
+}

@@ -1,4 +1,4 @@
-"""Zeigt an, wie lange ein Windows-Gerät eingeschaltet ist."""
+"""Zeigt an, wie lange der Rechner (Windows oder Linux) schon eingeschaltet ist."""
 
 import time
 from datetime import datetime
@@ -10,7 +10,7 @@ def laufzeit_ermitteln(
     startzeit_sekunden=None,
     aktuellezeit_sekunden=None,
 ):
-    """Ermittelt die Laufzeit seit dem letzten Windows-Start in Sekunden."""
+    """Ermittelt die Laufzeit seit dem letzten Systemstart in Sekunden."""
     if startzeit_sekunden is None:
         startzeit_sekunden = psutil.boot_time()
     if aktuellezeit_sekunden is None:

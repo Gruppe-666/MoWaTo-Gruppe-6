@@ -1,29 +1,6 @@
-"""Kompatibilitaetsimport fuer den bisherigen Aufruf `python monitoring.py`."""
+"""Startaufruf fuer `python monitoring.py`; der Code liegt in src/client/monitoring.py."""
 
-from src.client.monitoring import *  # noqa: F403
-
-
-def main(argumente=None):
-    """Fuehrt die per Parameter gewaehlten Ueberpruefungen aus."""
-    parameter = lese_parameter(argumente)
-    optionen = {
-        "logdatei": parameter.logdatei,
-        "mail_einstellungen": baue_mail_einstellungen(parameter),
-    }
-    if parameter.check in ("disk", "all"):
-        plattenplatz_pruefen(
-            parameter.disk_soft,
-            parameter.disk_hard,
-            parameter.pfad,
-            **optionen,
-        )
-    if parameter.check in ("processes", "all"):
-        prozesse_pruefen(
-            parameter.processes_soft,
-            parameter.processes_hard,
-            **optionen,
-        )
-
+from src.client.monitoring import main
 
 if __name__ == "__main__":
     main()

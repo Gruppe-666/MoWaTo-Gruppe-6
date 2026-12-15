@@ -1,3 +1,5 @@
+"""Ueberwacht An- und Abmeldungen von Benutzern und schreibt sie ins Log."""
+
 import argparse
 import logging
 import os
@@ -10,29 +12,29 @@ from pathlib import Path
 import psutil
 
 if __package__:
+    from .pfade import logordner_standard
     from .windows_aufgabe import hintergrund_interpreter_ermitteln
 else:
+    from pfade import logordner_standard
     from windows_aufgabe import hintergrund_interpreter_ermitteln
-
-
-def standard_logordner():
-    """Ermittelt einen benutzerbezogenen Logordner fuer das aktuelle Betriebssystem."""
-    if platform.system() == "Windows":
-        basis = os.environ.get("LOCALAPPDATA")
-        if basis:
-            return Path(basis) / "MoWaTo" / "Logs"
-        return Path.home() / "AppData" / "Local" / "MoWaTo" / "Logs"
-
-    basis = os.environ.get("XDG_STATE_HOME")
-    if basis:
-        return Path(basis) / "MoWaTo" / "logs"
-    return Path.home() / ".local" / "state" / "MoWaTo" / "logs"
 
 
 def ermittle_pfade(logdatei=None):
     """Baut den Logpfad und den dazugehörigen PID-Pfad plattformunabhängig."""
-    logdatei = Path(logdatei) if logdatei else standard_logordner() / "benutzer.log"
+    if logdatei:
+        logdatei = Path(logdatei)
+    else:
+        logdatei = logordner_standard() / "benutzer.log"
     return logdatei, logdatei.parent / "benutzer-monitor.pid"
+
+
+def pid_lesen(pid_datei):
+    """Liest die Prozessnummer aus der PID-Datei oder liefert None."""
+    try:
+        with Path(pid_datei).open("r", encoding="utf-8") as datei:
+            return int(datei.read().strip())
+    except (OSError, ValueError):
+        return None
 
 
 def konfiguriere_logger(logdatei):
@@ -114,16 +116,13 @@ def benutzer_anmeldungen_ueberwachen(pruefintervall=5, logdatei=None):
 
 def ueberwachung_laeuft(pid_datei=None):
     """Prüft, ob der in der PID-Datei gespeicherte Prozess noch existiert."""
-    _, pid_datei = ermittle_pfade(None) if pid_datei is None else (None, Path(pid_datei))
-    if not pid_datei.exists():
-        return False
+    if pid_datei is None:
+        _, pid_datei = ermittle_pfade()
 
-    try:
-        with pid_datei.open("r", encoding="utf-8") as datei:
-            pid = int(datei.read().strip())
-        return psutil.pid_exists(pid)
-    except (OSError, ValueError):
+    pid = pid_lesen(pid_datei)
+    if pid is None:
         return False
+    return psutil.pid_exists(pid)
 
 
 def ueberwachung_starten(logdatei=None):
@@ -166,27 +165,27 @@ def ueberwachung_starten(logdatei=None):
 
 def ueberwachung_stoppen(logdatei=None):
     """Beendet den Hintergrundprozess plattformunabhängig über psutil."""
-    _, pid_datei = ermittle_pfade(logdatei)
-    if not pid_datei.exists():
+    logdatei, pid_datei = ermittle_pfade(logdatei)
+    pid = pid_lesen(pid_datei)
+    if pid is None:
         print("Die Benutzerüberwachung läuft nicht.")
         return
 
     try:
-        with pid_datei.open("r", encoding="utf-8") as datei:
-            pid = int(datei.read().strip())
-        logdatei, _ = ermittle_pfade(logdatei)
-        logger = konfiguriere_logger(logdatei)
-        logger.info("Benutzerüberwachung wurde beendet.")
         psutil.Process(pid).terminate()
-    except (OSError, ValueError, psutil.NoSuchProcess, psutil.AccessDenied):
-        pass
+    except psutil.NoSuchProcess:
+        print("Der Überwachungsprozess war bereits beendet.")
+    except psutil.AccessDenied:
+        print(f"Keine Berechtigung, den Prozess {pid} zu beenden.")
+        return
 
-    if pid_datei.exists():
-        pid_datei.unlink()
+    konfiguriere_logger(logdatei).info("Benutzerüberwachung wurde beendet.")
+    pid_datei.unlink(missing_ok=True)
     print("Benutzerüberwachung wurde beendet.")
 
 
-if __name__ == "__main__":
+def main(argumente=None):
+    """Liest die Kommandozeilenparameter und startet oder stoppt die Überwachung."""
     parser = argparse.ArgumentParser(
         description="Überwacht Benutzeran- und Abmeldungen.")
     parser.add_argument("--start", action="store_true", help="Überwachung starten")
@@ -197,12 +196,16 @@ if __name__ == "__main__":
                         help="Pfad zur Logdatei (Standard: betriebssystemabhängig)")
     parser.add_argument("--pruefintervall", type=int, default=5,
                         help="Prüfintervall in Sekunden")
-    argumente = parser.parse_args()
+    parameter = parser.parse_args(argumente)
 
-    if argumente.stop:
-        ueberwachung_stoppen(argumente.logdatei)
-    elif argumente.monitor:
+    if parameter.stop:
+        ueberwachung_stoppen(parameter.logdatei)
+    elif parameter.monitor:
         benutzer_anmeldungen_ueberwachen(
-            argumente.pruefintervall, argumente.logdatei)
+            parameter.pruefintervall, parameter.logdatei)
     else:
-        ueberwachung_starten(argumente.logdatei)
+        ueberwachung_starten(parameter.logdatei)
+
+
+if __name__ == "__main__":
+    main()

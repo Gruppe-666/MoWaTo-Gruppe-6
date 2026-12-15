@@ -4,21 +4,19 @@ import logging
 from pathlib import Path
 
 if __package__:
-    from .json_speicher import json_datei_standaard
+    from .pfade import logordner_standard
     from .sammler import cpu_kerne_ermitteln
 else:
-    from json_speicher import json_datei_standaard
+    from pfade import logordner_standard
     from sammler import cpu_kerne_ermitteln
 
 
 def prozessoranzahl_ermitteln(logdatei=None):
     """Ermittelt CPU-Kerne und schreibt sie bei Aufruf in eine Logdatei."""
     kerne = cpu_kerne_ermitteln()
-    logdatei = (
-        Path(logdatei)
-        if logdatei is not None
-        else json_datei_standaard().parent / "Logs" / "kerne.log"
-    )
+    if logdatei is None:
+        logdatei = logordner_standard() / "kerne.log"
+    logdatei = Path(logdatei)
     logdatei.parent.mkdir(parents=True, exist_ok=True)
 
     zeilen = [

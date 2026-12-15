@@ -5,25 +5,24 @@ import os
 import tempfile
 from pathlib import Path
 
+if __package__:
+    from .pfade import datenordner_standard
+else:
+    from pfade import datenordner_standard
 
-def json_datei_standaard(betriebssystem=None):
+
+def json_datei_standard(betriebssystem=None):
     """Ermittelt den benutzerbezogenen Speicherort der aktuellen JSON-Messung."""
-    betriebssystem = os.name if betriebssystem is None else betriebssystem
-    if betriebssystem == "nt":
-        basis = os.environ.get(
-            "LOCALAPPDATA",
-            str(Path.home() / "AppData" / "Local"),
-        )
-    else:
-        basis = os.environ.get(
-            "XDG_STATE_HOME",
-            str(Path.home() / ".local" / "state"),
-        )
-    return Path(basis) / "MoWaTo" / "messwerte.json"
+    return datenordner_standard(betriebssystem) / "messwerte.json"
 
 
 def messwerte_json_schreiben(messwerte, json_datei):
-    """Schreibt den neuesten Messstand sicher in eine einzelne JSON-Datei."""
+    """Schreibt den neuesten Messstand sicher in eine einzelne JSON-Datei.
+
+    Erst wird in eine temporaere Datei geschrieben, dann wird sie mit
+    os.replace() in einem Schritt umbenannt. So liest niemand eine halb
+    geschriebene Datei.
+    """
     json_datei = Path(json_datei)
     json_datei.parent.mkdir(parents=True, exist_ok=True)
     temporaere_datei = None

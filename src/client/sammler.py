@@ -48,6 +48,17 @@ def systemdaten_ermitteln():
     }
 
 
+def akku_ermitteln():
+    """Ermittelt Akkustand und Netzteil oder None, wenn es keinen Akku gibt."""
+    akku = psutil.sensors_battery()
+    if akku is None:
+        return None
+    return {
+        "ladestand_prozent": round(akku.percent),
+        "netzteil_angeschlossen": akku.power_plugged,
+    }
+
+
 def festplatten_ermitteln():
     """Ermittelt die Belegung aller erreichbaren Dateisysteme."""
     ergebnisse = []
@@ -141,7 +152,7 @@ def uptime_ermitteln():
     }
 
 
-def alle_messwerte_ermitteln(prozesslimit=5):
+def alle_messwerte_ermitteln(prozesslimit=5, temperatur_als_admin=False):
     """Sammelt alle Messwerte in einem JSON-faehigen Dictionary."""
     return {
         "zeitpunkt": datetime.now().isoformat(),
@@ -150,5 +161,5 @@ def alle_messwerte_ermitteln(prozesslimit=5):
         "prozesse": ressourcenintensive_prozesse_ermitteln(prozesslimit),
         "angemeldete_benutzer": angemeldete_benutzer_ermitteln(),
         "uptime": uptime_ermitteln(),
-        "temperatur": temperaturwerte_ermitteln(),
+        "temperatur": temperaturwerte_ermitteln(als_admin=temperatur_als_admin),
     }

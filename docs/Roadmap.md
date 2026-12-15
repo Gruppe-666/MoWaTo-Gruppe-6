@@ -56,7 +56,7 @@ Ziel: Bevor Server-Code entsteht, sind die großen Fragen beantwortet und als
 - [ ] Authentifizierung der Clients
 - [ ] Datenbank und Aufbewahrungsdauer
 - [ ] Backend-Technologie
-- [ ] Frontend-Technologie
+- [ ] Frontend-Technologie (Entwurf: [Entscheidung 0002](entscheidungen/0002-frontend-technologie.md))
 - [ ] Python-Version
 - [ ] Zielstruktur `src/` und Umzug der bestehenden Skripte planen
 
@@ -91,6 +91,10 @@ Ziel: Der Agent läuft im Hintergrund und überträgt regelmäßig Daten.
 
 Ziel: Messwerte im Browser ansehen.
 
+Dieser Meilenstein kann vor M3 beginnen: Das Frontend arbeitet zuerst mit
+Mock-Daten und wird später an das Backend angeschlossen. Schritte und
+Issue-Texte: [Frontend-Plan](Frontend-Plan.md).
+
 - [ ] Übersicht aller Clients mit aktuellem Status (ok, soft, hard)
 - [ ] Detailansicht eines Clients mit Verlauf der Messwerte
 - [ ] Hervorhebung bei überschrittenen Grenzwerten
@@ -99,12 +103,14 @@ Ziel: Messwerte im Browser ansehen.
 
 ## M6: Deployment in K3s
 
-Ziel: Backend, Datenbank und Frontend laufen im Cluster.
+Ziel: Backend, Datenbank und Frontend laufen im Cluster. Der Cluster läuft in
+einer Vagrant-VM.
 
+- [ ] `Vagrantfile`: Linux-VM erzeugen und K3s darin installieren
 - [ ] Container-Images für Backend und Frontend
 - [ ] K3s-Manifeste in `deploy/k3s/`
 - [ ] Geheimnisse (Passwörter) sicher im Cluster ablegen
 - [ ] Betriebsanleitung: Starten, Aktualisieren, Fehlersuche
 - [ ] Abschlusspräsentation vorbereiten
 
-**Lernschwerpunkt:** Container, Kubernetes, Betrieb
+**Lernschwerpunkt:** Virtuelle Maschinen, Container, Kubernetes, Betrieb

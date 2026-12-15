@@ -36,7 +36,7 @@ def test_main_gibt_gueltiges_json_aus(monkeypatch, capsys):
     monkeypatch.setattr(
         mowato.sammler,
         "alle_messwerte_ermitteln",
-        lambda prozesslimit: BEISPIEL_MESSWERTE,
+        lambda prozesslimit, temperatur_als_admin=False: BEISPIEL_MESSWERTE,
     )
 
     assert mowato.main(["--format", "json"]) == 0
@@ -54,7 +54,7 @@ def test_main_schreibt_messwerte_auf_angegebenen_json_pfad(
     monkeypatch.setattr(
         mowato.sammler,
         "alle_messwerte_ermitteln",
-        lambda prozesslimit: BEISPIEL_MESSWERTE,
+        lambda prozesslimit, temperatur_als_admin=False: BEISPIEL_MESSWERTE,
     )
 
     assert mowato.main(["--json-datei", str(json_datei)]) == 0
@@ -89,3 +89,18 @@ def test_autostart_option_delegiert_an_windows_adapter(monkeypatch, tmp_path):
 def test_prozesslimit_muss_mindestens_eins_sein():
     with pytest.raises(ValueError):
         mowato.main(["--prozesslimit", "0"])
+
+
+def test_temperatur_als_admin_wird_an_sammler_weitergegeben(monkeypatch, capsys):
+    aufrufe = []
+
+    def falscher_sammler(prozesslimit, temperatur_als_admin=False):
+        aufrufe.append(temperatur_als_admin)
+        return BEISPIEL_MESSWERTE
+
+    monkeypatch.setattr(mowato.sammler, "alle_messwerte_ermitteln", falscher_sammler)
+
+    mowato.main(["--format", "json"])
+    mowato.main(["--format", "json", "--temperatur-als-admin"])
+
+    assert aufrufe == [False, True]

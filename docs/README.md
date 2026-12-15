@@ -9,7 +9,6 @@ müssen. Neue Teammitglieder lesen am besten in dieser Reihenfolge:
 4. [Architektur](Architektur.md) – Wie soll es aufgebaut sein?
 5. [Roadmap](Roadmap.md) – In welchen Schritten kommen wir dahin?
 6. [Mitarbeiten](../CONTRIBUTING.md) – Wie arbeiten wir zusammen?
-7. [Lizenzen und Kosten](Lizenzen.md) – Welche Lizenzen und laufenden Kosten sind relevant?
 
 ## Nachschlagen
 
@@ -20,7 +19,9 @@ müssen. Neue Teammitglieder lesen am besten in dieser Reihenfolge:
 | [KI-Nutzung](KI-Nutzung.md) | Wie wir KI-Assistenten einsetzen; Anweisungen für die KI in [AGENTS.md](../AGENTS.md) |
 | [Glossar](Glossar.md) | Begriffe wie Softlimit, Agent, CI, K3s |
 | [Entscheidungen](entscheidungen/README.md) | Warum wir etwas so gemacht haben |
+| [Frontend-Plan](Frontend-Plan.md) | Geplanter Aufbau des Frontends, erst mit Mock-Daten |
 | [Verteilungsdiagramm](../verteilungsdiagramm.md) | Wie der heutige Prototyp auf einem Rechner läuft |
+| [Lizenzen und Kosten](Lizenzen.md) | Welche Lizenzen und laufenden Kosten relevant sind |
 
 ## Regeln für die Dokumentation
 

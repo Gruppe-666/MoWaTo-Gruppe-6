@@ -3,8 +3,9 @@
 ## Zielarchitektur
 
 Die folgende Architektur ist ein Vorschlag für die geplante Lösung. Sie ist
-noch nicht implementiert. Technologien für Backend, Datenbank und Frontend sind
-noch nicht festgelegt, siehe [Entscheidungen](entscheidungen/README.md).
+noch nicht implementiert. Frontend und Backend werden mit Flask gebaut
+([Entscheidung 0002](entscheidungen/0002-frontend-technologie.md)). Die
+Datenbank ist noch nicht festgelegt, siehe [Entscheidungen](entscheidungen/README.md).
 Der Agent läuft unter Windows und Linux
 ([Entscheidung 0001](entscheidungen/0001-betriebssysteme.md)).
 
@@ -22,10 +23,12 @@ flowchart LR
     API -->|"speichert und liest"| DB
     UI -->|"fragt Daten ab"| API
 
-    subgraph K3s
-        API
-        DB
-        UI
+    subgraph VM["Vagrant-VM (Linux)"]
+        subgraph K3s
+            API
+            DB
+            UI
+        end
     end
 ```
 
@@ -34,9 +37,9 @@ flowchart LR
 | Bestandteil | Aufgabe | Stand |
 |---|---|---|
 | Client-Agent | Messwerte auf einem Client (Windows oder Linux) erfassen, gegen Grenzwerte prüfen und an das Backend übertragen | Lokale Erfassung ist in `src/client/`; Grenzwertprüfung und Backend-Übertragung sind noch nicht vollständig integriert |
-| Backend-Service | Client-Daten entgegennehmen, prüfen und für das Frontend bereitstellen | Geplant |
+| Backend-Service | Client-Daten entgegennehmen, prüfen und für das Frontend bereitstellen | Geplant; mit Flask |
 | Datenbank | Messwerte und gegebenenfalls benötigte Geräteinformationen speichern | Geplant; Datenbank noch nicht festgelegt |
-| Web-Frontend | Monitoring-Übersicht für gespeicherte Daten bereitstellen | Geplant |
+| Web-Frontend | Monitoring-Übersicht für gespeicherte Daten bereitstellen | In Arbeit (Flask); Übersichtsseite läuft mit Mock-Daten, siehe [Frontend-Plan](Frontend-Plan.md) und [Entscheidung 0002](entscheidungen/0002-frontend-technologie.md) |
 | K3s-Deployment | Backend, Datenbank und Frontend im Cluster betreiben | Geplant |
 
 Die konkrete Schnittstelle zwischen Client und Backend, Authentifizierung,
@@ -52,7 +55,8 @@ Der lokale Agent ist in kleine Module mit jeweils einer Aufgabe aufgeteilt:
 | `mowato.py` | Kommandozeile, Ablaufsteuerung und Terminalausgabe |
 | `sammler.py` | CPU, RAM, Festplatten, Prozesse, Benutzer und Uptime erfassen |
 | `temperatur_auslesen.py` | Temperaturmessung und plattformspezifische Sensoren |
-| `json_speicher.py` | Standardpfad und atomare Speicherung des aktuellen Messstands |
+| `json_speicher.py` | Atomare Speicherung des aktuellen Messstands |
+| `pfade.py` | Standardordner für Messwerte und Logs unter Windows und Linux |
 | `windows_aufgabe.py` | UAC, fensterloser Interpreter und Windows-Aufgabenplanung |
 | `monitoring.py` | Grenzwertprüfungen für Festplatten und Prozessanzahl |
 | `alarm.py` | Alarmstufen, Protokollierung und optionaler Mailversand |
@@ -92,22 +96,23 @@ enthält aber keine eigene Mess- oder Betriebssystemimplementierung.
 ├── src/
 │   ├── backend/              (geplant)
 │   ├── client/               Lokaler Agent und seine Module
-│   └── frontend/             (geplant)
+│   └── frontend/             (in Arbeit) Flask-App, Vorlagen, CSS, Datenquelle, Status-Logik, Mock-Daten
 ├── tests/
 │   ├── backend/              (geplant)
-│   ├── client/               (geplant)
-│   ├── frontend/             (geplant)
-│   └── test_*.py             Tests der bisherigen Module
-├── *.py                      Verbleibende Prototypen und Kompatibilitaetsaufrufe
+│   ├── frontend/             Tests für App, Datenquelle und Status-Logik
+│   ├── test_integration.py   Integrationstests: monitoring und alarm zusammen
+│   └── test_*.py             Tests der Client-Module aus src/client/
+├── *.py                      Verbleibende Prototypen und Startdateien
 ├── AGENTS.md                 Anweisungen für KI-Assistenten
 ├── CONTRIBUTING.md
 ├── LICENSE
 ├── README.md
-└── requirements.txt
+├── requirements.txt
+└── Vagrantfile               (geplant) VM mit K3s für das Deployment
 ```
 
 Der Agent-Kern liegt in `src/client/`. Einige historische Prototypen und
-Kompatibilitätsaufrufe liegen weiterhin im Hauptverzeichnis, damit bestehende
+Startdateien (z. B. `monitoring.py`) liegen weiterhin im Hauptverzeichnis, damit bestehende
 Aufrufe und Importe nicht unbeabsichtigt brechen. Die Tests liegen vorerst
 ebenfalls unter `tests/`; eine weitere Verschiebung in Unterverzeichnisse ist
 nicht Teil dieser Paketstruktur.
@@ -119,8 +124,9 @@ Die vollständige, gepflegte Liste steht unter
 
 - Wie wird der Client installiert und als Hintergrunddienst gestartet?
 - In welchem Intervall werden Messwerte erfasst und gesendet?
+  (Wer die Messung auslöst: [Entscheidung 0003](entscheidungen/0003-regelmaessig-messen.md))
 - Über welche API und mit welchem Datenformat kommuniziert der Client?
 - Wie werden Clients identifiziert und authentifiziert?
 - Welche Datenbank und welche Aufbewahrungsdauer werden benötigt?
-- Welche Technologie soll das Frontend verwenden?
 - Wie werden Konfiguration, Geheimnisse, Updates und Ausfälle behandelt?
+- Welcher Vagrant-Provider (z. B. VirtualBox) und welche Box (Linux-Distribution) für die K3s-VM?

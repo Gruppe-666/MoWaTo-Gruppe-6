@@ -68,3 +68,20 @@ def test_cpu_kerne_werden_einheitlich_ermittelt(monkeypatch):
     )
 
     assert sammler.cpu_kerne_ermitteln() == {"physisch": 4, "logisch": 8}
+
+
+def test_akku_wird_gerundet_ermittelt(monkeypatch):
+    akku = SimpleNamespace(percent=99.17435648372997, power_plugged=True,
+                           secsleft=0)
+    monkeypatch.setattr(sammler.psutil, "sensors_battery", lambda: akku)
+
+    assert sammler.akku_ermitteln() == {
+        "ladestand_prozent": 99,
+        "netzteil_angeschlossen": True,
+    }
+
+
+def test_ohne_akku_liefert_akku_ermitteln_none(monkeypatch):
+    monkeypatch.setattr(sammler.psutil, "sensors_battery", lambda: None)
+
+    assert sammler.akku_ermitteln() is None
