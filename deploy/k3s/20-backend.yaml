@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: backend
-          image: ghcr.io/fabr-ii/mowato-backend:latest
+          image: ghcr.io/gruppe-666/mowato-backend:latest
           # Bei "latest" immer nachsehen, ob es ein neueres Image gibt.
           imagePullPolicy: Always
           ports:

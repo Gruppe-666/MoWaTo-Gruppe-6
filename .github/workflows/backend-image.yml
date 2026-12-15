@@ -47,5 +47,5 @@ jobs:
           # "latest" für K3s, dazu die Commit-ID, um zu einer alten
           # Version zurückkehren zu können.
           tags: |
-            ghcr.io/fabr-ii/mowato-backend:latest
-            ghcr.io/fabr-ii/mowato-backend:${{ github.sha }}
+            ghcr.io/gruppe-666/mowato-backend:latest
+            ghcr.io/gruppe-666/mowato-backend:${{ github.sha }}

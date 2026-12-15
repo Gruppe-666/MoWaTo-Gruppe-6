@@ -26,7 +26,7 @@ passt und niemand von Hand bauen muss.
 
 - Der Workflow `.github/workflows/backend-image.yml` baut bei Änderungen in
   `src/backend/` das Image aus `src/backend/Dockerfile`. Auf `main` lädt er es
-  als `ghcr.io/fabr-ii/mowato-backend:latest` und mit der Commit-ID hoch, bei
+  als `ghcr.io/gruppe-666/mowato-backend:latest` und mit der Commit-ID hoch, bei
   Pull Requests baut er nur.
 - Nach dem ersten Lauf muss jemand mit Adminrechten das Paket auf GitHub
   einmal auf „öffentlich“ stellen. Sonst braucht K3s ein `imagePullSecret`.

@@ -22,7 +22,7 @@ flowchart LR
         SEC -.-> PG
         SEC -.-> CJ
     end
-    GH[ghcr.io/fabr-ii/mowato-backend] -.->|Image| BE
+    GH[ghcr.io/gruppe-666/mowato-backend] -.->|Image| BE
     GH -.->|Image| CJ
 ```
 
@@ -39,7 +39,7 @@ flowchart LR
 
 Das Image baut GitHub bei jedem Push auf `main`
 ([Entscheidung 0010](entscheidungen/0010-image-registry-ghcr.md)). Nach dem
-ersten Lauf unter *GitHub → Organisation fabr-ii → Packages →
+ersten Lauf unter *GitHub → Organisation Gruppe-666 → Packages →
 mowato-backend → Package settings* die Sichtbarkeit auf **Public** stellen.
 
 ## Installieren

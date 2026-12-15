@@ -19,7 +19,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: aufraeumen
-              image: ghcr.io/fabr-ii/mowato-backend:latest
+              image: ghcr.io/gruppe-666/mowato-backend:latest
               imagePullPolicy: Always
               command: ["python", "-m", "src.backend.aufraeumen"]
               env:
