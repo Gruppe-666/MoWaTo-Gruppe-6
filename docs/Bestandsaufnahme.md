@@ -56,9 +56,6 @@ Werkzeuge.
 | `src/frontend/templates/uebersicht.html` | Jinja2-Vorlage der Übersichtsseite: Kopfleiste mit Knöpfen „Ton an/aus“ und (nur mit Mock-Daten) „Testalarm“, Hinweis bei neuem Alarm, Kacheln, Problemliste, Tabelle, Legende | Wird von `app.py` genutzt | alle | ✅ geprüft in `tests/frontend/test_app.py` |
 | `src/frontend/static/stil.css` | Aussehen der Seiten: Farben als Variablen, Kacheln, Plaketten je Stufe, Balken, graue Zeile für offline, schmales Fenster | Wird vom Browser geladen | alle | ✅ Auslieferung geprüft in `tests/frontend/test_app.py` |
 | `src/frontend/static/alarm.js` | Fragt alle 10 Sekunden `/alarme.json` ab, zeigt bei einem neuen Hard- oder Offline-Alarm einen Hinweis und spielt einen Ton (erst nach Klick auf „Ton an“) | Wird vom Browser geladen | alle | ⚠️ nur Auslieferung geprüft, Verhalten im Browser von Hand testen |
-| `src/frontend/app.py` | Flask-Anwendung (`erstelle_app(datenquelle, uhr)`) und Aufbereitung für die Übersicht: Kacheln, aktuelle Probleme, Tabelle mit Messwerten, Formatierung von Werten und Zeiten | `python -m src.frontend.app` | alle | ✅ `tests/frontend/test_app.py` |
-| `src/frontend/templates/uebersicht.html` | Jinja2-Vorlage der Übersichtsseite: Kopfleiste, Kacheln, Problemliste, Tabelle, Legende | Wird von `app.py` genutzt | alle | ✅ geprüft in `tests/frontend/test_app.py` |
-| `src/frontend/static/stil.css` | Aussehen der Seiten: Farben als Variablen, Kacheln, Plaketten je Stufe, Balken, graue Zeile für offline, schmales Fenster | Wird vom Browser geladen | alle | ✅ Auslieferung geprüft in `tests/frontend/test_app.py` |
 
 Die Standardordner legt `src/client/pfade.py` fest: unter Windows
 `%LOCALAPPDATA%\MoWaTo\`, unter Linux `$XDG_STATE_HOME/MoWaTo/` (sonst

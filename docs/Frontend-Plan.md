@@ -58,7 +58,6 @@ src/frontend/
 ├── static/
 │   ├── stil.css        Aussehen der Seiten, Farben je Status
 │   └── alarm.js        Ton und Hinweis bei neuem Alarm (einziges JavaScript)
-│   └── stil.css        Aussehen der Seiten, Farben je Status
 └── templates/
     ├── uebersicht.html Liste aller Clients
     └── detail.html     Verlauf eines Clients
