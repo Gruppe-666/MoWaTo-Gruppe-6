@@ -1,5 +1,5 @@
-# Ein eigener Namensraum: Alles von MoWaTo liegt zusammen und lässt sich mit
-# "kubectl get all -n mowato" ansehen oder mit einem Befehl entfernen.
+# A namespace of its own: everything of MoWaTo is together and can be seen
+# with "kubectl get all -n mowato" or removed with one command.
 apiVersion: v1
 kind: Namespace
 metadata:

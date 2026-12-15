@@ -1,17 +1,17 @@
-"""Modul app: das Backend (Flask). Nimmt Messwerte an und gibt sie heraus.
+"""Module app: the backend (Flask). Accepts measurements and hands them out.
 
-Die Clients schicken ihre Messungen per POST an /messwerte. Das Backend prüft
-sie (pruefung.py) und speichert sie über einen Speicher (datenbank.py). Das
-Frontend fragt die Daten über GET /clients und GET /clients/<id>/messungen
-ab. Beide melden sich mit einem Schlüssel an (anmeldung.py). Die Antworten
-haben dasselbe Format wie src/frontend/mockdaten.json.
-Beschreibung aller Endpunkte und Einstellungen: docs/API.md.
+The clients send their measurements by POST to /measurements. The backend
+validates them (validation.py) and stores them through a storage
+(database.py). The frontend asks for the data with GET /clients and
+GET /clients/<id>/measurements. Both log in with a key (auth.py). The
+answers have the same format as src/frontend/mock_data.json.
+Description of all endpoints and settings: docs/API.md.
 
-Starten (aus dem Hauptverzeichnis des Repositorys, Variablen gesetzt):
+Start (from the main folder of the repository, variables set):
 
     python -m src.backend.app
 
-Danach antwortet http://127.0.0.1:5001/status mit "OK".
+Then http://127.0.0.1:5001/status answers with "OK".
 """
 
 import logging
@@ -21,144 +21,144 @@ import waitress
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 
-from src.backend.anmeldung import ist_schluessel_gueltig
-from src.backend.datenbank import DatenbankNichtErreichbar, PostgresSpeicher
-from src.backend.konfiguration import lade_konfiguration
-from src.backend.pruefung import pruefe_messung
+from src.backend.auth import is_key_valid
+from src.backend.config import load_config
+from src.backend.database import DatabaseUnavailable, PostgresStorage
+from src.backend.validation import validate_measurement
 
-# Ein eigener Logger für das Backend. Meldungen landen im Terminal bzw. in
-# K3s im Log des Pods (kubectl logs).
+# A logger of its own for the backend. Messages end up in the terminal or,
+# in K3s, in the log of the pod (kubectl logs).
 logger = logging.getLogger("mowato.backend")
 
 
-def fehler_antwort(meldung, statuscode):
-    """Baut eine JSON-Antwort {"fehler": [meldung]} mit dem Statuscode."""
-    # Alle Fehler haben dasselbe Format wie die Prüffehler von /messwerte.
-    # So muss ein Client nur eine Art von Fehlerantwort verstehen.
-    return jsonify({"fehler": [meldung]}), statuscode
+def error_response(message, status_code):
+    """Builds a JSON response {"errors": [message]} with the status code."""
+    # All errors have the same format as the validation errors of
+    # /measurements. That way a client only has to understand one kind of
+    # error response.
+    return jsonify({"errors": [message]}), status_code
 
 
-def anmeldung_fehlt(erwarteter_schluessel):
-    """Gibt eine 401-Antwort zurück, wenn der Schlüssel fehlt oder falsch ist, sonst None."""
+def missing_auth(expected_key):
+    """Returns a 401 response if the key is missing or wrong, otherwise None."""
     header = request.headers.get("Authorization")
-    if ist_schluessel_gueltig(header, erwarteter_schluessel):
+    if is_key_valid(header, expected_key):
         return None
-    # 401 heißt "Unauthorized": Wer bist du? Bitte anmelden.
-    return fehler_antwort(
-        "Anmeldung fehlt oder Schlüssel ist falsch "
-        "(Header: Authorization: Bearer <schlüssel>).", 401)
+    # 401 means "Unauthorized": who are you? Please log in.
+    return error_response(
+        "Authentication missing or key is wrong "
+        "(header: Authorization: Bearer <key>).", 401)
 
 
-def registriere_fehlerbehandlung(app):
-    """Sorgt dafür, dass auch jeder Fehler als JSON beantwortet wird."""
-    # Ohne das schickt Flask bei Fehlern eine HTML-Seite. Ein Client, der
-    # JSON erwartet, könnte damit nichts anfangen.
+def register_error_handlers(app):
+    """Makes sure that every error is answered as JSON too."""
+    # Without this, Flask sends an HTML page on errors. A client that
+    # expects JSON could not do anything with it.
 
     @app.errorhandler(HTTPException)
-    def http_fehler(fehler):
-        """Beantwortet 404, 405 usw. mit JSON statt HTML."""
-        return fehler_antwort(fehler.description, fehler.code)
+    def http_error(error):
+        """Answers 404, 405 etc. with JSON instead of HTML."""
+        return error_response(error.description, error.code)
 
-    @app.errorhandler(DatenbankNichtErreichbar)
-    def datenbank_fehler(fehler):
-        """Antwortet mit 503, wenn die Datenbank nicht erreichbar ist."""
-        logger.error("Datenbank nicht erreichbar: %s", fehler)
-        # 503 heißt "Service Unavailable": später noch einmal versuchen.
-        # Den Grund (z. B. Rechnername der Datenbank) verraten wir nicht.
-        return fehler_antwort("Datenbank zurzeit nicht erreichbar.", 503)
+    @app.errorhandler(DatabaseUnavailable)
+    def database_error(error):
+        """Answers with 503 if the database cannot be reached."""
+        logger.error("Database unavailable: %s", error)
+        # 503 means "Service Unavailable": try again later.
+        # We do not reveal the reason (e.g. the host name of the database).
+        return error_response("Database currently unavailable.", 503)
 
     @app.errorhandler(Exception)
-    def unerwarteter_fehler(fehler):
-        """Antwortet mit 500 und schreibt den ganzen Fehler ins Log."""
-        # logger.exception schreibt auch den Traceback, also wo genau der
-        # Fehler passiert ist. Der Client bekommt nur eine kurze Meldung.
-        logger.exception("Unerwarteter Fehler")
-        return fehler_antwort("Interner Fehler im Backend.", 500)
+    def unexpected_error(error):
+        """Answers with 500 and writes the whole error to the log."""
+        # logger.exception also writes the traceback, i.e. where exactly the
+        # error happened. The client only gets a short message.
+        logger.exception("Unexpected error")
+        return error_response("Internal error in the backend.", 500)
 
 
-def erstelle_app(speicher, konfiguration):
-    """Baut die Flask-Anwendung mit Speicher und Konfiguration und gibt sie zurück."""
-    # Speicher und Konfiguration kommen von außen, wie die Datenquelle im
-    # Frontend und mail_sender in alarm.py. Tests geben einen falschen
-    # Speicher hinein, der keine Datenbank braucht.
+def create_app(storage, config):
+    """Builds the Flask application with storage and configuration and returns it."""
+    # Storage and configuration come from outside, like the data source in
+    # the frontend and mail_sender in alarm.py. Tests pass in a fake storage
+    # that needs no database.
     app = Flask(__name__)
-    registriere_fehlerbehandlung(app)
+    register_error_handlers(app)
 
     @app.route("/status", methods=["GET"])
     def status():
-        """Meldet, ob Backend und Datenbank bereit sind (ohne Anmeldung)."""
-        # K3s fragt diese Adresse regelmäßig ab. Nur bei 200 schickt es
-        # Anfragen an das Backend (readinessProbe in deploy/k3s/).
-        if not speicher.ist_erreichbar():
-            return jsonify({"status": "FEHLER",
-                            "meldung": "Datenbank nicht erreichbar"}), 503
-        return jsonify({"status": "OK", "meldung": "Server läuft"}), 200
+        """Reports whether backend and database are ready (no authentication)."""
+        # K3s asks this address regularly. Only with 200 does it send
+        # requests to the backend (readinessProbe in deploy/k3s/).
+        if not storage.is_reachable():
+            return jsonify({"status": "ERROR",
+                            "message": "Database unavailable"}), 503
+        return jsonify({"status": "OK", "message": "Server running"}), 200
 
-    @app.route("/messwerte", methods=["POST"])
-    def messwerte_annehmen():
-        """Nimmt eine Messung als JSON an, prüft sie und speichert sie."""
-        fehlende_anmeldung = anmeldung_fehlt(konfiguration.client_schluessel)
-        if fehlende_anmeldung is not None:
-            return fehlende_anmeldung
+    @app.route("/measurements", methods=["POST"])
+    def receive_measurement():
+        """Accepts a measurement as JSON, validates it and stores it."""
+        auth_error = missing_auth(config.client_key)
+        if auth_error is not None:
+            return auth_error
 
-        # silent=True: Bei kaputtem JSON gibt Flask None zurück, statt selbst
-        # eine Fehlerseite zu schicken. So antworten wir immer mit JSON.
-        daten = request.get_json(silent=True)
-        if daten is None:
-            return fehler_antwort("Der Inhalt ist kein gültiges JSON.", 400)
+        # silent=True: with broken JSON Flask returns None instead of sending
+        # an error page itself. That way we always answer with JSON.
+        data = request.get_json(silent=True)
+        if data is None:
+            return error_response("The content is not valid JSON.", 400)
 
-        fehler = pruefe_messung(daten)
-        if fehler:
-            # 400 heißt "Bad Request": Der Client hat etwas falsch geschickt.
-            return jsonify({"fehler": fehler}), 400
+        errors = validate_measurement(data)
+        if errors:
+            # 400 means "Bad Request": the client sent something wrong.
+            return jsonify({"errors": errors}), 400
 
-        speicher.speichere_messung(daten)
-        # 201 heißt "Created": Es wurde etwas Neues angelegt.
-        return jsonify({"meldung": "Messung gespeichert"}), 201
+        storage.save_measurement(data)
+        # 201 means "Created": something new was created.
+        return jsonify({"message": "Measurement saved"}), 201
 
     @app.route("/clients", methods=["GET"])
     def clients():
-        """Gibt alle Clients mit ihrer letzten Messung zurück."""
-        fehlende_anmeldung = anmeldung_fehlt(konfiguration.lese_schluessel)
-        if fehlende_anmeldung is not None:
-            return fehlende_anmeldung
-        return jsonify(speicher.hole_clients()), 200
+        """Returns all clients with their last measurement."""
+        auth_error = missing_auth(config.read_key)
+        if auth_error is not None:
+            return auth_error
+        return jsonify(storage.get_clients()), 200
 
-    @app.route("/clients/<client_id>/messungen", methods=["GET"])
-    def messungen(client_id):
-        """Gibt alle Messungen eines Clients zurück, die älteste zuerst."""
-        fehlende_anmeldung = anmeldung_fehlt(konfiguration.lese_schluessel)
-        if fehlende_anmeldung is not None:
-            return fehlende_anmeldung
+    @app.route("/clients/<client_id>/measurements", methods=["GET"])
+    def measurements(client_id):
+        """Returns all measurements of a client, the oldest first."""
+        auth_error = missing_auth(config.read_key)
+        if auth_error is not None:
+            return auth_error
         try:
-            verlauf = speicher.hole_verlauf(client_id)
+            history = storage.get_history(client_id)
         except KeyError:
-            # 404 heißt "Not Found": Diesen Client gibt es nicht.
-            return fehler_antwort(f"Unbekannte Client-ID: {client_id}", 404)
-        return jsonify(verlauf), 200
+            # 404 means "Not Found": this client does not exist.
+            return error_response(f"Unknown client ID: {client_id}", 404)
+        return jsonify(history), 200
 
     return app
 
 
 def main():
-    """Liest die Konfiguration, legt die Tabellen an und startet den Server."""
+    """Reads the configuration, creates the tables and starts the server."""
     logging.basicConfig(level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(message)s")
     try:
-        konfiguration = lade_konfiguration(os.environ)
-        speicher = PostgresSpeicher(konfiguration.datenbank_url)
-        speicher.lege_tabellen_an()
-    except (ValueError, DatenbankNichtErreichbar) as fehler:
-        # SystemExit beendet das Programm mit Exit-Code 1 und gibt nur die
-        # Meldung aus, ohne langen Traceback. K3s startet den Pod dann neu.
-        raise SystemExit(f"Backend startet nicht: {fehler}") from fehler
-    logger.info("Backend startet auf %s:%s", konfiguration.host,
-                konfiguration.port)
-    # waitress statt app.run(): app.run() startet den Entwicklungsserver von
-    # Flask, der laut Flask-Doku nicht für den Betrieb gedacht ist. waitress
-    # ist ein richtiger Server und läuft unter Windows und Linux.
-    waitress.serve(erstelle_app(speicher, konfiguration),
-                   host=konfiguration.host, port=konfiguration.port)
+        config = load_config(os.environ)
+        storage = PostgresStorage(config.database_url)
+        storage.create_tables()
+    except (ValueError, DatabaseUnavailable) as error:
+        # SystemExit ends the program with exit code 1 and only prints the
+        # message, without a long traceback. K3s then restarts the pod.
+        raise SystemExit(f"Backend does not start: {error}") from error
+    logger.info("Backend starting on %s:%s", config.host, config.port)
+    # waitress instead of app.run(): app.run() starts the Flask development
+    # server, which according to the Flask docs is not meant for production.
+    # waitress is a real server and runs on Windows and Linux.
+    waitress.serve(create_app(storage, config),
+                   host=config.host, port=config.port)
 
 
 if __name__ == "__main__":

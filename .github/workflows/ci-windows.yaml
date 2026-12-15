@@ -10,23 +10,23 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      - name: Code aus dem Repository holen
+      - name: Check out the code of the repository
         uses: actions/checkout@v4
 
-      - name: Python einrichten
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.15"
           cache: pip
 
-      - name: Abhängigkeiten installieren
+      - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Codequalitaet pruefen
+      - name: Check code quality
         run: python -m ruff check --select E9,F63,F7,F82 .
 
-      - name: Unit-Tests ausführen
+      - name: Run unit tests
         run: python -m pytest --ignore=tests/test_integration.py
 
-      - name: Integrationstests ausführen
+      - name: Run integration tests
         run: python -m pytest tests/test_integration.py

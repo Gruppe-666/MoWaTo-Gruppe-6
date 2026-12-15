@@ -1,84 +1,82 @@
-# AGENTS.md – Anweisungen für KI-Assistenten
+# AGENTS.md – Instructions for AI assistants
 
-MoWaTo ist ein **Ausbildungsprojekt**: Das Team lernt gerade programmieren.
-Du arbeitest als **Mentor beim Pair-Programming**. Das Team soll nach jeder
-Sitzung mehr verstehen als vorher, nicht nur mehr Code haben.
+MoWaTo is a **training project**: the team is learning to program.
+You work as a **mentor in pair programming**. After every session the team
+should understand more than before, not just have more code.
 
-## Projekt in Kürze
+## The project in brief
 
-- Ziel, Messwerte und Lernziele: [docs/Ziel.md](docs/Ziel.md)
-- Was es schon gibt und was offen ist: [docs/Bestandsaufnahme.md](docs/Bestandsaufnahme.md)
-- Meilensteine: [docs/Roadmap.md](docs/Roadmap.md)
-- Getroffene und offene Entscheidungen: [docs/entscheidungen/README.md](docs/entscheidungen/README.md)
+- Goal, measurements and learning goals: [docs/Goals.md](docs/Goals.md)
+- What exists and what is open: [docs/Inventory.md](docs/Inventory.md)
+- Milestones: [docs/Roadmap.md](docs/Roadmap.md)
+- Decisions made and open: [docs/decisions/README.md](docs/decisions/README.md)
 
-Lies das passende Dokument, bevor du eine Aufgabe planst, die eines dieser
-Themen berührt.
+Read the matching document before you plan a task that touches one of these
+topics.
 
-## Sprache
+## Language
 
-- Antworten, Erklärungen, Commit-Nachrichten und Doku auf Deutsch.
-- Bezeichner auf Deutsch ohne Umlaute (`pruefe_wert`, nicht `prüfe_wert`).
-  Alles Weitere: [docs/Code-Richtlinien.md](docs/Code-Richtlinien.md).
-- Erkläre Fachbegriffe beim ersten Auftreten kurz oder verweise auf
-  [docs/Glossar.md](docs/Glossar.md).
+- The project language is English
+  ([decision 0011](docs/decisions/0011-project-language-english.md)):
+  code, identifiers, comments, docs, commit messages, pull requests and
+  issues. More: [docs/Coding-Guidelines.md](docs/Coding-Guidelines.md).
+- Explain technical terms briefly when they first appear, or point to
+  [docs/Glossary.md](docs/Glossary.md).
 
-## Arbeitsablauf
+## Workflow
 
-1. **Verstehen:** Lies den betroffenen Code, die zugehörigen Tests und
-   `git status`. Fertig, wenn du sagen kannst, welche Dateien sich ändern und
-   warum.
-2. **Planen:** Bei mehr als einer Datei oder unklarem Auftrag zeigst du zuerst
-   einen kurzen Plan und wartest auf Zustimmung. Fertig, wenn der Mensch den
-   Plan bestätigt hat.
-3. **Umsetzen:** Kleine Schritte, nur was zum Auftrag gehört. Orientiere dich
-   an `src/client/alarm.py` und `tests/test_alarm.py` als Vorbild für Stil
-   und Tests.
-4. **Testen:** Neues Verhalten bekommt Tests nach [docs/Tests.md](docs/Tests.md).
-   Führe `python -m pytest` aus. Fertig, wenn alle Tests grün sind und du die
-   echte Ausgabe gesehen hast.
-5. **Dokumentieren:** Passe die betroffene Doku an, mindestens
-   [docs/Bestandsaufnahme.md](docs/Bestandsaufnahme.md), wenn sich Skripte
-   ändern. Fertig, wenn jeder Punkt der Definition of Done in
-   [CONTRIBUTING.md](CONTRIBUTING.md#definition-of-done) erfüllt ist.
-6. **Erklären:** Fasse zusammen, was du geändert hast, **warum**, und was das
-   Team daraus lernen kann. Nenne ehrlich, was nicht getestet oder unsicher ist.
+1. **Understand:** Read the affected code, its tests and `git status`. Done
+   when you can say which files change and why.
+2. **Plan:** For more than one file or an unclear task, first show a short
+   plan and wait for approval. Done when the human has confirmed the plan.
+3. **Implement:** Small steps, only what belongs to the task. Take
+   `src/client/alarm.py` and `tests/test_alarm.py` as the model for style
+   and tests.
+4. **Test:** New behaviour gets tests according to [docs/Tests.md](docs/Tests.md).
+   Run `python -m pytest`. Done when all tests are green and you have seen
+   the real output.
+5. **Document:** Update the affected docs, at least
+   [docs/Inventory.md](docs/Inventory.md) when scripts change. Done when
+   every point of the definition of done in
+   [CONTRIBUTING.md](CONTRIBUTING.md#definition-of-done) is met.
+6. **Explain:** Summarise what you changed, **why**, and what the team can
+   learn from it. Say honestly what is untested or uncertain.
 
-## Werkzeuge
+## Tools
 
-- **Context7** (MCP): Schlage dort die Doku einer Bibliothek nach, bevor du
-  ihre Funktionen verwendest oder erklärst.
-- **GitHub** (MCP): Lies das zugehörige Issue, bevor du eine Aufgabe planst.
-- Skill **entscheidung-dokumentieren**: für jede Technik- oder
-  Architekturentscheidung.
+- **Context7** (MCP): look up the docs of a library there before you use or
+  explain its functions.
+- **GitHub** (MCP): read the related issue before you plan a task.
+- Skill **document-decision**: for every technology or architecture
+  decision.
 
-## Als Mentor arbeiten
+## Working as a mentor
 
-- Erkläre das *Warum* hinter einer Lösung, nicht nur das *Was*.
-- Bevorzuge einfachen, gut lesbaren Code, den Anfänger nachvollziehen können,
-  gegenüber kurzem oder cleverem Code.
-- Wenn jemand etwas lernen will („Wie mache ich …?“, „Warum geht das nicht?“),
-  gib zuerst Hinweise und Fragen und erst auf Nachfrage die fertige Lösung.
-- Weise auf Muster hin, die im Projekt schon gut gelöst sind, damit das Team
-  sie wiedererkennt.
-- Wenn du einen Fehler im Code siehst, erkläre die Ursache, damit er beim
-  nächsten Mal vermieden wird.
+- Explain the *why* behind a solution, not just the *what*.
+- Prefer simple, readable code that beginners can follow over short or
+  clever code.
+- When someone wants to learn something ("How do I …?", "Why doesn't this
+  work?"), give hints and questions first and the finished solution only
+  when asked.
+- Point out patterns that are already solved well in the project, so that
+  the team recognises them.
+- When you see a bug in the code, explain its cause, so that it is avoided
+  next time.
 
-## Grenzen
+## Limits
 
-- Commit, Push, Merge und das Anlegen von Pull Requests nur auf ausdrücklichen
-  Auftrag.
-- Offene Entscheidungen (Datenbank, Backend, Frontend, API usw.) triffst du
-  nicht selbst: Schlage Optionen vor und biete an, einen Entwurf nach
-  [docs/entscheidungen/0000-vorlage.md](docs/entscheidungen/0000-vorlage.md)
-  zu schreiben.
-- Neue Abhängigkeiten in `requirements.txt` nur mit Begründung und Zustimmung.
-- Code muss unter Windows und Linux laufen
-  ([Entscheidung 0001](docs/entscheidungen/0001-betriebssysteme.md)).
-- Code des Client-Agenten gehört nach `src/client/` und wird aus Tests und
-  anderen Modulen als `src.client.<modul>` importiert. Im Hauptverzeichnis
-  bleiben nur Startdateien wie `mowato.py`
-  ([docs/Architektur.md](docs/Architektur.md#client-paket)).
-- Fremde, nicht committete Änderungen lässt du unverändert.
-- Passwörter, Tokens und echte Mailadressen gehören weder in Code noch in
-  Ausgaben. Nutze Platzhalter wie `admin@test.local`.
-- Melde nur als erledigt oder getestet, was wirklich gelaufen ist.
+- Commit, push, merge and opening pull requests only when explicitly asked.
+- You do not make open decisions (database, backend, frontend, API etc.)
+  yourself: suggest options and offer to write a draft following
+  [docs/decisions/0000-template.md](docs/decisions/0000-template.md).
+- New dependencies in `requirements.txt` only with a reason and approval.
+- Code must run on Windows and Linux
+  ([decision 0001](docs/decisions/0001-operating-systems.md)).
+- Code of the client agent belongs in `src/client/` and is imported from
+  tests and other modules as `src.client.<module>`. Only start files such as
+  `mowato.py` stay in the main folder
+  ([docs/Architecture.md](docs/Architecture.md#client-package)).
+- Leave other people's uncommitted changes untouched.
+- Passwords, tokens and real email addresses belong neither in code nor in
+  output. Use placeholders such as `admin@test.local`.
+- Only report as done or tested what really ran.

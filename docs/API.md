@@ -1,151 +1,188 @@
-# API des Backends
+# Backend API
 
-Das Backend (`src/backend/app.py`) nimmt Messwerte der Clients an und gibt sie
-an das Frontend weiter. Alle Daten sind JSON. Grundlage:
-[Entscheidung 0006](entscheidungen/0006-api-datenformat.md).
+The backend (`src/backend/app.py`) receives measurements from the clients and
+passes them on to the frontend. All data is JSON. Basis:
+[decision 0006](decisions/0006-api-data-format.md), field names in English
+since [decision 0011](decisions/0011-project-language-english.md).
 
-> **Noch ohne Anmeldung:** Jeder, der das Backend erreicht, kann Messwerte
-> schicken und lesen. Die Authentifizierung der Clients ist noch offen.
+## Authentication
 
-## Starten
+Every request except `/status` needs the header
+`Authorization: Bearer <key>` ([decision 0007](decisions/0007-client-authentication.md)):
+
+- `POST /measurements` with the client key (`MOWATO_CLIENT_KEY`),
+- `GET /clients...` with the read key of the frontend (`MOWATO_READ_KEY`).
+
+A missing or wrong key gives **401**.
+
+## Configuration
+
+The backend reads its settings from environment variables. Passwords and keys
+never go into the code or a commit.
+
+| Variable | Required | Meaning |
+|---|---|---|
+| `MOWATO_DATABASE_URL` | yes | Connection to PostgreSQL, e.g. `postgresql://mowato:PASSWORD@localhost:5432/mowato` |
+| `MOWATO_CLIENT_KEY` | yes | Key of the clients for `POST /measurements`, at least 16 characters |
+| `MOWATO_READ_KEY` | yes | Key of the frontend for `GET /clients...`, at least 16 characters |
+| `MOWATO_HOST` | no | Address the server listens on, default `127.0.0.1` (in the container `0.0.0.0`) |
+| `MOWATO_PORT` | no | Port, default `5001` (the frontend uses 5000) |
+| `MOWATO_RETENTION_DAYS` | no | Only for `python -m src.backend.cleanup`: how many days measurements are kept, default 30 |
+| `MOWATO_TEST_DATABASE_URL` | no | Only for the tests, see [Tests](Tests.md#database-tests) |
+
+## Starting
 
 ```bash
 # Linux
-export MOWATO_DATENBANK_URL=postgresql://mowato:PASSWORT@localhost:5432/mowato
+export MOWATO_DATABASE_URL=postgresql://mowato:PASSWORD@localhost:5432/mowato
+export MOWATO_CLIENT_KEY=client-key-0123456789
+export MOWATO_READ_KEY=read-key-0123456789
 python -m src.backend.app
 ```
 
 ```powershell
 # Windows (PowerShell)
-$env:MOWATO_DATENBANK_URL = "postgresql://mowato:PASSWORT@localhost:5432/mowato"
+$env:MOWATO_DATABASE_URL = "postgresql://mowato:PASSWORD@localhost:5432/mowato"
+$env:MOWATO_CLIENT_KEY = "client-key-0123456789"
+$env:MOWATO_READ_KEY = "read-key-0123456789"
 python -m src.backend.app
 ```
 
-`PASSWORT` ist ein Platzhalter. Das echte Passwort kommt nie in den Code oder
-in ein Commit. Das Backend legt die Tabellen beim Start selbst an und läuft
-auf Port **5001** (das Frontend nutzt 5000). Eine Datenbank zum Ausprobieren
-startet man mit Docker wie in [Tests](Tests.md#datenbanktests).
+`PASSWORD` and the keys are placeholders. The backend creates the tables
+itself at startup and runs on port **5001**. A database to try things out is
+started with Docker as in [Tests](Tests.md#database-tests).
 
-## Übersicht
+## Overview
 
-| Methode | Adresse | Wofür | Antworten |
+| Method | Address | What for | Answers |
 |---|---|---|---|
-| GET | `/status` | Läuft der Server? | 200 |
-| POST | `/messwerte` | Client schickt eine Messung | 201, 400 |
-| GET | `/clients` | Alle Clients mit letzter Messung | 200 |
-| GET | `/clients/<id>/messungen` | Verlauf eines Clients | 200, 404 |
+| GET | `/status` | Are server and database running? | 200, 503 |
+| POST | `/measurements` | A client sends a measurement | 201, 400, 401 |
+| GET | `/clients` | All clients with their last measurement | 200, 401 |
+| GET | `/clients/<id>/measurements` | History of a client | 200, 401, 404 |
 
-## Eine Messung
+## A measurement
 
-So sieht eine Messung aus, die ein Client an `POST /messwerte` schickt:
+This is what a measurement looks like that a client sends to
+`POST /measurements`:
 
 ```json
 {
-  "client_id": "pc-labor-01",
-  "rechnername": "pc-labor-01",
-  "betriebssystem": "Windows",
-  "zeitpunkt": "2026-12-10T09:00:00",
-  "festplatte_prozent": 72.5,
-  "prozessanzahl": 180,
-  "cpu_prozent": 35.0,
-  "ram_prozent": 61.2,
-  "temperatur_grad": null
+  "client_id": "pc-lab-01",
+  "hostname": "pc-lab-01",
+  "operating_system": "Windows",
+  "timestamp": "2026-12-10T09:00:00",
+  "disk_percent": 72.5,
+  "process_count": 180,
+  "cpu_percent": 35.0,
+  "ram_percent": 61.2,
+  "temperature_celsius": null
 }
 ```
 
-| Feld | Typ | Regel |
+| Field | Type | Rule |
 |---|---|---|
-| `client_id` | Text | Pflicht, nicht leer. Erkennt den Client wieder. |
-| `rechnername` | Text | Pflicht, nicht leer. Ändert er sich, wird er beim Client aktualisiert. |
-| `betriebssystem` | Text | Pflicht, nicht leer, z. B. `Windows` oder `Linux`. |
-| `zeitpunkt` | Text | Pflicht. ISO-Format **ohne** Zeitzone, z. B. `2026-12-10T09:00:00`. |
-| `festplatte_prozent` | Zahl | Pflicht, 0 bis 100. |
-| `cpu_prozent` | Zahl | Pflicht, 0 bis 100. |
-| `ram_prozent` | Zahl | Pflicht, 0 bis 100. |
-| `prozessanzahl` | ganze Zahl | Pflicht, ab 0. |
-| `temperatur_grad` | Zahl oder `null` | Pflicht, darf aber `null` sein (z. B. Windows ohne Adminrechte). |
+| `client_id` | text | Required, not empty. Recognises the client again. |
+| `hostname` | text | Required, not empty. If it changes, it is updated for the client. |
+| `operating_system` | text | Required, not empty, e.g. `Windows` or `Linux`. |
+| `timestamp` | text | Required. ISO format **without** a time zone, e.g. `2026-12-10T09:00:00`. |
+| `disk_percent` | number | Required, 0 to 100. |
+| `cpu_percent` | number | Required, 0 to 100. |
+| `ram_percent` | number | Required, 0 to 100. |
+| `process_count` | integer | Required, from 0. |
+| `temperature_celsius` | number or `null` | Required, but may be `null` (e.g. Windows without admin rights). |
 
-Weitere Felder sind erlaubt, werden aber nicht gespeichert. Der Agent
-(`src/client/nachricht.py`) schickt alle übrigen Messwerte (je Laufwerk,
-Netzwerk, Prozesse, Benutzer, Akku …) unter `details` mit.
+Further fields are allowed, but not stored. The agent
+(`src/client/message.py`) sends all other measurements (per drive, network,
+processes, users, battery …) along under `details`.
 
-## Antworten
+## Answers
 
-**201 Created**, Messung gespeichert:
-
-```json
-{"meldung": "Messung gespeichert"}
-```
-
-**400 Bad Request**, Messung ungültig. Das Backend listet alle Fehler auf
-einmal auf, nichts wird gespeichert:
+**201 Created**, measurement saved:
 
 ```json
-{"fehler": ["cpu_prozent muss eine Zahl von 0 bis 100 sein.", "zeitpunkt fehlt."]}
+{"message": "Measurement saved"}
 ```
 
-**`GET /clients`** liefert eine Liste. `letzte_messung` ist `null`, wenn es
-für einen Client noch keine Messung gibt:
+**400 Bad Request**, measurement invalid. The backend lists all errors at
+once, nothing is saved:
+
+```json
+{"errors": ["cpu_percent must be a number from 0 to 100.", "timestamp is missing."]}
+```
+
+All other errors (401, 404, 503, …) have the same format `{"errors": [...]}`.
+
+**`GET /clients`** returns a list. `last_measurement` is `null` if there is no
+measurement for a client yet:
 
 ```json
 [
   {
-    "id": "pc-labor-01",
-    "rechnername": "pc-labor-01",
-    "betriebssystem": "Windows",
-    "letzte_messung": {
-      "zeitpunkt": "2026-12-10T09:00:00",
-      "festplatte_prozent": 72.5,
-      "prozessanzahl": 180,
-      "cpu_prozent": 35.0,
-      "ram_prozent": 61.2,
-      "temperatur_grad": null
+    "id": "pc-lab-01",
+    "hostname": "pc-lab-01",
+    "operating_system": "Windows",
+    "last_measurement": {
+      "timestamp": "2026-12-10T09:00:00",
+      "disk_percent": 72.5,
+      "process_count": 180,
+      "cpu_percent": 35.0,
+      "ram_percent": 61.2,
+      "temperature_celsius": null
     }
   }
 ]
 ```
 
-**`GET /clients/<id>/messungen`** liefert alle Messungen dieses Clients, die
-älteste zuerst, im selben Format wie `letzte_messung`. Für eine unbekannte ID
-kommt **404** mit `{"fehler": ["Unbekannte Client-ID: <id>"]}`.
+**`GET /clients/<id>/measurements`** returns all measurements of this client,
+the oldest first, in the same format as `last_measurement`. For an unknown ID
+it answers **404** with `{"errors": ["Unknown client ID: <id>"]}`.
 
-Das entspricht genau dem, was `MockDatenquelle.hole_clients()` und
-`hole_verlauf()` im Frontend liefern.
+This is exactly what `MockDataSource.get_clients()` and `get_history()` in
+the frontend return.
 
-## Ausprobieren mit curl
+**`GET /status`** answers `{"status": "OK", "message": "Server running"}`
+(200) or `{"status": "ERROR", "message": "Database unavailable"}` (503).
+
+## Trying it with curl
 
 ```bash
 curl http://127.0.0.1:5001/status
 
-curl -X POST http://127.0.0.1:5001/messwerte \
+curl -X POST http://127.0.0.1:5001/measurements \
+  -H "Authorization: Bearer client-key-0123456789" \
   -H "Content-Type: application/json" \
-  -d '{"client_id": "pc-test", "rechnername": "pc-test", "betriebssystem": "Linux", "zeitpunkt": "2026-12-15T19:00:00", "festplatte_prozent": 50, "prozessanzahl": 120, "cpu_prozent": 12.5, "ram_prozent": 40, "temperatur_grad": null}'
+  -d '{"client_id": "pc-test", "hostname": "pc-test", "operating_system": "Linux", "timestamp": "2026-12-15T19:00:00", "disk_percent": 50, "process_count": 120, "cpu_percent": 12.5, "ram_percent": 40, "temperature_celsius": null}'
 
-curl http://127.0.0.1:5001/clients
-curl http://127.0.0.1:5001/clients/pc-test/messungen
+curl -H "Authorization: Bearer read-key-0123456789" http://127.0.0.1:5001/clients
+curl -H "Authorization: Bearer read-key-0123456789" http://127.0.0.1:5001/clients/pc-test/measurements
 ```
 
-## Datenbank
+## Database
 
-Zwei Tabellen in PostgreSQL ([Entscheidung 0005](entscheidungen/0005-datenbank-postgresql.md)),
-angelegt in `src/backend/datenbank.py`:
+Two tables in PostgreSQL ([decision 0005](decisions/0005-database-postgresql.md)),
+created in `src/backend/database.py`:
 
 ```mermaid
 erDiagram
-    clients ||--o{ messungen : hat
+    clients ||--o{ measurements : has
     clients {
         TEXT id PK
-        TEXT rechnername
-        TEXT betriebssystem
+        TEXT hostname
+        TEXT operating_system
     }
-    messungen {
+    measurements {
         SERIAL id PK
         TEXT client_id FK
-        TIMESTAMP zeitpunkt
-        DOUBLE festplatte_prozent
-        INTEGER prozessanzahl
-        DOUBLE cpu_prozent
-        DOUBLE ram_prozent
-        DOUBLE temperatur_grad "darf leer sein"
+        TIMESTAMP timestamp
+        DOUBLE disk_percent
+        INTEGER process_count
+        DOUBLE cpu_percent
+        DOUBLE ram_percent
+        DOUBLE temperature_celsius "may be empty"
     }
 ```
+
+A database that was created before [decision 0011](decisions/0011-project-language-english.md)
+still has German tables (`messungen`). There is no migration: create the
+database again.

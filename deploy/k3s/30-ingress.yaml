@@ -1,7 +1,7 @@
-# Macht das Backend von außerhalb des Clusters erreichbar, damit die Clients
-# ihre Messungen schicken können. K3s bringt dafür Traefik mit.
-# Der Rechnername ist ein Platzhalter: Er muss auf die IP der VM zeigen
-# (DNS oder Eintrag in der hosts-Datei der Clients), siehe docs/Deployment.md.
+# Makes the backend reachable from outside the cluster, so that the clients
+# can send their measurements. K3s brings Traefik along for this.
+# The host name is a placeholder: it must point to the IP of the VM
+# (DNS or an entry in the hosts file of the clients), see docs/Deployment.md.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:

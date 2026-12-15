@@ -1,172 +1,170 @@
 /*
-  alarm.js: spielt einen Ton, wenn ein neuer Alarm hereinkommt.
+  alarm.js: plays a sound when a new alarm comes in.
 
-  Ablauf:
-  1. Alle paar Sekunden fragt das Skript die Adresse /alarme.json ab.
-     Welche Probleme einen Ton auslösen (hard und offline), entscheidet
-     app.py. Hier wird nur verglichen.
-  2. Jeder Alarm hat einen festen Schlüssel, z. B. "pc-1|ram_prozent|hard".
-     Ist ein Schlüssel neu, den es bei der letzten Abfrage noch nicht gab,
-     zeigt das Skript einen Hinweis an und spielt einen Ton.
-  3. Browser spielen Töne erst, nachdem man auf der Seite geklickt hat
-     (Autoplay-Sperre). Darum gibt es den Knopf "Ton an/aus".
-  4. Nur mit Mock-Daten: Der Knopf "Testalarm" lässt den Server einen
-     erfundenen Alarm anlegen. So kann man den Ton vorführen.
+  How it works:
+  1. Every few seconds the script asks the address /alarms.json. Which
+     problems trigger a sound (hard and offline) is decided by app.py.
+     Here we only compare.
+  2. Every alarm has a fixed key, e.g. "pc-1|ram_percent|hard". If a key is
+     new, i.e. it did not exist at the last request, the script shows a
+     hint and plays a sound.
+  3. Browsers only play sounds after you have clicked on the page
+     (autoplay block). That is why there is the "Sound on/off" button.
+  4. Only with mock data: the "Test alarm" button lets the server create a
+     made-up alarm. That way you can demonstrate the sound.
 
-  Schreibweise: In JavaScript ist camelCase üblich (spieleTon), in Python
-  snake_case (spiele_ton). Die Wörter sind trotzdem deutsch.
+  Naming: camelCase is usual in JavaScript (playSound), snake_case in
+  Python (play_sound).
 */
 
-// "use strict" macht JavaScript strenger: Tippfehler in Variablennamen
-// führen zu einer Fehlermeldung statt still eine neue Variable anzulegen.
+// "use strict" makes JavaScript stricter: typos in variable names lead to
+// an error message instead of silently creating a new variable.
 "use strict";
 
-// Schlüssel der Alarme bei der letzten Abfrage. null heißt: Es gab noch
-// keine Abfrage. Ein Set ist eine Menge ohne doppelte Einträge.
-let bekannteSchluessel = null;
+// Keys of the alarms at the last request. null means: there was no request
+// yet. A Set is a collection without duplicate entries.
+let knownKeys = null;
 
-// Der AudioContext erzeugt Töne. Er entsteht erst beim Klick auf den Knopf,
-// weil der Browser ihn vorher stumm schalten würde.
-let audioKontext = null;
-let tonAn = false;
+// The AudioContext creates sounds. It is only created when the button is
+// clicked, because the browser would mute it before that.
+let audioContext = null;
+let soundOn = false;
 
-// Die Töne des Alarms: Tonhöhe in Hertz und Beginn in Sekunden.
-// Absteigend klingt nach "Fehler", aufsteigend eher nach "geschafft".
-// Wer den Klang ändern will, ändert nur diese Liste.
-const ALARM_TOENE = [
-  { frequenz: 659, beginn: 0 }, // e''
-  { frequenz: 494, beginn: 0.18 }, // h', tiefer
+// The tones of the alarm: pitch in hertz and start in seconds.
+// Falling sounds like "error", rising rather like "done".
+// If you want to change the sound, only change this list.
+const ALARM_TONES = [
+  { frequency: 659, start: 0 }, // e''
+  { frequency: 494, start: 0.18 }, // b', lower
 ];
-const AUSKLINGEN_SEKUNDEN = 0.6;
+const FADE_SECONDS = 0.6;
 
-function spieleTon() {
-  // Ein kurzes "Dong-dong" wie bei einer Fehlermeldung. Erzeugt vom Browser
-  // selbst, ohne Tondatei.
-  if (!tonAn) {
+function playSound() {
+  // A short "dong-dong" like an error message. Made by the browser itself,
+  // without a sound file.
+  if (!soundOn) {
     return;
   }
-  const jetzt = audioKontext.currentTime;
-  for (const ton of ALARM_TOENE) {
-    // Ein Oszillator erzeugt eine Schwingung mit fester Tonhöhe,
-    // der GainNode regelt die Lautstärke.
-    const oszillator = audioKontext.createOscillator();
-    const lautstaerke = audioKontext.createGain();
-    // "triangle" (Dreieck) klingt weicher als "square" (Rechteck) und
-    // voller als "sine" (Sinus, ein reiner Pfeifton).
-    oszillator.type = "triangle";
-    oszillator.frequency.value = ton.frequenz;
+  const now = audioContext.currentTime;
+  for (const tone of ALARM_TONES) {
+    // An oscillator creates a vibration with a fixed pitch,
+    // the GainNode controls the volume.
+    const oscillator = audioContext.createOscillator();
+    const volume = audioContext.createGain();
+    // "triangle" sounds softer than "square" and fuller than "sine"
+    // (a pure whistle).
+    oscillator.type = "triangle";
+    oscillator.frequency.value = tone.frequency;
 
-    const anfang = jetzt + ton.beginn;
-    const ende = anfang + AUSKLINGEN_SEKUNDEN;
-    // Sofort laut, dann schnell leiser, wie bei einer angeschlagenen Glocke.
-    // Ein exponentieller Verlauf kann nicht bei 0 enden, darum 0.001:
-    // so leise, dass man es nicht mehr hört.
-    lautstaerke.gain.setValueAtTime(0.3, anfang);
-    lautstaerke.gain.exponentialRampToValueAtTime(0.001, ende);
+    const begin = now + tone.start;
+    const end = begin + FADE_SECONDS;
+    // Loud at once, then quickly quieter, like a struck bell.
+    // An exponential curve cannot end at 0, so 0.001: so quiet that you
+    // cannot hear it any more.
+    volume.gain.setValueAtTime(0.3, begin);
+    volume.gain.exponentialRampToValueAtTime(0.001, end);
 
-    oszillator.connect(lautstaerke);
-    lautstaerke.connect(audioKontext.destination); // destination = Lautsprecher
-    oszillator.start(anfang);
-    oszillator.stop(ende);
+    oscillator.connect(volume);
+    volume.connect(audioContext.destination); // destination = speakers
+    oscillator.start(begin);
+    oscillator.stop(end);
   }
 }
 
-function zeigeHinweis(neueAlarme) {
-  // Text wie "pc-1 – Festplatte 95,5 % (Hardlimit 90 %); srv-2 – offline seit 6 Min."
-  const teile = neueAlarme.map(
-    (alarm) => alarm.rechnername + " – " + alarm.text
+function showHint(newAlarms) {
+  // Text like "pc-1 – Disk 95.5 % (hard limit 90 %); srv-2 – offline for 6 min"
+  const parts = newAlarms.map(
+    (alarm) => alarm.hostname + " – " + alarm.text
   );
-  // textContent statt innerHTML: Steht im Rechnernamen z. B. <script>,
-  // wird das als Text angezeigt und nicht ausgeführt. Wie in Jinja2.
-  document.getElementById("neue-alarme-text").textContent = teile.join("; ");
-  document.getElementById("neue-alarme").hidden = false;
+  // textContent instead of innerHTML: if a hostname contains e.g. <script>,
+  // it is shown as text and not run. As in Jinja2.
+  document.getElementById("new-alarms-text").textContent = parts.join("; ");
+  document.getElementById("new-alarms").hidden = false;
 }
 
-function findeNeueAlarme(alarme) {
-  // Gibt die Alarme zurück, deren Schlüssel bei der letzten Abfrage fehlte.
-  const aktuelleSchluessel = new Set(alarme.map((alarm) => alarm.schluessel));
-  let neueAlarme = [];
-  if (bekannteSchluessel !== null) {
-    // Bei der ersten Abfrage ist nichts "neu": Was schon beim Laden der
-    // Seite da war, sieht man in der Problemliste.
-    neueAlarme = alarme.filter(
-      (alarm) => !bekannteSchluessel.has(alarm.schluessel)
-    );
+function findNewAlarms(alarms) {
+  // Returns the alarms whose key was missing at the last request.
+  const currentKeys = new Set(alarms.map((alarm) => alarm.key));
+  let newAlarms = [];
+  if (knownKeys !== null) {
+    // At the first request nothing is "new": what was already there when
+    // the page loaded is in the problem list.
+    newAlarms = alarms.filter((alarm) => !knownKeys.has(alarm.key));
   }
-  // Ist ein Problem verschwunden und kommt später wieder, ist es dann
-  // wieder neu und es piept erneut.
-  bekannteSchluessel = aktuelleSchluessel;
-  return neueAlarme;
+  // If a problem disappears and comes back later, it is new again and it
+  // beeps again.
+  knownKeys = currentKeys;
+  return newAlarms;
 }
 
-async function frageAlarmeAb(adresse) {
-  // async/await: fetch() wartet auf die Antwort des Servers, ohne dass die
-  // Seite in der Zeit einfriert.
+async function pollAlarms(url) {
+  // async/await: fetch() waits for the answer of the server without the
+  // page freezing in the meantime.
   try {
-    const antwort = await fetch(adresse);
-    if (!antwort.ok) {
-      console.warn("Alarme konnten nicht abgefragt werden:", antwort.status);
+    const response = await fetch(url);
+    if (!response.ok) {
+      console.warn("Could not fetch alarms:", response.status);
       return;
     }
-    const daten = await antwort.json();
-    const neueAlarme = findeNeueAlarme(daten.alarme);
-    if (neueAlarme.length > 0) {
-      zeigeHinweis(neueAlarme);
-      spieleTon();
+    const data = await response.json();
+    const newAlarms = findNewAlarms(data.alarms);
+    if (newAlarms.length > 0) {
+      showHint(newAlarms);
+      playSound();
     }
-  } catch (fehler) {
-    // Z. B. Server gestoppt. Nicht abbrechen: Beim nächsten Mal klappt es
-    // vielleicht wieder. Die Meldung steht in der Browser-Konsole (F12).
-    console.warn("Server nicht erreichbar:", fehler);
+  } catch (error) {
+    // E.g. server stopped. Do not give up: next time it may work again.
+    // The message is in the browser console (F12).
+    console.warn("Server unreachable:", error);
   }
 }
 
-async function loeseTestalarmAus(testAdresse, alarmAdresse) {
-  // Nur zum Vorführen: Der Server legt einen erfundenen Alarm an. Danach
-  // läuft alles wie bei einem echten Alarm über /alarme.json.
+async function triggerTestAlarm(testUrl, alarmUrl) {
+  // Only for demonstrations: the server creates a made-up alarm. After that
+  // everything runs as with a real alarm through /alarms.json.
   try {
-    // method "POST": Damit ändert sich etwas auf dem Server (siehe app.py).
-    await fetch(testAdresse, { method: "POST" });
-  } catch (fehler) {
-    console.warn("Testalarm konnte nicht ausgelöst werden:", fehler);
+    // method "POST": this changes something on the server (see app.py).
+    await fetch(testUrl, { method: "POST" });
+  } catch (error) {
+    console.warn("Could not trigger the test alarm:", error);
     return;
   }
-  // Sofort nachfragen, statt bis zur nächsten Abfrage zu warten.
-  await frageAlarmeAb(alarmAdresse);
+  // Ask at once instead of waiting for the next request.
+  await pollAlarms(alarmUrl);
 }
 
-function schalteTon(knopf) {
-  tonAn = !tonAn;
-  if (tonAn && audioKontext === null) {
-    // Hier, im Klick, darf der Browser den Ton freigeben.
-    audioKontext = new AudioContext();
+function toggleSound(button) {
+  soundOn = !soundOn;
+  if (soundOn && audioContext === null) {
+    // Here, inside the click, the browser may allow the sound.
+    audioContext = new AudioContext();
   }
-  knopf.textContent = tonAn ? "🔔 Ton an" : "🔕 Ton aus";
-  knopf.setAttribute("aria-pressed", String(tonAn));
-  // Probeton beim Einschalten: So hört man sofort, ob die Lautsprecher an sind.
-  spieleTon();
+  button.textContent = soundOn ? "🔔 Sound on" : "🔕 Sound off";
+  button.setAttribute("aria-pressed", String(soundOn));
+  // Test tone when switching on: you hear at once whether the speakers are on.
+  playSound();
 }
 
-function starte() {
-  const knopf = document.getElementById("ton-knopf");
-  const adresse = knopf.dataset.adresse; // aus data-adresse im HTML
-  const sekunden = Number(knopf.dataset.sekunden);
+function start() {
+  const button = document.getElementById("sound-button");
+  const url = button.dataset.url; // from data-url in the HTML
+  const seconds = Number(button.dataset.seconds);
 
-  knopf.hidden = false;
-  knopf.addEventListener("click", () => schalteTon(knopf));
+  button.hidden = false;
+  button.addEventListener("click", () => toggleSound(button));
 
-  // Den Testalarm-Knopf gibt es nur mit Mock-Daten. Fehlt er, liefert
-  // getElementById null, und wir überspringen diesen Teil.
-  const testKnopf = document.getElementById("testalarm-knopf");
-  if (testKnopf !== null) {
-    testKnopf.hidden = false;
-    testKnopf.addEventListener("click", () =>
-      loeseTestalarmAus(testKnopf.dataset.adresse, adresse)
+  // The test alarm button only exists with mock data. If it is missing,
+  // getElementById returns null and we skip this part.
+  const testButton = document.getElementById("test-alarm-button");
+  if (testButton !== null) {
+    testButton.hidden = false;
+    testButton.addEventListener("click", () =>
+      triggerTestAlarm(testButton.dataset.url, url)
     );
   }
 
-  frageAlarmeAb(adresse); // einmal sofort, damit bekannt ist, was schon da ist
-  setInterval(() => frageAlarmeAb(adresse), sekunden * 1000);
+  pollAlarms(url); // once at once, so that we know what is already there
+  setInterval(() => pollAlarms(url), seconds * 1000);
 }
 
-starte();
+start();

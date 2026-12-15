@@ -1,44 +1,44 @@
-# Bauanleitung für das Container-Image des Backends.
+# Build instructions for the container image of the backend.
 #
-# Bauen (aus dem Hauptverzeichnis des Repositorys, der Punkt am Ende ist der
-# Build-Kontext, also der Ordner, aus dem COPY Dateien holen darf):
+# Build (from the main folder of the repository; the dot at the end is the
+# build context, i.e. the folder COPY may take files from):
 #
 #     docker build -f src/backend/Dockerfile -t mowato-backend .
 #
-# Starten, z. B. zum Ausprobieren (Werte sind Platzhalter):
+# Start, e.g. to try it out (values are placeholders):
 #
-#     docker run --rm -p 5001:5001 -e MOWATO_DATENBANK_URL=... \
-#         -e MOWATO_CLIENT_SCHLUESSEL=... -e MOWATO_LESE_SCHLUESSEL=... \
+#     docker run --rm -p 5001:5001 -e MOWATO_DATABASE_URL=... \
+#         -e MOWATO_CLIENT_KEY=... -e MOWATO_READ_KEY=... \
 #         mowato-backend
 #
-# Im Betrieb baut GitHub das Image (.github/workflows/backend-image.yml), und
-# K3s startet es (deploy/k3s/). Siehe docs/Deployment.md.
+# In production GitHub builds the image (.github/workflows/backend-image.yml)
+# and K3s starts it (deploy/k3s/). See docs/Deployment.md.
 
-# Ein schlankes offizielles Python-Image, gleiche Version wie in der CI.
+# A slim official Python image, same version as in the CI.
 FROM python:3.15-slim
 
-# Python soll keine .pyc-Dateien schreiben und Ausgaben sofort zeigen.
-# Sonst erscheinen Log-Meldungen erst verzögert in "kubectl logs".
+# Python should not write .pyc files and should show output immediately.
+# Otherwise log messages show up late in "kubectl logs".
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-# Erst nur die requirements kopieren und installieren. Docker merkt sich
-# jeden Schritt (Cache). Ändert sich nur der Code, muss pip nicht neu laufen.
+# First copy and install only the requirements. Docker remembers every step
+# (cache). If only the code changes, pip does not have to run again.
 COPY src/backend/requirements.txt src/backend/requirements.txt
 RUN pip install --no-cache-dir -r src/backend/requirements.txt
 
-# Nur den Backend-Code kopieren, nicht Client, Frontend oder Tests.
+# Copy only the backend code, not client, frontend or tests.
 COPY src/backend/ src/backend/
 
-# Nicht als root laufen: Wird das Backend angegriffen, hat der Angreifer
-# im Container dann nur die Rechte dieses einfachen Benutzers.
+# Do not run as root: if the backend is attacked, the attacker only has the
+# rights of this simple user inside the container.
 RUN useradd --create-home --uid 10001 mowato
 USER 10001
 
-# Im Container muss das Backend auf allen Netzwerkschnittstellen hören,
-# sonst erreicht es von außen niemand.
+# In the container the backend must listen on all network interfaces,
+# otherwise nobody can reach it from outside.
 ENV MOWATO_HOST=0.0.0.0 \
     MOWATO_PORT=5001
 EXPOSE 5001

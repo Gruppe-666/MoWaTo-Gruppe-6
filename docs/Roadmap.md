@@ -1,119 +1,118 @@
 # Roadmap
 
-Die Meilensteine bauen aufeinander auf. Termine sind noch nicht festgelegt.
-Sobald ein Abgabe- oder Präsentationstermin feststeht, wird er hier
-eingetragen.
+The milestones build on each other. Dates are not fixed yet. As soon as a
+submission or presentation date is known, it is entered here.
 
-Jeder Meilenstein sollte auf GitHub als **Milestone** angelegt werden, und die
-zugehörigen Aufgaben als Issues darin. So sieht man jederzeit den Fortschritt.
+Every milestone should be created on GitHub as a **milestone**, with its tasks
+as issues in it. That way the progress is visible at any time.
 
-Es gibt keine festen Rollen: Jede Person kann an jedem Meilenstein mitarbeiten.
-Die Aufgaben werden über Issues verteilt.
+There are no fixed roles: everyone can work on every milestone. The tasks are
+handed out through issues.
 
 ```mermaid
 flowchart LR
-    M0[M0<br/>Grundlagen] --> M1[M1<br/>Lokaler Agent]
-    M1 --> M2[M2<br/>Entscheidungen]
+    M0[M0<br/>Basics] --> M1[M1<br/>Local agent]
+    M1 --> M2[M2<br/>Decisions]
     M2 --> M3[M3<br/>Backend + DB]
-    M3 --> M4[M4<br/>Agent sendet]
+    M3 --> M4[M4<br/>Agent sends]
     M4 --> M5[M5<br/>Frontend]
-    M5 --> M6[M6<br/>K3s-Deployment]
+    M5 --> M6[M6<br/>K3s deployment]
 ```
 
-## M0: Grundlagen und Arbeitsweise
+## M0: Basics and way of working
 
-Ziel: Alle können am Projekt arbeiten.
+Goal: Everyone can work on the project.
 
-- [x] Repository, Lizenz und CI-Pipeline
-- [x] Dokumentationsgerüst (`docs/`, `CONTRIBUTING.md`, Vorlagen)
-- [ ] Alle haben das Projekt lokal laufen ([Einstieg](Einstieg.md))
-- [ ] Alle haben mindestens einen Pull Request gestellt und einen reviewt
-- [ ] Branch-Schutz für `main` auf GitHub aktiviert (nur per PR, CI muss grün sein)
+- [x] Repository, licence and CI pipeline
+- [x] Documentation skeleton (`docs/`, `CONTRIBUTING.md`, templates)
+- [ ] Everyone has the project running locally ([Getting started](Getting-Started.md))
+- [ ] Everyone has opened at least one pull request and reviewed one
+- [ ] Branch protection for `main` enabled on GitHub (only via PR, CI must be green)
 
-**Lernschwerpunkt:** Git, GitHub, pytest
+**Learning focus:** Git, GitHub, pytest
 
-## M1: Lokaler Agent für Windows und Linux
+## M1: Local agent for Windows and Linux
 
-Ziel: Ein Programm misst alle [Messwerte](Ziel.md#messwerte) lokal auf beiden
-Betriebssystemen und prüft sie gegen Grenzwerte.
+Goal: A program measures all [measurements](Goals.md#measurements) locally on
+both operating systems and checks them against limits.
 
-- [ ] [Bekannte Baustellen](Bestandsaufnahme.md#bekannte-baustellen) abarbeiten
-- [ ] Fehlende Messwerte ergänzen: CPU, RAM, ressourcenintensive Prozesse,
-      Uptime, Temperatur, angemeldete Benutzer
-- [ ] Logpfade und Grenzwerte einstellbar statt fest im Code
-- [ ] Alle Messfunktionen haben Tests
-- [ ] CI testet unter Windows und Linux
+- [ ] Work through the [known construction sites](Inventory.md#known-construction-sites)
+- [ ] Add missing measurements: CPU, RAM, resource-hungry processes,
+      uptime, temperature, logged-in users
+- [ ] Log paths and limits configurable instead of fixed in the code
+- [ ] All measuring functions have tests
+- [ ] CI tests on Windows and Linux
 
-**Lernschwerpunkt:** Python-Module, testbarer Code, plattformunabhängige Pfade
+**Learning focus:** Python modules, testable code, platform-independent paths
 
-## M2: Architekturentscheidungen
+## M2: Architecture decisions
 
-Ziel: Bevor Server-Code entsteht, sind die großen Fragen beantwortet und als
-[Entscheidungen](entscheidungen/README.md) festgehalten.
+Goal: Before server code is written, the big questions are answered and
+recorded as [decisions](decisions/README.md).
 
-- [ ] Messintervall
-- [x] Datenformat und API zwischen Agent und Backend ([0006](entscheidungen/0006-api-datenformat.md))
-- [ ] Authentifizierung der Clients
-- [x] Datenbank ([0005](entscheidungen/0005-datenbank-postgresql.md))
-- [ ] Aufbewahrungsdauer der Messwerte
-- [x] Backend-Technologie ([0004](entscheidungen/0004-backend-technologie.md))
-- [ ] Frontend-Technologie (Entwurf: [Entscheidung 0002](entscheidungen/0002-frontend-technologie.md))
-- [ ] Python-Version
-- [ ] Zielstruktur `src/` und Umzug der bestehenden Skripte planen
+- [ ] Measurement interval
+- [x] Data format and API between agent and backend ([0006](decisions/0006-api-data-format.md))
+- [ ] Authentication of the clients
+- [x] Database ([0005](decisions/0005-database-postgresql.md))
+- [ ] Retention period of the measurements
+- [x] Backend technology ([0004](decisions/0004-backend-technology.md))
+- [ ] Frontend technology (draft: [decision 0002](decisions/0002-frontend-technology.md))
+- [ ] Python version
+- [ ] Plan the target structure `src/` and the move of the existing scripts
 
-**Lernschwerpunkt:** Optionen vergleichen, begründet entscheiden
+**Learning focus:** Comparing options, deciding with reasons
 
-## M3: Backend und Datenbank
+## M3: Backend and database
 
-Ziel: Ein Backend nimmt Messwerte entgegen und speichert sie.
+Goal: A backend receives measurements and stores them.
 
-- [x] API-Endpunkt zum Empfangen von Messwerten
-- [x] Datenbankschema für Clients und Messwerte
-- [x] Eingaben prüfen (ungültige Daten ablehnen)
-- [x] Tests für das Backend in `tests/backend/`
-- [x] API-Beschreibung in `docs/` ([API.md](API.md))
+- [x] API endpoint to receive measurements
+- [x] Database schema for clients and measurements
+- [x] Check input (reject invalid data)
+- [x] Tests for the backend in `tests/backend/`
+- [x] API description in `docs/` ([API.md](API.md))
 
-**Lernschwerpunkt:** HTTP, APIs, Datenbanken
+**Learning focus:** HTTP, APIs, databases
 
-## M4: Agent sendet an das Backend
+## M4: Agent sends to the backend
 
-Ziel: Der Agent läuft im Hintergrund und überträgt regelmäßig Daten.
+Goal: The agent runs in the background and transmits data regularly.
 
-- [x] Agent nach `src/client/` umziehen (ein Einstieg: `python mowato.py`)
-- [x] Messwerte im festgelegten Intervall senden (jede Minute, Entscheidung 0003)
-- [x] Verhalten bei nicht erreichbarem Backend (zwischenspeichern, erneut
-      senden): Ordner `puffer/`, siehe `src/client/versand.py`
-- [ ] Agent als Hintergrunddienst unter Windows und Linux starten
-      (umgesetzt mit `python mowato.py autostart einrichten`, aber noch auf
-      keinem echten Rechner ausprobiert)
-- [ ] Installationsanleitung
+- [x] Move the agent to `src/client/` (one entry point: `python mowato.py`)
+- [x] Send measurements in the agreed interval (every minute, decision 0003)
+- [x] Behaviour when the backend is unreachable (buffer, send again later):
+      folder `buffer/`, see `src/client/delivery.py`
+- [ ] Start the agent as a background service on Windows and Linux
+      (implemented with `python mowato.py autostart setup`, but not tried on
+      a real computer yet)
+- [ ] Installation guide
 
-**Lernschwerpunkt:** Netzwerkkommunikation, Fehlerbehandlung, Dienste
+**Learning focus:** Network communication, error handling, services
 
-## M5: Web-Frontend
+## M5: Web frontend
 
-Ziel: Messwerte im Browser ansehen.
+Goal: View measurements in the browser.
 
-Dieser Meilenstein kann vor M3 beginnen: Das Frontend arbeitet zuerst mit
-Mock-Daten und wird später an das Backend angeschlossen. Schritte und
-Issue-Texte: [Frontend-Plan](Frontend-Plan.md).
+This milestone can start before M3: the frontend first works with mock data
+and is connected to the backend later. Steps and issue texts:
+[Frontend plan](Frontend-Plan.md).
 
-- [ ] Übersicht aller Clients mit aktuellem Status (ok, soft, hard)
-- [ ] Detailansicht eines Clients mit Verlauf der Messwerte
-- [ ] Hervorhebung bei überschrittenen Grenzwerten
+- [ ] Overview of all clients with their current status (ok, soft, hard)
+- [ ] Detail view of a client with the history of its measurements
+- [ ] Highlighting of exceeded limits
 
-**Lernschwerpunkt:** Web-Oberflächen, Daten darstellen
+**Learning focus:** Web interfaces, presenting data
 
 ## M6: Deployment in K3s
 
-Ziel: Backend, Datenbank und Frontend laufen im Cluster. Der Cluster läuft in
-einer Vagrant-VM.
+Goal: Backend, database and frontend run in the cluster. The cluster runs in a
+Vagrant VM.
 
-- [ ] `Vagrantfile`: Linux-VM erzeugen und K3s darin installieren
-- [ ] Container-Images für Backend und Frontend
-- [ ] K3s-Manifeste in `deploy/k3s/`
-- [ ] Geheimnisse (Passwörter) sicher im Cluster ablegen
-- [ ] Betriebsanleitung: Starten, Aktualisieren, Fehlersuche
-- [ ] Abschlusspräsentation vorbereiten
+- [ ] `Vagrantfile`: create a Linux VM and install K3s in it
+- [ ] Container images for backend and frontend
+- [ ] K3s manifests in `deploy/k3s/`
+- [ ] Store secrets (passwords) safely in the cluster
+- [ ] Operations guide: starting, updating, troubleshooting
+- [ ] Prepare the final presentation
 
-**Lernschwerpunkt:** Virtuelle Maschinen, Container, Kubernetes, Betrieb
+**Learning focus:** Virtual machines, containers, Kubernetes, operations

@@ -1,232 +1,234 @@
+"""Tests for src/frontend/status.py."""
+
 from datetime import datetime, timedelta
 
 from src.client.alarm import HARD, OK, SOFT
-from src.frontend.datenquelle import MockDatenquelle
+from src.frontend.datasource import MockDataSource
 from src.frontend.status import (
-    KEINE_DATEN,
+    NO_DATA,
     OFFLINE,
-    anzeige_stufe,
-    ist_offline,
-    probleme_der_messung,
-    status_der_messung,
-    status_des_clients,
+    client_status,
+    display_level,
+    is_offline,
+    measurement_problems,
+    measurement_status,
 )
 
-# Feste "aktuelle Zeit" für alle Tests, damit sie immer gleich ausgehen.
-JETZT = datetime(2026, 12, 10, 9, 5, 0)
+# A fixed "current time" for all tests, so that they always give the same result.
+NOW = datetime(2026, 12, 10, 9, 5, 0)
 
 
-def messung(zeitpunkt="2026-12-10T09:00:00", festplatte_prozent=50.0,
-            prozessanzahl=100, cpu_prozent=10.0, ram_prozent=20.0,
-            temperatur_grad=None):
-    """Baut eine Messung, in der alle Werte im grünen Bereich liegen."""
+def measurement(timestamp="2026-12-10T09:00:00", disk_percent=50.0,
+                process_count=100, cpu_percent=10.0, ram_percent=20.0,
+                temperature_celsius=None):
+    """Builds a measurement in which all values are in the green zone."""
     return {
-        "zeitpunkt": zeitpunkt,
-        "festplatte_prozent": festplatte_prozent,
-        "prozessanzahl": prozessanzahl,
-        "cpu_prozent": cpu_prozent,
-        "ram_prozent": ram_prozent,
-        "temperatur_grad": temperatur_grad,
+        "timestamp": timestamp,
+        "disk_percent": disk_percent,
+        "process_count": process_count,
+        "cpu_percent": cpu_percent,
+        "ram_percent": ram_percent,
+        "temperature_celsius": temperature_celsius,
     }
 
 
-# --- status_der_messung ---
+# --- measurement_status ---
 
-def test_alle_werte_im_gruenen_bereich_sind_ok():
-    stufen = status_der_messung(messung())
+def test_all_values_in_the_green_zone_are_ok():
+    levels = measurement_status(measurement())
 
-    assert stufen == {
-        "festplatte_prozent": OK,
-        "prozessanzahl": OK,
-        "cpu_prozent": OK,
-        "ram_prozent": OK,
+    assert levels == {
+        "disk_percent": OK,
+        "process_count": OK,
+        "cpu_percent": OK,
+        "ram_percent": OK,
     }
 
 
-def test_festplatte_genau_auf_softlimit_ist_noch_ok():
-    stufen = status_der_messung(messung(festplatte_prozent=80.0))
+def test_disk_exactly_at_the_soft_limit_is_still_ok():
+    levels = measurement_status(measurement(disk_percent=80.0))
 
-    assert stufen["festplatte_prozent"] == OK
-
-
-def test_festplatte_knapp_ueber_softlimit_ist_soft():
-    stufen = status_der_messung(messung(festplatte_prozent=80.1))
-
-    assert stufen["festplatte_prozent"] == SOFT
+    assert levels["disk_percent"] == OK
 
 
-def test_festplatte_genau_auf_hardlimit_ist_noch_soft():
-    stufen = status_der_messung(messung(festplatte_prozent=90.0))
+def test_disk_just_above_the_soft_limit_is_soft():
+    levels = measurement_status(measurement(disk_percent=80.1))
 
-    assert stufen["festplatte_prozent"] == SOFT
-
-
-def test_festplatte_ueber_hardlimit_ist_hard():
-    stufen = status_der_messung(messung(festplatte_prozent=95.5))
-
-    assert stufen["festplatte_prozent"] == HARD
+    assert levels["disk_percent"] == SOFT
 
 
-def test_fehlender_wert_wird_uebersprungen():
-    stufen = status_der_messung(messung(cpu_prozent=None))
+def test_disk_exactly_at_the_hard_limit_is_still_soft():
+    levels = measurement_status(measurement(disk_percent=90.0))
 
-    assert "cpu_prozent" not in stufen
-    assert stufen["festplatte_prozent"] == OK
-
-
-def test_temperatur_wird_nicht_bewertet():
-    stufen = status_der_messung(messung(temperatur_grad=99.0))
-
-    assert "temperatur_grad" not in stufen
+    assert levels["disk_percent"] == SOFT
 
 
-def test_eigene_grenzwerte_koennen_uebergeben_werden():
-    grenzwerte = {"festplatte_prozent": {"softlimit": 10, "hardlimit": 20}}
+def test_disk_above_the_hard_limit_is_hard():
+    levels = measurement_status(measurement(disk_percent=95.5))
 
-    stufen = status_der_messung(messung(festplatte_prozent=50.0), grenzwerte)
-
-    assert stufen == {"festplatte_prozent": HARD}
+    assert levels["disk_percent"] == HARD
 
 
-# --- status_des_clients ---
+def test_missing_value_is_skipped():
+    levels = measurement_status(measurement(cpu_percent=None))
 
-def test_client_status_ist_ok_wenn_alles_ok_ist():
-    assert status_des_clients(messung()) == OK
-
-
-def test_client_status_ist_die_schlechteste_stufe():
-    letzte = messung(ram_prozent=88.0, festplatte_prozent=95.5)
-
-    assert status_des_clients(letzte) == HARD
+    assert "cpu_percent" not in levels
+    assert levels["disk_percent"] == OK
 
 
-def test_client_status_ist_soft_wenn_ein_wert_soft_ist():
-    assert status_des_clients(messung(ram_prozent=88.0)) == SOFT
+def test_temperature_is_not_rated():
+    levels = measurement_status(measurement(temperature_celsius=99.0))
+
+    assert "temperature_celsius" not in levels
 
 
-def test_client_ohne_messung_hat_keinen_status():
-    assert status_des_clients(None) is None
+def test_own_thresholds_can_be_passed():
+    thresholds = {"disk_percent": {"soft_limit": 10, "hard_limit": 20}}
+
+    levels = measurement_status(measurement(disk_percent=50.0), thresholds)
+
+    assert levels == {"disk_percent": HARD}
 
 
-def test_client_ohne_bewertbare_werte_ist_ok():
-    letzte = messung(festplatte_prozent=None, prozessanzahl=None,
-                     cpu_prozent=None, ram_prozent=None)
+# --- client_status ---
 
-    assert status_des_clients(letzte) == OK
-
-
-# --- ist_offline ---
-
-def test_frische_messung_ist_online():
-    assert ist_offline(messung("2026-12-10T09:04:00"), JETZT) is False
+def test_client_status_is_ok_if_everything_is_ok():
+    assert client_status(measurement()) == OK
 
 
-def test_messung_genau_fuenf_minuten_alt_ist_noch_online():
-    assert ist_offline(messung("2026-12-10T09:00:00"), JETZT) is False
+def test_client_status_is_the_worst_level():
+    last = measurement(ram_percent=88.0, disk_percent=95.5)
+
+    assert client_status(last) == HARD
 
 
-def test_messung_aelter_als_fuenf_minuten_ist_offline():
-    assert ist_offline(messung("2026-12-10T08:59:59"), JETZT) is True
+def test_client_status_is_soft_if_one_value_is_soft():
+    assert client_status(measurement(ram_percent=88.0)) == SOFT
 
 
-def test_stunden_alte_messung_ist_offline():
-    assert ist_offline(messung("2026-12-10T03:00:00"), JETZT) is True
+def test_client_without_measurement_has_no_status():
+    assert client_status(None) is None
 
 
-def test_client_ohne_messung_gilt_als_offline():
-    assert ist_offline(None, JETZT) is True
+def test_client_without_rated_values_is_ok():
+    last = measurement(disk_percent=None, process_count=None,
+                       cpu_percent=None, ram_percent=None)
+
+    assert client_status(last) == OK
 
 
-def test_eigene_offline_zeit_kann_uebergeben_werden():
-    alte_messung = messung("2026-12-10T08:00:00")
+# --- is_offline ---
 
-    assert ist_offline(alte_messung, JETZT, timedelta(hours=2)) is False
-
-
-# --- probleme_der_messung ---
-
-def test_ohne_ueberschreitung_gibt_es_keine_probleme():
-    assert probleme_der_messung(messung()) == []
+def test_fresh_measurement_is_online():
+    assert is_offline(measurement("2026-12-10T09:04:00"), NOW) is False
 
 
-def test_genau_auf_dem_softlimit_ist_kein_problem():
-    assert probleme_der_messung(messung(festplatte_prozent=80.0)) == []
+def test_measurement_exactly_five_minutes_old_is_still_online():
+    assert is_offline(measurement("2026-12-10T09:00:00"), NOW) is False
 
 
-def test_ueber_softlimit_nennt_das_softlimit():
-    probleme = probleme_der_messung(messung(ram_prozent=88.0))
+def test_measurement_older_than_five_minutes_is_offline():
+    assert is_offline(measurement("2026-12-10T08:59:59"), NOW) is True
 
-    assert probleme == [{
-        "messwert": "ram_prozent",
-        "wert": 88.0,
-        "stufe": SOFT,
+
+def test_hours_old_measurement_is_offline():
+    assert is_offline(measurement("2026-12-10T03:00:00"), NOW) is True
+
+
+def test_client_without_measurement_counts_as_offline():
+    assert is_offline(None, NOW) is True
+
+
+def test_own_offline_time_can_be_passed():
+    old_measurement = measurement("2026-12-10T08:00:00")
+
+    assert is_offline(old_measurement, NOW, timedelta(hours=2)) is False
+
+
+# --- measurement_problems ---
+
+def test_without_exceeding_there_are_no_problems():
+    assert measurement_problems(measurement()) == []
+
+
+def test_exactly_at_the_soft_limit_is_no_problem():
+    assert measurement_problems(measurement(disk_percent=80.0)) == []
+
+
+def test_above_the_soft_limit_names_the_soft_limit():
+    problems = measurement_problems(measurement(ram_percent=88.0))
+
+    assert problems == [{
+        "metric": "ram_percent",
+        "value": 88.0,
+        "level": SOFT,
         "limit": 80,
     }]
 
 
-def test_ueber_hardlimit_nennt_das_hardlimit():
-    probleme = probleme_der_messung(messung(festplatte_prozent=95.5))
+def test_above_the_hard_limit_names_the_hard_limit():
+    problems = measurement_problems(measurement(disk_percent=95.5))
 
-    assert probleme[0]["stufe"] == HARD
-    assert probleme[0]["limit"] == 90
-
-
-def test_mehrere_probleme_in_einer_messung():
-    letzte = messung(festplatte_prozent=95.5, prozessanzahl=322)
-
-    probleme = probleme_der_messung(letzte)
-
-    messwerte = [problem["messwert"] for problem in probleme]
-    assert sorted(messwerte) == ["festplatte_prozent", "prozessanzahl"]
+    assert problems[0]["level"] == HARD
+    assert problems[0]["limit"] == 90
 
 
-def test_fehlender_wert_ist_kein_problem():
-    assert probleme_der_messung(messung(cpu_prozent=None)) == []
+def test_several_problems_in_one_measurement():
+    last = measurement(disk_percent=95.5, process_count=322)
+
+    problems = measurement_problems(last)
+
+    metrics = [problem["metric"] for problem in problems]
+    assert sorted(metrics) == ["disk_percent", "process_count"]
 
 
-# --- anzeige_stufe ---
-
-def test_client_ohne_messung_hat_stufe_keine_daten():
-    assert anzeige_stufe(None, JETZT) == KEINE_DATEN
+def test_missing_value_is_no_problem():
+    assert measurement_problems(measurement(cpu_percent=None)) == []
 
 
-def test_offline_geht_vor_dem_alten_status():
-    alte_hard_messung = messung("2026-12-10T03:00:00", festplatte_prozent=95.5)
+# --- display_level ---
 
-    assert anzeige_stufe(alte_hard_messung, JETZT) == OFFLINE
-
-
-def test_online_client_bekommt_seinen_status():
-    letzte = messung("2026-12-10T09:04:00", festplatte_prozent=95.5)
-
-    assert anzeige_stufe(letzte, JETZT) == HARD
+def test_client_without_measurement_has_level_no_data():
+    assert display_level(None, NOW) == NO_DATA
 
 
-def test_genau_fuenf_minuten_alt_ist_noch_nicht_offline():
-    assert anzeige_stufe(messung("2026-12-10T09:00:00"), JETZT) == OK
+def test_offline_comes_before_the_old_status():
+    old_hard_measurement = measurement("2026-12-10T03:00:00", disk_percent=95.5)
+
+    assert display_level(old_hard_measurement, NOW) == OFFLINE
 
 
-# --- Zusammenspiel mit den mitgelieferten Mock-Daten ---
+def test_online_client_gets_its_status():
+    last = measurement("2026-12-10T09:04:00", disk_percent=95.5)
 
-def test_mockdaten_enthalten_alle_faelle_aus_dem_plan():
-    clients = MockDatenquelle().hole_clients()
-    letzte_messungen = [client["letzte_messung"] for client in clients]
+    assert display_level(last, NOW) == HARD
 
-    stati = [status_des_clients(letzte) for letzte in letzte_messungen]
-    assert OK in stati
-    assert SOFT in stati
-    assert HARD in stati
-    assert None in stati, "Ein Client ohne Messungen fehlt"
 
-    vorhandene = [letzte for letzte in letzte_messungen if letzte is not None]
-    offline = [ist_offline(letzte, JETZT) for letzte in vorhandene]
-    assert True in offline, "Ein Client mit alter Messung fehlt"
-    assert False in offline, "Ein Client mit aktueller Messung fehlt"
+def test_exactly_five_minutes_old_is_not_offline_yet():
+    assert display_level(measurement("2026-12-10T09:00:00"), NOW) == OK
 
-    festplatten = [letzte["festplatte_prozent"] for letzte in vorhandene]
-    assert 80.0 in festplatten, "Ein Client genau auf dem Softlimit fehlt"
 
-    temperaturen = [letzte["temperatur_grad"] for letzte in vorhandene]
-    assert None in temperaturen, "Ein Client ohne Temperatur fehlt"
-    assert any(wert is not None for wert in temperaturen), \
-        "Ein Client mit Temperatur fehlt"
+# --- Together with the included mock data ---
+
+def test_mock_data_contains_all_cases_of_the_plan():
+    clients = MockDataSource().get_clients()
+    last_measurements = [client["last_measurement"] for client in clients]
+
+    statuses = [client_status(last) for last in last_measurements]
+    assert OK in statuses
+    assert SOFT in statuses
+    assert HARD in statuses
+    assert None in statuses, "A client without measurements is missing"
+
+    existing = [last for last in last_measurements if last is not None]
+    offline = [is_offline(last, NOW) for last in existing]
+    assert True in offline, "A client with an old measurement is missing"
+    assert False in offline, "A client with a current measurement is missing"
+
+    disks = [last["disk_percent"] for last in existing]
+    assert 80.0 in disks, "A client exactly at the soft limit is missing"
+
+    temperatures = [last["temperature_celsius"] for last in existing]
+    assert None in temperatures, "A client without temperature is missing"
+    assert any(value is not None for value in temperatures), \
+        "A client with temperature is missing"

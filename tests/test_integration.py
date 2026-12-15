@@ -1,16 +1,16 @@
-"""Integrationstests: Agent und Backend sprechen wirklich über HTTP miteinander.
+"""Integration tests: agent and backend really talk to each other over HTTP.
 
-Anders als die Unit-Tests läuft hier fast alles echt:
+Unlike the unit tests, almost everything is real here:
 
-- Der Agent misst den Rechner wirklich (psutil) und startet über agent.main(),
-  so als würde jemand "python mowato.py lauf" eingeben.
-- Das echte Backend (src/backend/app.py) läuft auf einem freien Port und
-  prüft jede Messung mit seinen echten Regeln.
+- The agent really measures the computer (psutil) and starts through
+  agent.main(), as if someone typed "python mowato.py run".
+- The real backend (src/backend/app.py) runs on a free port and checks every
+  measurement with its real rules.
 
-Ersetzt werden nur die Ränder: die Datenbank (FalscherSpeicher), der
-Mailserver (FalscherSmtpServer) und die Temperatur. Die Temperatur, weil
-LibreHardwareMonitor unter Windows ohne Adminrechte langsam und unzuverlässig
-ist. Sie hat eigene Tests.
+Only the edges are replaced: the database (FakeStorage), the mail server
+(FakeSmtpServer) and the temperature. The temperature because
+LibreHardwareMonitor is slow and unreliable on Windows without admin rights.
+It has its own tests.
 """
 
 import json
@@ -20,67 +20,67 @@ from wsgiref.simple_server import WSGIRequestHandler, make_server
 
 import pytest
 
-from src.backend.app import erstelle_app
-from src.backend.konfiguration import Konfiguration
-from src.client import agent, messung
+from src.backend.app import create_app
+from src.backend.config import Config
+from src.client import agent, measurement
 
-CLIENT_SCHLUESSEL = "client-schluessel-0123456789"
+CLIENT_KEY = "client-key-0123456789"
 
 
-class FalscherSpeicher:
-    """Attrappe für die Datenbank des Backends: merkt sich die Messungen."""
+class FakeStorage:
+    """Stand-in for the database of the backend: remembers the measurements."""
 
     def __init__(self):
-        self.messungen = []
+        self.measurements = []
 
-    def ist_erreichbar(self):
+    def is_reachable(self):
         return True
 
-    def speichere_messung(self, messung_daten):
-        self.messungen.append(messung_daten)
+    def save_measurement(self, measurement_data):
+        self.measurements.append(measurement_data)
 
 
-class LeiserHandler(WSGIRequestHandler):
-    """Wie WSGIRequestHandler, schreibt aber nicht jede Anfrage ins Terminal."""
+class QuietHandler(WSGIRequestHandler):
+    """Like WSGIRequestHandler, but does not print every request."""
 
-    def log_message(self, *argumente):
+    def log_message(self, *arguments):
         pass
 
 
 @pytest.fixture
 def backend():
-    """Startet das echte Backend in einem eigenen Thread auf einem freien Port."""
-    speicher = FalscherSpeicher()
-    app = erstelle_app(speicher, Konfiguration(
-        datenbank_url="unbenutzt",
-        client_schluessel=CLIENT_SCHLUESSEL,
-        lese_schluessel="lese-schluessel-0123456789",
+    """Starts the real backend in its own thread on a free port."""
+    storage = FakeStorage()
+    app = create_app(storage, Config(
+        database_url="unused",
+        client_key=CLIENT_KEY,
+        read_key="read-key-0123456789",
     ))
-    # Port 0 heißt: Das Betriebssystem sucht einen freien Port aus.
-    server = make_server("127.0.0.1", 0, app, handler_class=LeiserHandler)
+    # Port 0 means: the operating system picks a free port.
+    server = make_server("127.0.0.1", 0, app, handler_class=QuietHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
 
-    speicher.url = f"http://127.0.0.1:{server.server_port}"
-    yield speicher
+    storage.url = f"http://127.0.0.1:{server.server_port}"
+    yield storage
 
     server.shutdown()
     server.server_close()
 
 
 @pytest.fixture(autouse=True)
-def feste_temperatur(monkeypatch):
-    """Ersetzt nur die Temperaturmessung (siehe Docstring oben)."""
-    monkeypatch.setattr(messung, "temperatur_ermitteln", lambda: {
-        "cpu_grad": None, "werte": [], "hinweis": "im Test ersetzt"})
+def fixed_temperature(monkeypatch):
+    """Replaces only the temperature measurement (see docstring above)."""
+    monkeypatch.setattr(measurement, "measure_temperature", lambda: {
+        "cpu_celsius": None, "values": [], "hint": "replaced in test"})
 
 
-# Hier sammelt FalscherSmtpServer alle "verschickten" Mails.
-gesendete_mails = []
+# FakeSmtpServer collects all "sent" mails here.
+sent_mails = []
 
 
-class FalscherSmtpServer:
-    """Attrappe für smtplib.SMTP: verschickt nichts, merkt sich aber alles."""
+class FakeSmtpServer:
+    """Stand-in for smtplib.SMTP: sends nothing, but remembers everything."""
 
     def __init__(self, server, port):
         self.server = server
@@ -89,86 +89,86 @@ class FalscherSmtpServer:
     def __enter__(self):
         return self
 
-    def __exit__(self, *fehler_info):
+    def __exit__(self, *error_info):
         return False
 
     def starttls(self):
         pass
 
-    def send_message(self, nachricht):
-        gesendete_mails.append(nachricht)
+    def send_message(self, message):
+        sent_mails.append(message)
 
 
-def konfiguration_schreiben(datenordner, schluessel=CLIENT_SCHLUESSEL, **weitere):
-    """Legt eine config.json mit dem Schlüssel für das Test-Backend an."""
-    datenordner.mkdir(parents=True, exist_ok=True)
-    einstellungen = {"client_schluessel": schluessel, "client_id": "pc-test"}
-    einstellungen.update(weitere)
-    (datenordner / "config.json").write_text(
-        json.dumps(einstellungen), encoding="utf-8")
+def write_config(data_dir, key=CLIENT_KEY, **more):
+    """Creates a config.json with the key for the test backend."""
+    data_dir.mkdir(parents=True, exist_ok=True)
+    settings = {"client_key": key, "client_id": "pc-test"}
+    settings.update(more)
+    (data_dir / "config.json").write_text(
+        json.dumps(settings), encoding="utf-8")
 
 
-def starte_lauf(datenordner, backend_url):
-    """Ruft den Agenten auf wie: python mowato.py lauf --backend-url ..."""
-    return agent.main(["--datenordner", str(datenordner),
-                       "lauf", "--backend-url", backend_url])
+def start_run(data_dir, backend_url):
+    """Calls the agent like: python mowato.py run --backend-url ..."""
+    return agent.main(["--data-dir", str(data_dir),
+                       "run", "--backend-url", backend_url])
 
 
-def test_echte_messung_kommt_im_backend_an(tmp_path, backend):
-    konfiguration_schreiben(tmp_path)
+def test_real_measurement_arrives_at_the_backend(tmp_path, backend):
+    write_config(tmp_path)
 
-    exit_code = starte_lauf(tmp_path, backend.url)
+    exit_code = start_run(tmp_path, backend.url)
 
     assert exit_code == 0
-    assert len(backend.messungen) == 1
-    angekommen = backend.messungen[0]
-    assert angekommen["client_id"] == "pc-test"
-    assert 0 <= angekommen["cpu_prozent"] <= 100
-    assert "details" in angekommen
+    assert len(backend.measurements) == 1
+    arrived = backend.measurements[0]
+    assert arrived["client_id"] == "pc-test"
+    assert 0 <= arrived["cpu_percent"] <= 100
+    assert "details" in arrived
 
 
-def test_ohne_backend_puffern_und_spaeter_nachsenden(tmp_path, backend):
-    konfiguration_schreiben(tmp_path)
-    # Port 9 ("discard") ist praktisch nie offen: Das Backend ist "weg".
-    assert starte_lauf(tmp_path, "http://127.0.0.1:9") == 1
-    assert len(list((tmp_path / "puffer").glob("*.json"))) == 1
+def test_without_backend_buffer_and_send_later(tmp_path, backend):
+    write_config(tmp_path)
+    # Port 9 ("discard") is practically never open: the backend is "gone".
+    assert start_run(tmp_path, "http://127.0.0.1:9") == 1
+    assert len(list((tmp_path / "buffer").glob("*.json"))) == 1
 
-    # Backend wieder da: alte und neue Messung kommen an, älteste zuerst.
-    assert starte_lauf(tmp_path, backend.url) == 0
-    assert len(backend.messungen) == 2
-    erste, zweite = backend.messungen
-    assert erste["zeitpunkt"] <= zweite["zeitpunkt"]
-    assert list((tmp_path / "puffer").glob("*.json")) == []
+    # Backend is back: old and new measurement arrive, the oldest first.
+    assert start_run(tmp_path, backend.url) == 0
+    assert len(backend.measurements) == 2
+    first, second = backend.measurements
+    assert first["timestamp"] <= second["timestamp"]
+    assert list((tmp_path / "buffer").glob("*.json")) == []
 
 
-def test_falscher_schluessel_puffert_statt_zu_verwerfen(tmp_path, backend):
-    konfiguration_schreiben(tmp_path, schluessel="falscher-schluessel-000000")
+def test_wrong_key_buffers_instead_of_discarding(tmp_path, backend):
+    write_config(tmp_path, key="wrong-key-000000000000")
 
-    assert starte_lauf(tmp_path, backend.url) == 1
+    assert start_run(tmp_path, backend.url) == 1
 
-    assert backend.messungen == []
-    assert len(list((tmp_path / "puffer").glob("*.json"))) == 1
+    assert backend.measurements == []
+    assert len(list((tmp_path / "buffer").glob("*.json"))) == 1
     log = (tmp_path / "logs" / "agent.log").read_text(encoding="utf-8")
     assert "401" in log
 
 
-def test_hardlimit_schreibt_log_und_sendet_mail(tmp_path, backend, monkeypatch):
-    gesendete_mails.clear()
-    monkeypatch.setattr(smtplib, "SMTP", FalscherSmtpServer)
-    # Mindestens ein Prozess läuft immer (dieser Test). Mit Hardlimit 0
-    # wird es also sicher überschritten.
-    konfiguration_schreiben(
+def test_hard_limit_writes_log_and_sends_mail(tmp_path, backend, monkeypatch):
+    sent_mails.clear()
+    monkeypatch.setattr(smtplib, "SMTP", FakeSmtpServer)
+    # At least one process is always running (this test). With hard limit 0
+    # it is therefore surely exceeded.
+    write_config(
         tmp_path,
-        grenzwerte={"prozessanzahl": {"softlimit": -1, "hardlimit": 0}},
+        thresholds={"process_count": {"soft_limit": -1, "hard_limit": 0}},
         mail={"server": "localhost", "port": 1025, "tls": True,
-              "absender": "agent@test.local", "empfaenger": "admin@test.local"},
+              "sender": "agent@test.local", "recipient": "admin@test.local"},
     )
 
-    assert starte_lauf(tmp_path, backend.url) == 0
+    assert start_run(tmp_path, backend.url) == 0
 
     log = (tmp_path / "logs" / "alarm.log").read_text(encoding="utf-8")
-    assert "ALARM (Hardlimit): Anzahl laufender Prozesse" in log
-    assert len(gesendete_mails) == 1
-    mail = gesendete_mails[0]
+    assert "ALARM (hard limit): Number of running processes" in log
+    assert len(sent_mails) == 1
+    mail = sent_mails[0]
     assert mail["To"] == "admin@test.local"
-    assert "Hardlimit" in mail["Subject"]
+    assert "hard limit" in mail["Subject"]

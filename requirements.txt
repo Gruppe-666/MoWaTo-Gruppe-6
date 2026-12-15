@@ -1,9 +1,9 @@
 pytest
 psutil
 ruff
-# Temperatursensoren unter Windows; unter Linux liefert psutil die Werte.
+# Temperature sensors on Windows; on Linux psutil delivers the values.
 PyLibreHardwareMonitor; sys_platform == "win32"
-# Flask für Frontend und Backend; die übrigen Pakete des Backends
-# (PostgreSQL-Treiber, Server) stehen in src/backend/requirements.txt.
+# Flask for frontend and backend; the other packages of the backend
+# (PostgreSQL driver, server) are in src/backend/requirements.txt.
 flask
 -r src/backend/requirements.txt

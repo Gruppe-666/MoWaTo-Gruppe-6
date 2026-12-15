@@ -1,28 +1,28 @@
-## Was ändert sich?
+## What changes?
 
-<!-- Ein bis drei Sätze: Was macht dieser PR? -->
+<!-- One to three sentences: what does this PR do? -->
 
-## Warum?
+## Why?
 
-<!-- Welches Problem wird gelöst? Bezug zum Issue: -->
-Schließt #
+<!-- Which problem is solved? Link to the issue: -->
+Closes #
 
-## Wie habe ich es getestet?
+## How did I test it?
 
-<!-- Welche Tests sind neu? Was hast du von Hand ausprobiert, auf welchem Betriebssystem? -->
+<!-- Which tests are new? What did you try by hand, on which operating system? -->
 
 - [ ] Windows
 - [ ] Linux
 
-## Checkliste (Definition of Done)
+## Checklist (definition of done)
 
-- [ ] `python -m pytest` läuft lokal durch
-- [ ] Neue Funktionen haben Tests und einen Docstring
-- [ ] Dokumentation angepasst (z. B. `docs/Bestandsaufnahme.md`), falls nötig
-- [ ] Keine Passwörter, Tokens oder persönlichen Daten enthalten
-- [ ] Nur Dateien geändert, die zur Aufgabe gehören
-- [ ] Ich kann jede geänderte Zeile erklären (auch KI-generierte)
+- [ ] `python -m pytest` passes locally
+- [ ] New functions have tests and a docstring
+- [ ] Documentation updated (e.g. `docs/Inventory.md`) if needed
+- [ ] No passwords, tokens or personal data included
+- [ ] Only files changed that belong to the task
+- [ ] I can explain every changed line (AI-generated ones too)
 
-## Hinweise für das Review
+## Notes for the review
 
-<!-- Wo bist du unsicher? Worauf soll besonders geachtet werden? -->
+<!-- Where are you unsure? What should be looked at closely? -->

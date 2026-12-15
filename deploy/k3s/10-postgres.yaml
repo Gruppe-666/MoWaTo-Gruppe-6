@@ -1,13 +1,13 @@
-# PostgreSQL für die Messwerte (Entscheidung 0005).
-# Ein StatefulSet statt eines Deployments, weil die Datenbank ihren
-# Speicher (PersistentVolumeClaim) behalten muss, auch nach einem Neustart.
+# PostgreSQL for the measurements (decision 0005).
+# A StatefulSet instead of a Deployment, because the database must keep its
+# storage (PersistentVolumeClaim), even after a restart.
 apiVersion: v1
 kind: Service
 metadata:
   name: postgres
   namespace: mowato
 spec:
-  # Nur innerhalb des Clusters erreichbar, unter dem Namen "postgres".
+  # Only reachable inside the cluster, under the name "postgres".
   selector:
     app: postgres
   ports:
@@ -37,13 +37,13 @@ spec:
               value: mowato
             - name: POSTGRES_DB
               value: mowato
-            # Das Passwort kommt aus dem Secret, nie aus dieser Datei.
+            # The password comes from the secret, never from this file.
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: mowato-geheimnisse
+                  name: mowato-secrets
                   key: POSTGRES_PASSWORD
-            # Unterordner, weil der Speicher-Ordner selbst nicht leer sein muss.
+            # A subfolder, because the storage folder itself does not have to be empty.
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
           ports:
@@ -59,13 +59,13 @@ spec:
             limits:
               memory: 512Mi
           volumeMounts:
-            - name: daten
+            - name: data
               mountPath: /var/lib/postgresql/data
-  # K3s legt den Speicher selbst an (Speicherklasse local-path, auf der
-  # Festplatte des Knotens). Er bleibt, auch wenn der Pod gelöscht wird.
+  # K3s creates the storage itself (storage class local-path, on the disk of
+  # the node). It stays, even if the pod is deleted.
   volumeClaimTemplates:
     - metadata:
-        name: daten
+        name: data
       spec:
         accessModes: ["ReadWriteOnce"]
         resources:

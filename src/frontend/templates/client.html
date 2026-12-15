@@ -1,64 +1,64 @@
-{% extends "basis.html" %}
-{% from "_bausteine.html" import plakette, messwert_zelle %}
+{% extends "base.html" %}
+{% from "_macros.html" import badge, metric_cell %}
 
-{% set kopf = detail.kopf %}
+{% set header = detail.header %}
 
-{% block titel %}{{ kopf.rechnername }}{% endblock %}
+{% block title %}{{ header.hostname }}{% endblock %}
 
-{% block kopf_extra %}
+{% block head_extra %}
 {#
-  Chart.js liegt als Datei bei uns (static/vendor/), nicht auf einem fremden
-  Server (CDN). So funktioniert die Seite auch ohne Internet, z. B. in der
-  Vagrant-VM, und kein fremder Server erfährt, wer die Seite aufruft.
-  Lizenz: static/vendor/chart.js-LICENSE.md (MIT).
+  Chart.js is a file on our own server (static/vendor/), not on a foreign
+  server (CDN). That way the page works without internet too, e.g. in the
+  Vagrant VM, and no foreign server learns who opens the page.
+  Licence: static/vendor/chart.js-LICENSE.md (MIT).
 #}
 <script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}" defer></script>
-<script src="{{ url_for('static', filename='verlauf.js') }}" defer></script>
+<script src="{{ url_for('static', filename='history.js') }}" defer></script>
 {% endblock %}
 
-{% block inhalt %}
-<nav class="brotkrumen" aria-label="Brotkrumen">
-  <a href="{{ url_for('uebersicht') }}">Übersicht</a>
+{% block content %}
+<nav class="breadcrumbs" aria-label="Breadcrumbs">
+  <a href="{{ url_for('overview') }}">Overview</a>
   <span aria-hidden="true">›</span>
-  <span aria-current="page">{{ kopf.rechnername }}</span>
+  <span aria-current="page">{{ header.hostname }}</span>
 </nav>
 
-<div class="seitenkopf seitenkopf-client">
+<div class="page-header page-header-client">
   <div>
-    <h1>{{ kopf.rechnername }}</h1>
-    <p class="seitenkopf-text">
-      {{ kopf.betriebssystem }} · letzte Meldung
-      <span title="{{ kopf.letzte_meldung_genau }}">{{ kopf.letzte_meldung }}</span>
+    <h1>{{ header.hostname }}</h1>
+    <p class="page-header-text">
+      {{ header.operating_system }} · last report
+      <span title="{{ header.last_report_exact }}">{{ header.last_report }}</span>
     </p>
   </div>
-  {{ plakette(kopf.status_klasse, kopf.status_symbol, kopf.status_text) }}
+  {{ badge(header.status_class, header.status_symbol, header.status_text) }}
 </div>
 
-<section aria-labelledby="titel-aktuell">
-  <h2 id="titel-aktuell" class="unsichtbar">Aktuelle Werte</h2>
-  <ul class="kacheln kacheln-werte">
-    {% for zelle in kopf.zellen %}
-    <li class="kachel kachel-wert {{ zelle.klasse }}">
-      <span class="kachel-titel">{{ spalten[loop.index0] }}</span>
-      <span class="kachel-zahl {% if zelle.fehlt %}fehlt{% endif %}">
-        {% if zelle.symbol %}<span aria-hidden="true">{{ zelle.symbol }}</span>{% endif %}
-        {{ zelle.text }}
+<section aria-labelledby="title-current">
+  <h2 id="title-current" class="visually-hidden">Current values</h2>
+  <ul class="tiles tiles-values">
+    {% for cell in header.cells %}
+    <li class="tile tile-value {{ cell.css_class }}">
+      <span class="tile-title">{{ columns[loop.index0] }}</span>
+      <span class="tile-number {% if cell.missing %}missing{% endif %}">
+        {% if cell.symbol %}<span aria-hidden="true">{{ cell.symbol }}</span>{% endif %}
+        {{ cell.text }}
       </span>
-      {% if zelle.balken is not none %}
-      <span class="balken"><span class="balken-fuellung" style="width: {{ zelle.balken }}%"></span></span>
+      {% if cell.bar is not none %}
+      <span class="bar"><span class="bar-fill" style="width: {{ cell.bar }}%"></span></span>
       {% endif %}
     </li>
     {% endfor %}
   </ul>
 </section>
 
-{% if detail.probleme %}
-<section class="karte" aria-labelledby="titel-probleme">
-  <h2 id="titel-probleme">Aktuelle Probleme</h2>
-  <ul class="probleme">
-    {% for problem in detail.probleme %}
+{% if detail.problems %}
+<section class="card" aria-labelledby="title-problems">
+  <h2 id="title-problems">Current problems</h2>
+  <ul class="problems">
+    {% for problem in detail.problems %}
     <li class="problem">
-      {{ plakette(problem.klasse, problem.symbol, problem.stufe) }}
+      {{ badge(problem.css_class, problem.symbol, problem.level) }}
       <span class="problem-text">{{ problem.text }}</span>
     </li>
     {% endfor %}
@@ -66,75 +66,75 @@
 </section>
 {% endif %}
 
-<section class="karte" aria-labelledby="titel-verlauf">
-  <div class="karte-kopf">
-    <h2 id="titel-verlauf">Verlauf</h2>
+<section class="card" aria-labelledby="title-history">
+  <div class="card-header">
+    <h2 id="title-history">History</h2>
     {#
-      Zeitraum wählen: einfache Links mit ?zeitraum=..., kein JavaScript
-      nötig. Der Server liefert dann die passende Seite.
+      Choosing the range: simple links with ?range=..., no JavaScript
+      needed. The server then delivers the matching page.
     #}
-    <nav class="umschalter" aria-label="Zeitraum">
-      {% for eintrag in detail.zeitraum_auswahl %}
-      <a href="?zeitraum={{ eintrag.kuerzel }}"
-         {% if eintrag.aktiv %}aria-current="true"{% endif %}>{{ eintrag.text }}</a>
+    <nav class="switcher" aria-label="Time range">
+      {% for entry in detail.range_choice %}
+      <a href="?range={{ entry.code }}"
+         {% if entry.active %}aria-current="true"{% endif %}>{{ entry.text }}</a>
       {% endfor %}
     </nav>
   </div>
 
-  {% if detail.anzahl_messungen == 0 %}
-  <p class="leer-hinweis">Keine Messungen in den letzten {{ detail.zeitraum_text }}.</p>
+  {% if detail.measurement_count == 0 %}
+  <p class="empty-hint">No measurements in the last {{ detail.range_text }}.</p>
   {% else %}
-  <p class="leise">{{ detail.anzahl_messungen }} Messungen in den letzten {{ detail.zeitraum_text }}. Gestrichelt: Soft- und Hardlimit.</p>
-  <div class="diagramme">
-    {% for reihe in detail.diagramme.reihen %}
-    <figure class="diagramm">
-      <figcaption>{{ reihe.name }}{% if reihe.einheit %} ({{ reihe.einheit }}){% endif %}</figcaption>
-      {% if reihe.hat_werte %}
+  <p class="muted">{{ detail.measurement_count }} measurements in the last {{ detail.range_text }}. Dashed: soft and hard limit.</p>
+  <div class="charts">
+    {% for series in detail.charts.series %}
+    <figure class="chart">
+      <figcaption>{{ series.name }}{% if series.unit %} ({{ series.unit }}){% endif %}</figcaption>
+      {% if series.has_values %}
       {#
-        Das Diagramm zeichnet verlauf.js in dieses <canvas>. data-reihe sagt,
-        welche Reihe aus den Daten unten hierher gehört.
-        role="img" und aria-label: Bildschirmleser sagen, was das Bild zeigt.
+        history.js draws the chart into this <canvas>. data-series says
+        which series from the data below belongs here.
+        role="img" and aria-label: screen readers say what the image shows.
       #}
-      <div class="diagramm-flaeche">
-        <canvas data-reihe="{{ loop.index0 }}" role="img"
-                aria-label="Verlauf {{ reihe.name }}, Werte in der Tabelle unten">
+      <div class="chart-area">
+        <canvas data-series="{{ loop.index0 }}" role="img"
+                aria-label="History {{ series.name }}, values in the table below">
         </canvas>
       </div>
       {% else %}
-      <p class="leer-hinweis">Keine Werte verfügbar.</p>
+      <p class="empty-hint">No values available.</p>
       {% endif %}
     </figure>
     {% endfor %}
   </div>
   {#
-    Die Daten für die Diagramme als JSON. type="application/json": Der
-    Browser führt das nicht aus, verlauf.js liest es nur. |tojson wandelt
-    das Python-Dict in JSON um und maskiert dabei Zeichen wie < und >,
-    damit niemand über einen Wert eigenen Code einschleusen kann.
+    The data for the charts as JSON. type="application/json": the browser
+    does not run it, history.js only reads it. |tojson turns the Python dict
+    into JSON and escapes characters like < and >, so that nobody can
+    smuggle in code of their own through a value.
   #}
-  <script type="application/json" id="verlauf-daten">{{ detail.diagramme|tojson }}</script>
+  <script type="application/json" id="history-data">{{ detail.charts|tojson }}</script>
   {% endif %}
 </section>
 
-{% if detail.tabelle %}
-<section class="karte" aria-labelledby="titel-messungen">
-  <h2 id="titel-messungen">Letzte Messungen</h2>
-  <div class="tabellen-rahmen">
+{% if detail.table %}
+<section class="card" aria-labelledby="title-measurements">
+  <h2 id="title-measurements">Latest measurements</h2>
+  <div class="table-wrapper">
     <table>
       <thead>
         <tr>
-          <th scope="col">Zeitpunkt</th>
-          {% for spalte in spalten %}
-          <th scope="col" class="zahl">{{ spalte }}</th>
+          <th scope="col">Time</th>
+          {% for column in columns %}
+          <th scope="col" class="number">{{ column }}</th>
           {% endfor %}
         </tr>
       </thead>
       <tbody>
-        {% for zeile in detail.tabelle %}
+        {% for row in detail.table %}
         <tr>
-          <td class="leise">{{ zeile.zeitpunkt }}</td>
-          {% for zelle in zeile.zellen %}
-          {{ messwert_zelle(zelle) }}
+          <td class="muted">{{ row.timestamp }}</td>
+          {% for cell in row.cells %}
+          {{ metric_cell(cell) }}
           {% endfor %}
         </tr>
         {% endfor %}

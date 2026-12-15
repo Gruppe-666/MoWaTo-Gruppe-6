@@ -1,848 +1,840 @@
+"""Tests for the overview: preparation (display.py) and page (app.py)."""
+
 import json
 from datetime import datetime, timedelta
 
 from src.client.alarm import HARD, OK, SOFT
-from src.frontend.anzeige import (
-    DARSTELLUNG,
-    NICHT_VERFUEGBAR,
-    aktuelle_probleme,
-    alarm_meldungen,
-    balken_breite,
-    baue_kacheln,
-    baue_testalarm,
-    baue_uebersicht,
-    baue_zelle,
-    detail_url,
-    formatiere_alter,
-    formatiere_dauer,
-    formatiere_wert,
-    formatiere_zeitpunkt,
-    zusammenfassung,
-)
 from src.frontend.app import (
-    MOCK_JETZT,
-    baue_datenquelle,
-    erstelle_app,
-    uhr_fuer,
+    MOCK_NOW,
+    build_data_source,
+    clock_for,
+    create_app,
 )
-from src.frontend.datenquelle import (
-    ApiDatenquelle,
-    BackendFehler,
-    MockDatenquelle,
-    ZwischenspeicherDatenquelle,
+from src.frontend.config import Config
+from src.frontend.datasource import (
+    ApiDataSource,
+    BackendError,
+    CachingDataSource,
+    MockDataSource,
 )
-from src.frontend.konfiguration import Konfiguration
-from src.frontend.status import KEINE_DATEN, OFFLINE, status_der_messung
+from src.frontend.display import (
+    APPEARANCE,
+    NOT_AVAILABLE,
+    alarm_messages,
+    bar_width,
+    build_cell,
+    build_overview,
+    build_test_alarm,
+    build_tiles,
+    current_problems,
+    detail_url,
+    format_age,
+    format_duration,
+    format_timestamp,
+    format_value,
+    summary,
+)
+from src.frontend.status import NO_DATA, OFFLINE, measurement_status
 
-# Feste "aktuelle Zeit" für alle Tests, damit sie immer gleich ausgehen.
-JETZT = datetime(2026, 12, 10, 9, 5, 0)
+# A fixed "current time" for all tests, so that they always give the same result.
+NOW = datetime(2026, 12, 10, 9, 5, 0)
 
 
-def feste_uhr():
-    """Attrappe für die Uhr: gibt immer JETZT zurück."""
-    return JETZT
+def fixed_clock():
+    """Fake for the clock: always returns NOW."""
+    return NOW
 
 
-def messung(zeitpunkt="2026-12-10T09:00:00", festplatte_prozent=50.0,
-            prozessanzahl=100, cpu_prozent=10.0, ram_prozent=20.0,
-            temperatur_grad=None):
-    """Baut eine Messung, in der alle Werte im grünen Bereich liegen."""
+def measurement(timestamp="2026-12-10T09:00:00", disk_percent=50.0,
+                process_count=100, cpu_percent=10.0, ram_percent=20.0,
+                temperature_celsius=None):
+    """Builds a measurement in which all values are in the green zone."""
     return {
-        "zeitpunkt": zeitpunkt,
-        "festplatte_prozent": festplatte_prozent,
-        "prozessanzahl": prozessanzahl,
-        "cpu_prozent": cpu_prozent,
-        "ram_prozent": ram_prozent,
-        "temperatur_grad": temperatur_grad,
+        "timestamp": timestamp,
+        "disk_percent": disk_percent,
+        "process_count": process_count,
+        "cpu_percent": cpu_percent,
+        "ram_percent": ram_percent,
+        "temperature_celsius": temperature_celsius,
     }
 
 
-def client(rechnername, letzte_messung):
-    """Baut einen Client so, wie hole_clients() ihn liefert."""
+def client(hostname, last_measurement):
+    """Builds a client as get_clients() returns it."""
     return {
-        "id": rechnername,
-        "rechnername": rechnername,
-        "betriebssystem": "Windows",
-        "letzte_messung": letzte_messung,
+        "id": hostname,
+        "hostname": hostname,
+        "operating_system": "Windows",
+        "last_measurement": last_measurement,
     }
 
 
-def baue_testclient(tmp_path, clients):
-    """Legt Mock-Daten in tmp_path an und gibt den Test-Client von Flask zurück."""
-    pfad = tmp_path / "mockdaten.json"
-    pfad.write_text(json.dumps({"clients": clients}), encoding="utf-8")
-    app = erstelle_app(MockDatenquelle(pfad), feste_uhr)
+def build_test_client(tmp_path, clients):
+    """Creates mock data in tmp_path and returns the test client of Flask."""
+    path = tmp_path / "mock_data.json"
+    path.write_text(json.dumps({"clients": clients}), encoding="utf-8")
+    app = create_app(MockDataSource(path), fixed_clock)
     return app.test_client()
 
 
-def mock_client(rechnername, messungen):
-    """Baut einen Client im Format von mockdaten.json (mit allen Messungen)."""
-    return {"id": rechnername, "rechnername": rechnername,
-            "betriebssystem": "Linux", "messungen": messungen}
+def mock_client(hostname, measurements):
+    """Builds a client in the format of mock_data.json (with all measurements)."""
+    return {"id": hostname, "hostname": hostname,
+            "operating_system": "Linux", "measurements": measurements}
 
 
-def abschnitt(html, anfang, ende):
-    """Gibt den Teil des HTML zwischen anfang und ende zurück."""
-    # Legende, Problemliste und Tabelle enthalten teils dieselben Klassen und
-    # Texte. Ein Test, der die ganze Seite durchsucht, wäre darum oft immer
-    # grün. Deshalb schauen die Tests gezielt in einen Abschnitt.
-    return html.split(anfang)[1].split(ende)[0]
+def section(html, start, end):
+    """Returns the part of the HTML between start and end."""
+    # Legend, problem list and table partly contain the same classes and
+    # texts. A test that searches the whole page would therefore often always
+    # be green. So the tests look into one section on purpose.
+    return html.split(start)[1].split(end)[0]
 
 
-def tabelleninhalt(html):
-    """Gibt nur den Inhalt der Tabelle (<tbody>) zurück."""
-    return abschnitt(html, "<tbody>", "</tbody>")
+def table_body(html):
+    """Returns only the content of the table (<tbody>)."""
+    return section(html, "<tbody>", "</tbody>")
 
 
-def problemliste(html):
-    """Gibt nur den Abschnitt 'Aktuelle Probleme' zurück."""
-    return abschnitt(html, 'id="titel-probleme"', 'id="titel-clients"')
+def problem_list(html):
+    """Returns only the section 'Current problems'."""
+    return section(html, 'id="title-problems"', 'id="title-clients"')
 
 
-# --- formatiere_zeitpunkt und formatiere_wert ---
+# --- format_timestamp and format_value ---
 
-def test_zeitpunkt_wird_deutsch_formatiert():
-    assert formatiere_zeitpunkt(messung("2026-12-10T09:00:00")) == \
-        "10.12.2026 09:00"
-
-
-def test_ohne_messung_steht_keine_daten_da():
-    assert formatiere_zeitpunkt(None) == KEINE_DATEN
+def test_timestamp_is_formatted_year_first():
+    assert format_timestamp(measurement("2026-12-10T09:00:00")) == \
+        "2026-12-10 09:00"
 
 
-def test_kommazahl_bekommt_deutsches_komma():
-    assert formatiere_wert(95.5, "%") == "95,5 %"
+def test_without_measurement_it_says_no_data():
+    assert format_timestamp(None) == NO_DATA
 
 
-def test_ganze_zahl_ohne_nachkommastelle():
-    assert formatiere_wert(322, "") == "322"
+def test_decimal_number_gets_one_decimal_place():
+    assert format_value(95.5, "%") == "95.5 %"
 
 
-def test_fehlender_wert_ist_nicht_verfuegbar_und_nicht_null():
-    assert formatiere_wert(None, "%") == NICHT_VERFUEGBAR
+def test_integer_without_decimal_place():
+    assert format_value(322, "") == "322"
 
 
-def test_null_ist_ein_echter_wert():
-    # 0 ist ein gültiger Messwert und darf nicht als "fehlt" gelten.
-    assert formatiere_wert(0.0, "%") == "0,0 %"
+def test_missing_value_is_not_available_and_not_zero():
+    assert format_value(None, "%") == NOT_AVAILABLE
 
 
-# --- formatiere_dauer und formatiere_alter ---
-
-def test_weniger_als_eine_minute_ist_gerade_eben():
-    assert formatiere_alter(JETZT - timedelta(seconds=59), JETZT) == \
-        "gerade eben"
+def test_zero_is_a_real_value():
+    # 0 is a valid value and must not count as "missing".
+    assert format_value(0.0, "%") == "0.0 %"
 
 
-def test_genau_eine_minute():
-    assert formatiere_alter(JETZT - timedelta(minutes=1), JETZT) == \
-        "vor 1 Min."
+# --- format_duration and format_age ---
+
+def test_less_than_a_minute_is_just_now():
+    assert format_age(NOW - timedelta(seconds=59), NOW) == "just now"
 
 
-def test_59_minuten_sind_noch_minuten():
-    assert formatiere_alter(JETZT - timedelta(minutes=59), JETZT) == \
-        "vor 59 Min."
+def test_exactly_one_minute():
+    assert format_age(NOW - timedelta(minutes=1), NOW) == "1 min ago"
 
 
-def test_60_minuten_sind_eine_stunde():
-    assert formatiere_alter(JETZT - timedelta(minutes=60), JETZT) == \
-        "vor 1 Std."
+def test_59_minutes_are_still_minutes():
+    assert format_age(NOW - timedelta(minutes=59), NOW) == "59 min ago"
 
 
-def test_angefangene_stunden_werden_abgerundet():
-    vor_6_std_5_min = JETZT - timedelta(hours=6, minutes=5)
-
-    assert formatiere_alter(vor_6_std_5_min, JETZT) == "vor 6 Std."
+def test_60_minutes_are_one_hour():
+    assert format_age(NOW - timedelta(minutes=60), NOW) == "1 h ago"
 
 
-def test_ein_tag_und_mehrere_tage():
-    assert formatiere_dauer(JETZT - timedelta(days=1), JETZT) == "1 Tag"
-    assert formatiere_dauer(JETZT - timedelta(days=3), JETZT) == "3 Tagen"
+def test_started_hours_are_rounded_down():
+    six_hours_five_minutes_ago = NOW - timedelta(hours=6, minutes=5)
+
+    assert format_age(six_hours_five_minutes_ago, NOW) == "6 h ago"
 
 
-def test_zeitpunkt_in_der_zukunft_ist_gerade_eben():
-    assert formatiere_alter(JETZT + timedelta(minutes=10), JETZT) == \
-        "gerade eben"
+def test_one_day_and_several_days():
+    assert format_duration(NOW - timedelta(days=1), NOW) == "1 day"
+    assert format_duration(NOW - timedelta(days=3), NOW) == "3 days"
 
 
-# --- balken_breite und baue_zelle ---
-
-def test_balken_bei_prozent_ist_der_wert():
-    assert balken_breite("festplatte_prozent", 72.4) == 72
+def test_timestamp_in_the_future_is_just_now():
+    assert format_age(NOW + timedelta(minutes=10), NOW) == "just now"
 
 
-def test_balken_bei_prozessen_bezogen_auf_hardlimit():
-    # Hardlimit Prozessanzahl ist 400, also sind 200 die Hälfte.
-    assert balken_breite("prozessanzahl", 200) == 50
+# --- bar_width and build_cell ---
+
+def test_bar_for_percent_is_the_value():
+    assert bar_width("disk_percent", 72.4) == 72
 
 
-def test_balken_ist_hoechstens_voll():
-    assert balken_breite("prozessanzahl", 800) == 100
+def test_bar_for_processes_relative_to_the_hard_limit():
+    # The hard limit for the process count is 400, so 200 is half.
+    assert bar_width("process_count", 200) == 50
 
 
-def test_ohne_grenzwerte_gibt_es_keinen_balken():
-    assert balken_breite("temperatur_grad", 62.0) is None
+def test_bar_is_at_most_full():
+    assert bar_width("process_count", 800) == 100
 
 
-def test_ohne_wert_gibt_es_keinen_balken():
-    assert balken_breite("cpu_prozent", None) is None
+def test_without_thresholds_there_is_no_bar():
+    assert bar_width("temperature_celsius", 62.0) is None
 
 
-def test_zelle_ueber_hardlimit():
-    letzte = messung(festplatte_prozent=95.5)
+def test_without_value_there_is_no_bar():
+    assert bar_width("cpu_percent", None) is None
 
-    zelle = baue_zelle("festplatte_prozent", letzte,
-                       status_der_messung(letzte))
 
-    assert zelle == {
-        "text": "95,5 %",
-        "fehlt": False,
-        "klasse": "wert-hard",
-        "symbol": DARSTELLUNG[HARD]["symbol"],
-        "balken": 96,
+def test_cell_above_the_hard_limit():
+    last = measurement(disk_percent=95.5)
+
+    cell = build_cell("disk_percent", last, measurement_status(last))
+
+    assert cell == {
+        "text": "95.5 %",
+        "missing": False,
+        "css_class": "value-hard",
+        "symbol": APPEARANCE[HARD]["symbol"],
+        "bar": 96,
     }
 
 
-def test_zelle_genau_auf_softlimit_ist_ok_ohne_symbol():
-    letzte = messung(festplatte_prozent=80.0)
+def test_cell_exactly_at_the_soft_limit_is_ok_without_symbol():
+    last = measurement(disk_percent=80.0)
 
-    zelle = baue_zelle("festplatte_prozent", letzte,
-                       status_der_messung(letzte))
+    cell = build_cell("disk_percent", last, measurement_status(last))
 
-    assert zelle["klasse"] == "wert-ok"
-    assert zelle["symbol"] == ""
-
-
-def test_zelle_mit_fehlendem_wert():
-    letzte = messung(temperatur_grad=None)
-
-    zelle = baue_zelle("temperatur_grad", letzte, status_der_messung(letzte))
-
-    assert zelle["text"] == NICHT_VERFUEGBAR
-    assert zelle["fehlt"] is True
-    assert zelle["balken"] is None
+    assert cell["css_class"] == "value-ok"
+    assert cell["symbol"] == ""
 
 
-def test_zelle_ohne_messung():
-    zelle = baue_zelle("cpu_prozent", None, {})
+def test_cell_with_missing_value():
+    last = measurement(temperature_celsius=None)
 
-    assert zelle["text"] == NICHT_VERFUEGBAR
-    assert zelle["klasse"] == "wert-unbewertet"
+    cell = build_cell("temperature_celsius", last, measurement_status(last))
 
-
-# --- baue_uebersicht ---
-
-def test_uebersicht_normalfall():
-    zeilen = baue_uebersicht([client("pc-1", messung())], JETZT)
-
-    zeile = zeilen[0]
-    assert zeile["rechnername"] == "pc-1"
-    assert zeile["stufe"] == OK
-    assert zeile["status_text"] == OK
-    assert zeile["letzte_meldung"] == "vor 5 Min."
-    assert zeile["letzte_meldung_genau"] == "10.12.2026 09:00"
-    assert zeile["detail_url"] == "/clients/pc-1"
-    assert len(zeile["zellen"]) == 5
+    assert cell["text"] == NOT_AVAILABLE
+    assert cell["missing"] is True
+    assert cell["bar"] is None
 
 
-def test_status_nennt_den_grund():
-    letzte = messung(festplatte_prozent=95.5)
+def test_cell_without_measurement():
+    cell = build_cell("cpu_percent", None, {})
 
-    zeilen = baue_uebersicht([client("pc-1", letzte)], JETZT)
-
-    assert zeilen[0]["status_text"] == "hard: Festplatte"
-    assert zeilen[0]["status_klasse"] == "stufe-hard"
+    assert cell["text"] == NOT_AVAILABLE
+    assert cell["css_class"] == "value-unrated"
 
 
-def test_status_nennt_nur_die_schlechteste_stufe():
-    # Festplatte hard, Prozesse nur soft: Der Grund ist nur die Festplatte.
-    letzte = messung(festplatte_prozent=95.5, prozessanzahl=322)
+# --- build_overview ---
 
-    zeilen = baue_uebersicht([client("pc-1", letzte)], JETZT)
+def test_overview_normal_case():
+    rows = build_overview([client("pc-1", measurement())], NOW)
 
-    assert zeilen[0]["status_text"] == "hard: Festplatte"
-
-
-def test_status_nennt_mehrere_gruende_gleicher_stufe():
-    letzte = messung(cpu_prozent=85.0, ram_prozent=88.0)
-
-    zeilen = baue_uebersicht([client("pc-1", letzte)], JETZT)
-
-    assert zeilen[0]["status_text"] == "soft: CPU, RAM"
+    row = rows[0]
+    assert row["hostname"] == "pc-1"
+    assert row["level"] == OK
+    assert row["status_text"] == OK
+    assert row["last_report"] == "5 min ago"
+    assert row["last_report_exact"] == "2026-12-10 09:00"
+    assert row["detail_url"] == "/clients/pc-1"
+    assert len(row["cells"]) == 5
 
 
-def test_offline_client_zeigt_den_letzten_status():
-    alte = messung("2026-12-10T03:00:00")
+def test_status_names_the_reason():
+    last = measurement(disk_percent=95.5)
 
-    zeilen = baue_uebersicht([client("pc-alt", alte)], JETZT)
+    rows = build_overview([client("pc-1", last)], NOW)
 
-    assert zeilen[0]["stufe"] == OFFLINE
-    assert zeilen[0]["status_text"] == "offline (zuletzt: ok)"
-    assert zeilen[0]["letzte_meldung"] == "vor 6 Std."
-
-
-def test_uebersicht_client_ohne_messungen():
-    zeilen = baue_uebersicht([client("pc-neu", None)], JETZT)
-
-    assert zeilen[0]["stufe"] == KEINE_DATEN
-    assert zeilen[0]["letzte_meldung"] == "noch nie"
-    texte = [zelle["text"] for zelle in zeilen[0]["zellen"]]
-    assert texte == [NICHT_VERFUEGBAR] * 5
+    assert rows[0]["status_text"] == "hard: Disk"
+    assert rows[0]["status_class"] == "level-hard"
 
 
-def test_probleme_stehen_oben_in_der_tabelle():
+def test_status_names_only_the_worst_level():
+    # Disk hard, processes only soft: the reason is only the disk.
+    last = measurement(disk_percent=95.5, process_count=322)
+
+    rows = build_overview([client("pc-1", last)], NOW)
+
+    assert rows[0]["status_text"] == "hard: Disk"
+
+
+def test_status_names_several_reasons_of_the_same_level():
+    last = measurement(cpu_percent=85.0, ram_percent=88.0)
+
+    rows = build_overview([client("pc-1", last)], NOW)
+
+    assert rows[0]["status_text"] == "soft: CPU, RAM"
+
+
+def test_offline_client_shows_the_last_status():
+    old = measurement("2026-12-10T03:00:00")
+
+    rows = build_overview([client("pc-old", old)], NOW)
+
+    assert rows[0]["level"] == OFFLINE
+    assert rows[0]["status_text"] == "offline (last: ok)"
+    assert rows[0]["last_report"] == "6 h ago"
+
+
+def test_overview_client_without_measurements():
+    rows = build_overview([client("pc-new", None)], NOW)
+
+    assert rows[0]["level"] == NO_DATA
+    assert rows[0]["last_report"] == "never"
+    texts = [cell["text"] for cell in rows[0]["cells"]]
+    assert texts == [NOT_AVAILABLE] * 5
+
+
+def test_problems_are_at_the_top_of_the_table():
     clients = [
-        client("a-ok", messung()),
-        client("b-neu", None),
-        client("c-alt", messung("2026-12-10T03:00:00")),
-        client("d-soft", messung(ram_prozent=88.0)),
-        client("e-hard", messung(festplatte_prozent=95.5)),
+        client("a-ok", measurement()),
+        client("b-new", None),
+        client("c-old", measurement("2026-12-10T03:00:00")),
+        client("d-soft", measurement(ram_percent=88.0)),
+        client("e-hard", measurement(disk_percent=95.5)),
     ]
 
-    zeilen = baue_uebersicht(clients, JETZT)
+    rows = build_overview(clients, NOW)
 
-    namen = [zeile["rechnername"] for zeile in zeilen]
-    assert namen == ["e-hard", "d-soft", "c-alt", "b-neu", "a-ok"]
-
-
-def test_gleiche_stufe_nach_rechnername_sortiert():
-    clients = [client("pc-b", messung()), client("pc-a", messung())]
-
-    namen = [zeile["rechnername"] for zeile in baue_uebersicht(clients, JETZT)]
-
-    assert namen == ["pc-a", "pc-b"]
+    names = [row["hostname"] for row in rows]
+    assert names == ["e-hard", "d-soft", "c-old", "b-new", "a-ok"]
 
 
-def test_uebersicht_ohne_clients_ist_leer():
-    assert baue_uebersicht([], JETZT) == []
+def test_same_level_sorted_by_hostname():
+    clients = [client("pc-b", measurement()), client("pc-a", measurement())]
+
+    names = [row["hostname"] for row in build_overview(clients, NOW)]
+
+    assert names == ["pc-a", "pc-b"]
 
 
-def test_detail_url_mit_sonderzeichen():
-    assert detail_url({"id": "pc labor/1"}) == "/clients/pc%20labor/1"
+def test_overview_without_clients_is_empty():
+    assert build_overview([], NOW) == []
 
 
-# --- zusammenfassung und baue_kacheln ---
+def test_detail_url_with_special_characters():
+    assert detail_url({"id": "pc lab/1"}) == "/clients/pc%20lab/1"
 
-def test_zusammenfassung_zaehlt_jede_stufe():
+
+# --- summary and build_tiles ---
+
+def test_summary_counts_every_level():
     clients = [
-        client("ok-1", messung()),
-        client("ok-2", messung()),
-        client("hard", messung(festplatte_prozent=95.5)),
-        client("alt", messung("2026-12-10T03:00:00")),
-        client("neu", None),
+        client("ok-1", measurement()),
+        client("ok-2", measurement()),
+        client("hard", measurement(disk_percent=95.5)),
+        client("old", measurement("2026-12-10T03:00:00")),
+        client("new", None),
     ]
 
-    anzahl = zusammenfassung(baue_uebersicht(clients, JETZT))
+    count = summary(build_overview(clients, NOW))
 
-    assert anzahl == {"gesamt": 5, OK: 2, SOFT: 0, HARD: 1,
-                      OFFLINE: 1, KEINE_DATEN: 1}
-
-
-def test_stufen_ergeben_zusammen_gesamt():
-    clients = MockDatenquelle().hole_clients()
-
-    anzahl = zusammenfassung(baue_uebersicht(clients, JETZT))
-
-    summe = anzahl[OK] + anzahl[SOFT] + anzahl[HARD] + \
-        anzahl[OFFLINE] + anzahl[KEINE_DATEN]
-    assert summe == anzahl["gesamt"]
+    assert count == {"total": 5, OK: 2, SOFT: 0, HARD: 1,
+                     OFFLINE: 1, NO_DATA: 1}
 
 
-def test_zusammenfassung_ohne_clients():
-    assert zusammenfassung([])["gesamt"] == 0
+def test_levels_add_up_to_total():
+    clients = MockDataSource().get_clients()
+
+    count = summary(build_overview(clients, NOW))
+
+    added = count[OK] + count[SOFT] + count[HARD] + \
+        count[OFFLINE] + count[NO_DATA]
+    assert added == count["total"]
 
 
-def test_kacheln_in_fester_reihenfolge():
-    anzahl = zusammenfassung([])
-
-    titel = [kachel["titel"] for kachel in baue_kacheln(anzahl)]
-
-    assert titel == ["gesamt", OK, SOFT, HARD, OFFLINE, KEINE_DATEN]
+def test_summary_without_clients():
+    assert summary([])["total"] == 0
 
 
-# --- aktuelle_probleme ---
+def test_tiles_in_a_fixed_order():
+    count = summary([])
 
-def test_problem_text_mit_wert_und_limit():
-    clients = [client("srv-1", messung(festplatte_prozent=95.5))]
+    titles = [tile["title"] for tile in build_tiles(count)]
 
-    probleme = aktuelle_probleme(clients, JETZT)
-
-    assert len(probleme) == 1
-    assert probleme[0]["stufe"] == HARD
-    assert probleme[0]["text"] == "Festplatte 95,5 % (Hardlimit 90 %)"
+    assert titles == ["total", OK, SOFT, HARD, OFFLINE, NO_DATA]
 
 
-def test_problem_ohne_einheit():
-    clients = [client("srv-1", messung(prozessanzahl=322))]
+# --- current_problems ---
 
-    probleme = aktuelle_probleme(clients, JETZT)
+def test_problem_text_with_value_and_limit():
+    clients = [client("srv-1", measurement(disk_percent=95.5))]
 
-    assert probleme[0]["text"] == "Prozesse 322 (Softlimit 250)"
+    problems = current_problems(clients, NOW)
 
-
-def test_offline_mit_dauer():
-    clients = [client("pc-alt", messung("2026-12-10T03:00:00"))]
-
-    probleme = aktuelle_probleme(clients, JETZT)
-
-    assert probleme[0]["stufe"] == OFFLINE
-    assert probleme[0]["text"] == "offline seit 6 Std."
+    assert len(problems) == 1
+    assert problems[0]["level"] == HARD
+    assert problems[0]["text"] == "Disk 95.5 % (hard limit 90 %)"
 
 
-def test_offline_client_meldet_keine_alten_grenzwerte():
-    alte_hard = messung("2026-12-10T03:00:00", festplatte_prozent=95.5)
+def test_problem_without_unit():
+    clients = [client("srv-1", measurement(process_count=322))]
 
-    probleme = aktuelle_probleme([client("pc-alt", alte_hard)], JETZT)
+    problems = current_problems(clients, NOW)
 
-    assert [problem["stufe"] for problem in probleme] == [OFFLINE]
-
-
-def test_ein_eintrag_pro_ueberschrittenem_grenzwert():
-    letzte = messung(festplatte_prozent=95.5, prozessanzahl=322)
-
-    probleme = aktuelle_probleme([client("srv-1", letzte)], JETZT)
-
-    assert [problem["stufe"] for problem in probleme] == [HARD, SOFT]
+    assert problems[0]["text"] == "Processes 322 (soft limit 250)"
 
 
-def test_probleme_sortiert_hard_vor_soft_vor_offline():
+def test_offline_with_duration():
+    clients = [client("pc-old", measurement("2026-12-10T03:00:00"))]
+
+    problems = current_problems(clients, NOW)
+
+    assert problems[0]["level"] == OFFLINE
+    assert problems[0]["text"] == "offline for 6 h"
+
+
+def test_offline_client_reports_no_old_thresholds():
+    old_hard = measurement("2026-12-10T03:00:00", disk_percent=95.5)
+
+    problems = current_problems([client("pc-old", old_hard)], NOW)
+
+    assert [problem["level"] for problem in problems] == [OFFLINE]
+
+
+def test_one_entry_per_exceeded_threshold():
+    last = measurement(disk_percent=95.5, process_count=322)
+
+    problems = current_problems([client("srv-1", last)], NOW)
+
+    assert [problem["level"] for problem in problems] == [HARD, SOFT]
+
+
+def test_problems_sorted_hard_before_soft_before_offline():
     clients = [
-        client("a-alt", messung("2026-12-10T03:00:00")),
-        client("b-soft", messung(ram_prozent=88.0)),
-        client("c-hard", messung(festplatte_prozent=95.5)),
+        client("a-old", measurement("2026-12-10T03:00:00")),
+        client("b-soft", measurement(ram_percent=88.0)),
+        client("c-hard", measurement(disk_percent=95.5)),
     ]
 
-    probleme = aktuelle_probleme(clients, JETZT)
+    problems = current_problems(clients, NOW)
 
-    namen = [problem["rechnername"] for problem in probleme]
-    assert namen == ["c-hard", "b-soft", "a-alt"]
-
-
-def test_genau_auf_dem_limit_ist_kein_problem():
-    clients = [client("pc-1", messung(festplatte_prozent=80.0))]
-
-    assert aktuelle_probleme(clients, JETZT) == []
+    names = [problem["hostname"] for problem in problems]
+    assert names == ["c-hard", "b-soft", "a-old"]
 
 
-def test_client_ohne_messungen_ist_kein_problem():
-    assert aktuelle_probleme([client("pc-neu", None)], JETZT) == []
+def test_exactly_at_the_limit_is_no_problem():
+    clients = [client("pc-1", measurement(disk_percent=80.0))]
+
+    assert current_problems(clients, NOW) == []
 
 
-# --- Schlüssel und Alarmton ---
-
-def test_schluessel_aus_client_messwert_und_stufe():
-    clients = [client("srv-1", messung(festplatte_prozent=95.5))]
-
-    probleme = aktuelle_probleme(clients, JETZT)
-
-    assert probleme[0]["schluessel"] == "srv-1|festplatte_prozent|hard"
+def test_client_without_measurements_is_no_problem():
+    assert current_problems([client("pc-new", None)], NOW) == []
 
 
-def test_schluessel_bleibt_gleich_wenn_sich_der_wert_aendert():
-    # Wichtigster Fall: Steigt die Festplatte von 95 auf 96 %, ist das kein
-    # neues Problem. Sonst würde es bei jeder Messung piepen.
-    vorher = aktuelle_probleme(
-        [client("srv-1", messung(festplatte_prozent=95.0))], JETZT)
-    nachher = aktuelle_probleme(
-        [client("srv-1", messung(festplatte_prozent=96.0))], JETZT)
+# --- Keys and alarm sound ---
 
-    assert vorher[0]["text"] != nachher[0]["text"]
-    assert vorher[0]["schluessel"] == nachher[0]["schluessel"]
+def test_key_from_client_metric_and_level():
+    clients = [client("srv-1", measurement(disk_percent=95.5))]
+
+    problems = current_problems(clients, NOW)
+
+    assert problems[0]["key"] == "srv-1|disk_percent|hard"
 
 
-def test_schluessel_aendert_sich_von_soft_zu_hard():
-    # Wird aus einer Warnung ein Alarm, ist das ein neues Problem.
-    soft = aktuelle_probleme(
-        [client("srv-1", messung(festplatte_prozent=85.0))], JETZT)
-    hard = aktuelle_probleme(
-        [client("srv-1", messung(festplatte_prozent=95.0))], JETZT)
+def test_key_stays_the_same_when_the_value_changes():
+    # Most important case: if the disk rises from 95 to 96 %, that is not a
+    # new problem. Otherwise it would beep at every measurement.
+    before = current_problems(
+        [client("srv-1", measurement(disk_percent=95.0))], NOW)
+    after = current_problems(
+        [client("srv-1", measurement(disk_percent=96.0))], NOW)
 
-    assert soft[0]["schluessel"] != hard[0]["schluessel"]
-
-
-def test_schluessel_je_messwert_verschieden():
-    letzte = messung(festplatte_prozent=95.5, ram_prozent=97.0)
-
-    probleme = aktuelle_probleme([client("srv-1", letzte)], JETZT)
-
-    schluessel = [problem["schluessel"] for problem in probleme]
-    assert len(schluessel) == len(set(schluessel))
+    assert before[0]["text"] != after[0]["text"]
+    assert before[0]["key"] == after[0]["key"]
 
 
-def test_schluessel_fuer_offline():
-    clients = [client("pc-alt", messung("2026-12-10T03:00:00"))]
+def test_key_changes_from_soft_to_hard():
+    # If a warning becomes an alarm, that is a new problem.
+    soft = current_problems(
+        [client("srv-1", measurement(disk_percent=85.0))], NOW)
+    hard = current_problems(
+        [client("srv-1", measurement(disk_percent=95.0))], NOW)
 
-    probleme = aktuelle_probleme(clients, JETZT)
-
-    assert probleme[0]["schluessel"] == "pc-alt|offline|offline"
+    assert soft[0]["key"] != hard[0]["key"]
 
 
-def test_ton_bei_hard_und_offline():
+def test_key_differs_per_metric():
+    last = measurement(disk_percent=95.5, ram_percent=97.0)
+
+    problems = current_problems([client("srv-1", last)], NOW)
+
+    keys = [problem["key"] for problem in problems]
+    assert len(keys) == len(set(keys))
+
+
+def test_key_for_offline():
+    clients = [client("pc-old", measurement("2026-12-10T03:00:00"))]
+
+    problems = current_problems(clients, NOW)
+
+    assert problems[0]["key"] == "pc-old|offline|offline"
+
+
+def test_sound_for_hard_and_offline():
     clients = [
-        client("a-alt", messung("2026-12-10T03:00:00")),
-        client("c-hard", messung(festplatte_prozent=95.5)),
+        client("a-old", measurement("2026-12-10T03:00:00")),
+        client("c-hard", measurement(disk_percent=95.5)),
     ]
 
-    meldungen = alarm_meldungen(aktuelle_probleme(clients, JETZT))
+    messages = alarm_messages(current_problems(clients, NOW))
 
-    assert [meldung["stufe"] for meldung in meldungen] == [HARD, OFFLINE]
-
-
-def test_kein_ton_bei_soft():
-    clients = [client("b-soft", messung(ram_prozent=88.0))]
-
-    assert alarm_meldungen(aktuelle_probleme(clients, JETZT)) == []
+    assert [message["level"] for message in messages] == [HARD, OFFLINE]
 
 
-def test_alarm_meldung_enthaelt_nur_was_der_browser_braucht():
-    clients = [client("srv-1", messung(festplatte_prozent=95.5))]
+def test_no_sound_for_soft():
+    clients = [client("b-soft", measurement(ram_percent=88.0))]
 
-    meldungen = alarm_meldungen(aktuelle_probleme(clients, JETZT))
+    assert alarm_messages(current_problems(clients, NOW)) == []
 
-    assert meldungen == [{
-        "schluessel": "srv-1|festplatte_prozent|hard",
-        "rechnername": "srv-1",
-        "stufe": HARD,
-        "text": "Festplatte 95,5 % (Hardlimit 90 %)",
+
+def test_alarm_message_contains_only_what_the_browser_needs():
+    clients = [client("srv-1", measurement(disk_percent=95.5))]
+
+    messages = alarm_messages(current_problems(clients, NOW))
+
+    assert messages == [{
+        "key": "srv-1|disk_percent|hard",
+        "hostname": "srv-1",
+        "level": HARD,
+        "text": "Disk 95.5 % (hard limit 90 %)",
     }]
 
 
-# --- Darstellung der Stufen ---
+# --- Appearance of the levels ---
 
-def test_jede_stufe_hat_symbol_und_klasse():
-    for stufe in [OK, SOFT, HARD, OFFLINE, KEINE_DATEN]:
-        assert DARSTELLUNG[stufe]["symbol"] != ""
-        assert DARSTELLUNG[stufe]["klasse"].startswith("stufe-")
-
-
-def test_stufen_sind_auch_ohne_farbe_unterscheidbar():
-    # Farbe allein reicht nicht (Farbsehschwäche): Jede Stufe braucht ein
-    # eigenes Symbol.
-    symbole = [eintrag["symbol"] for eintrag in DARSTELLUNG.values()]
-
-    assert len(symbole) == len(set(symbole))
+def test_every_level_has_symbol_and_class():
+    for level in [OK, SOFT, HARD, OFFLINE, NO_DATA]:
+        assert APPEARANCE[level]["symbol"] != ""
+        assert APPEARANCE[level]["css_class"].startswith("level-")
 
 
-# --- Datenquelle und Uhr wählen ---
+def test_levels_can_be_told_apart_without_colour_too():
+    # Colour alone is not enough (colour blindness): every level needs a
+    # symbol of its own.
+    symbols = [entry["symbol"] for entry in APPEARANCE.values()]
 
-def test_mock_konfiguration_ergibt_mock_datenquelle():
-    quelle = baue_datenquelle(Konfiguration(zwischenspeicher_sekunden=0))
-
-    assert isinstance(quelle, MockDatenquelle)
-
-
-def test_api_konfiguration_ergibt_api_datenquelle():
-    konfiguration = Konfiguration(
-        datenquelle="api", backend_url="http://backend.test:5001",
-        lese_schluessel="lese-schluessel-0123456789",
-        zwischenspeicher_sekunden=0)
-
-    quelle = baue_datenquelle(konfiguration)
-
-    assert isinstance(quelle, ApiDatenquelle)
-    assert quelle.basis_url == "http://backend.test:5001"
-    assert quelle.schluessel == "lese-schluessel-0123456789"
+    assert len(symbols) == len(set(symbols))
 
 
-def test_mit_zwischenspeicher_wird_die_datenquelle_verpackt():
-    quelle = baue_datenquelle(Konfiguration(zwischenspeicher_sekunden=5))
+# --- Choosing data source and clock ---
 
-    assert isinstance(quelle, ZwischenspeicherDatenquelle)
-    assert isinstance(quelle.innere, MockDatenquelle)
-    assert quelle.sekunden == 5
+def test_mock_config_gives_mock_data_source():
+    source = build_data_source(Config(cache_seconds=0))
 
-
-def test_nicht_erreichbares_backend_zeigt_hinweis_mit_503():
-    class WegesBackend:
-        """Datenquelle, deren Backend nicht antwortet."""
-
-        def hole_clients(self):
-            raise BackendFehler("Verbindung verweigert")
-
-    testclient = erstelle_app(WegesBackend(), feste_uhr).test_client()
-
-    seite = testclient.get("/")
-    alarme = testclient.get("/alarme.json")
-
-    assert seite.status_code == 503
-    assert "Backend ist gerade nicht erreichbar" in seite.get_data(as_text=True)
-    assert alarme.status_code == 503
+    assert isinstance(source, MockDataSource)
 
 
-def test_mock_datenquelle_bekommt_feste_uhr():
-    uhr = uhr_fuer(Konfiguration(datenquelle="mock"))
+def test_api_config_gives_api_data_source():
+    config = Config(
+        data_source="api", backend_url="http://backend.test:5001",
+        read_key="read-key-0123456789", cache_seconds=0)
 
-    assert uhr() == MOCK_JETZT
+    source = build_data_source(config)
 
-
-def test_api_datenquelle_bekommt_echte_uhr():
-    uhr = uhr_fuer(Konfiguration(datenquelle="api"))
-
-    # == statt is: datetime.now ist bei jedem Zugriff ein neues Objekt,
-    # das aber dieselbe Methode meint.
-    assert uhr == datetime.now
+    assert isinstance(source, ApiDataSource)
+    assert source.base_url == "http://backend.test:5001"
+    assert source.key == "read-key-0123456789"
 
 
-# --- Die Seite im Browser (über den Test-Client von Flask) ---
+def test_with_cache_the_data_source_is_wrapped():
+    source = build_data_source(Config(cache_seconds=5))
 
-def test_startseite_zeigt_alle_rechnernamen(tmp_path):
-    clients = [mock_client("pc-1", [messung()]), mock_client("srv-1", [])]
-
-    antwort = baue_testclient(tmp_path, clients).get("/")
-
-    assert antwort.status_code == 200
-    tabelle = tabelleninhalt(antwort.get_data(as_text=True))
-    assert "pc-1" in tabelle
-    assert "srv-1" in tabelle
+    assert isinstance(source, CachingDataSource)
+    assert isinstance(source.inner, MockDataSource)
+    assert source.seconds == 5
 
 
-def test_startseite_ohne_clients_zeigt_hinweis(tmp_path):
-    html = baue_testclient(tmp_path, []).get("/").get_data(as_text=True)
+def test_unreachable_backend_shows_hint_with_503():
+    class GoneBackend:
+        """Data source whose backend does not answer."""
 
-    assert "Keine Clients vorhanden." in html
-    assert "Keine Probleme" in html
+        def get_clients(self):
+            raise BackendError("Connection refused")
 
+    test_client = create_app(GoneBackend(), fixed_clock).test_client()
 
-def test_seite_zeigt_problem_mit_grund(tmp_path):
-    clients = [mock_client("srv-1", [messung(festplatte_prozent=95.5)])]
+    page = test_client.get("/")
+    alarms = test_client.get("/alarms.json")
 
-    html = baue_testclient(tmp_path, clients).get("/").get_data(as_text=True)
-
-    assert "Festplatte 95,5 % (Hardlimit 90 %)" in problemliste(html)
-    assert "Keine Probleme" not in html
-    tabelle = tabelleninhalt(html)
-    assert 'class="plakette stufe-hard"' in tabelle
-    assert "hard: Festplatte" in tabelle
+    assert page.status_code == 503
+    assert "backend cannot be reached" in page.get_data(as_text=True)
+    assert alarms.status_code == 503
 
 
-def test_ok_client_ist_nicht_als_hard_markiert(tmp_path):
-    clients = [mock_client("pc-1", [messung()])]
+def test_mock_data_source_gets_a_fixed_clock():
+    clock = clock_for(Config(data_source="mock"))
 
-    html = baue_testclient(tmp_path, clients).get("/").get_data(as_text=True)
-
-    tabelle = tabelleninhalt(html)
-    assert 'class="plakette stufe-ok"' in tabelle
-    assert "stufe-hard" not in tabelle
-    assert "Keine Probleme" in problemliste(html)
+    assert clock() == MOCK_NOW
 
 
-def test_seite_zeigt_fehlende_werte_als_nicht_verfuegbar(tmp_path):
-    clients = [mock_client("pc-1", [messung(temperatur_grad=None)])]
+def test_api_data_source_gets_the_real_clock():
+    clock = clock_for(Config(data_source="api"))
 
-    html = baue_testclient(tmp_path, clients).get("/").get_data(as_text=True)
-
-    assert NICHT_VERFUEGBAR in tabelleninhalt(html)
-
-
-def test_seite_zeigt_genaues_datum_als_tooltip(tmp_path):
-    clients = [mock_client("pc-1", [messung()])]
-
-    html = baue_testclient(tmp_path, clients).get("/").get_data(as_text=True)
-
-    assert 'title="10.12.2026 09:00"' in tabelleninhalt(html)
+    # == instead of is: datetime.now is a new object at every access, but
+    # it means the same method.
+    assert clock == datetime.now
 
 
-def test_rechnername_ist_link_zur_detailseite(tmp_path):
-    clients = [mock_client("pc-1", [messung()])]
+# --- The page in the browser (through the test client of Flask) ---
 
-    html = baue_testclient(tmp_path, clients).get("/").get_data(as_text=True)
+def test_start_page_shows_all_hostnames(tmp_path):
+    clients = [mock_client("pc-1", [measurement()]), mock_client("srv-1", [])]
 
-    # Nur das Linkziel prüfen, nicht jedes Zeichen des Tags: Sonst bricht
-    # der Test schon, wenn jemand eine CSS-Klasse ergänzt.
-    assert 'href="/clients/pc-1"' in tabelleninhalt(html)
+    response = build_test_client(tmp_path, clients).get("/")
 
-
-def test_offline_client_hat_graue_zeile(tmp_path):
-    clients = [mock_client("pc-alt", [messung("2026-12-10T03:00:00")])]
-
-    html = baue_testclient(tmp_path, clients).get("/").get_data(as_text=True)
-
-    assert '<tr class="zeile-stufe-offline">' in tabelleninhalt(html)
-    assert "offline seit 6 Std." in problemliste(html)
+    assert response.status_code == 200
+    table = table_body(response.get_data(as_text=True))
+    assert "pc-1" in table
+    assert "srv-1" in table
 
 
-def test_html_im_rechnernamen_wird_nicht_ausgefuehrt(tmp_path):
+def test_start_page_without_clients_shows_hint(tmp_path):
+    html = build_test_client(tmp_path, []).get("/").get_data(as_text=True)
+
+    assert "No clients yet." in html
+    assert "No problems" in html
+
+
+def test_page_shows_problem_with_reason(tmp_path):
+    clients = [mock_client("srv-1", [measurement(disk_percent=95.5)])]
+
+    html = build_test_client(tmp_path, clients).get("/").get_data(as_text=True)
+
+    assert "Disk 95.5 % (hard limit 90 %)" in problem_list(html)
+    assert "No problems" not in html
+    table = table_body(html)
+    assert 'class="badge level-hard"' in table
+    assert "hard: Disk" in table
+
+
+def test_ok_client_is_not_marked_as_hard(tmp_path):
+    clients = [mock_client("pc-1", [measurement()])]
+
+    html = build_test_client(tmp_path, clients).get("/").get_data(as_text=True)
+
+    table = table_body(html)
+    assert 'class="badge level-ok"' in table
+    assert "level-hard" not in table
+    assert "No problems" in problem_list(html)
+
+
+def test_page_shows_missing_values_as_not_available(tmp_path):
+    clients = [mock_client("pc-1", [measurement(temperature_celsius=None)])]
+
+    html = build_test_client(tmp_path, clients).get("/").get_data(as_text=True)
+
+    assert NOT_AVAILABLE in table_body(html)
+
+
+def test_page_shows_exact_date_as_tooltip(tmp_path):
+    clients = [mock_client("pc-1", [measurement()])]
+
+    html = build_test_client(tmp_path, clients).get("/").get_data(as_text=True)
+
+    assert 'title="2026-12-10 09:00"' in table_body(html)
+
+
+def test_hostname_is_link_to_the_detail_page(tmp_path):
+    clients = [mock_client("pc-1", [measurement()])]
+
+    html = build_test_client(tmp_path, clients).get("/").get_data(as_text=True)
+
+    # Only check the link target, not every character of the tag: otherwise
+    # the test already breaks when someone adds a CSS class.
+    assert 'href="/clients/pc-1"' in table_body(html)
+
+
+def test_offline_client_has_grey_row(tmp_path):
+    clients = [mock_client("pc-old", [measurement("2026-12-10T03:00:00")])]
+
+    html = build_test_client(tmp_path, clients).get("/").get_data(as_text=True)
+
+    assert '<tr class="row-level-offline">' in table_body(html)
+    assert "offline for 6 h" in problem_list(html)
+
+
+def test_html_in_the_hostname_is_not_run(tmp_path):
     clients = [mock_client("<script>alert(1)</script>", [])]
 
-    html = baue_testclient(tmp_path, clients).get("/").get_data(as_text=True)
+    html = build_test_client(tmp_path, clients).get("/").get_data(as_text=True)
 
     assert "<script>alert(1)</script>" not in html
     assert "&lt;script&gt;" in html
 
 
-def test_stylesheet_wird_ausgeliefert(tmp_path):
-    testclient = baue_testclient(tmp_path, [])
+def test_stylesheet_is_delivered(tmp_path):
+    test_client = build_test_client(tmp_path, [])
 
-    antwort = testclient.get("/static/stil.css")
+    response = test_client.get("/static/style.css")
 
-    assert antwort.status_code == 200
-    assert ".stufe-hard" in antwort.get_data(as_text=True)
-    antwort.close()
-
-
-# --- Alarmton: /alarme.json und alarm.js ---
-
-def test_alarme_json_liefert_hard_alarm(tmp_path):
-    clients = [mock_client("srv-1", [messung(festplatte_prozent=95.5)])]
-
-    antwort = baue_testclient(tmp_path, clients).get("/alarme.json")
-
-    assert antwort.status_code == 200
-    assert antwort.mimetype == "application/json"
-    alarme = antwort.get_json()["alarme"]
-    assert [alarm["schluessel"] for alarm in alarme] == [
-        "srv-1|festplatte_prozent|hard"]
+    assert response.status_code == 200
+    assert ".level-hard" in response.get_data(as_text=True)
+    response.close()
 
 
-def test_alarme_json_ohne_probleme_ist_leere_liste(tmp_path):
-    clients = [mock_client("pc-1", [messung()])]
+# --- Alarm sound: /alarms.json and alarm.js ---
 
-    antwort = baue_testclient(tmp_path, clients).get("/alarme.json")
+def test_alarms_json_delivers_hard_alarm(tmp_path):
+    clients = [mock_client("srv-1", [measurement(disk_percent=95.5)])]
 
-    assert antwort.get_json() == {"alarme": []}
+    response = build_test_client(tmp_path, clients).get("/alarms.json")
 
-
-def test_alarme_json_liest_die_daten_bei_jeder_abfrage_neu(tmp_path):
-    # So kommt ein neuer Alarm an: Die Daten ändern sich, während die Seite
-    # offen ist, und die nächste Abfrage liefert ihn mit.
-    testclient = baue_testclient(tmp_path, [mock_client("pc-1", [messung()])])
-    vorher = testclient.get("/alarme.json").get_json()["alarme"]
-    neue_daten = {"clients": [
-        mock_client("pc-1", [messung(festplatte_prozent=95.5)])]}
-    pfad = tmp_path / "mockdaten.json"
-    pfad.write_text(json.dumps(neue_daten), encoding="utf-8")
-
-    nachher = testclient.get("/alarme.json").get_json()["alarme"]
-
-    assert vorher == []
-    assert len(nachher) == 1
+    assert response.status_code == 200
+    assert response.mimetype == "application/json"
+    alarms = response.get_json()["alarms"]
+    assert [alarm["key"] for alarm in alarms] == ["srv-1|disk_percent|hard"]
 
 
-def test_startseite_bindet_alarmskript_und_knopf_ein(tmp_path):
-    html = baue_testclient(tmp_path, []).get("/").get_data(as_text=True)
+def test_alarms_json_without_problems_is_an_empty_list(tmp_path):
+    clients = [mock_client("pc-1", [measurement()])]
+
+    response = build_test_client(tmp_path, clients).get("/alarms.json")
+
+    assert response.get_json() == {"alarms": []}
+
+
+def test_alarms_json_reads_the_data_again_at_every_request(tmp_path):
+    # This is how a new alarm arrives: the data changes while the page is
+    # open, and the next request delivers it.
+    test_client = build_test_client(tmp_path, [mock_client("pc-1", [measurement()])])
+    before = test_client.get("/alarms.json").get_json()["alarms"]
+    new_data = {"clients": [
+        mock_client("pc-1", [measurement(disk_percent=95.5)])]}
+    path = tmp_path / "mock_data.json"
+    path.write_text(json.dumps(new_data), encoding="utf-8")
+
+    after = test_client.get("/alarms.json").get_json()["alarms"]
+
+    assert before == []
+    assert len(after) == 1
+
+
+def test_start_page_includes_alarm_script_and_button(tmp_path):
+    html = build_test_client(tmp_path, []).get("/").get_data(as_text=True)
 
     assert "/static/alarm.js" in html
-    assert 'id="ton-knopf"' in html
-    assert 'data-adresse="/alarme.json"' in html
+    assert 'id="sound-button"' in html
+    assert 'data-url="/alarms.json"' in html
 
 
-def test_alarmskript_wird_ausgeliefert(tmp_path):
-    testclient = baue_testclient(tmp_path, [])
+def test_alarm_script_is_delivered(tmp_path):
+    test_client = build_test_client(tmp_path, [])
 
-    antwort = testclient.get("/static/alarm.js")
+    response = test_client.get("/static/alarm.js")
 
-    assert antwort.status_code == 200
-    assert "function spieleTon" in antwort.get_data(as_text=True)
-    antwort.close()
+    assert response.status_code == 200
+    assert "function playSound" in response.get_data(as_text=True)
+    response.close()
 
 
-# --- Testalarm zum Vorführen ---
+# --- Test alarm for demonstrations ---
 
-class AndereDatenquelle:
-    """Attrappe für eine Datenquelle ohne Mock-Daten, z. B. später die API."""
+class OtherDataSource:
+    """Fake for a data source without mock data, e.g. the API."""
 
-    def hole_clients(self):
-        """Gibt keine Clients zurück, mehr braucht der Test nicht."""
+    def get_clients(self):
+        """Returns no clients, the test does not need more."""
         return []
 
 
-def baue_testclient_ohne_mock():
-    """Gibt den Test-Client einer App zurück, die keine Mock-Daten nutzt."""
-    app = erstelle_app(AndereDatenquelle(), feste_uhr)
+def build_test_client_without_mock():
+    """Returns the test client of an app that does not use mock data."""
+    app = create_app(OtherDataSource(), fixed_clock)
     return app.test_client()
 
 
-def test_baue_testalarm():
-    assert baue_testalarm(3) == {
-        "schluessel": "demo-pc|testalarm|3",
-        "rechnername": "demo-pc",
-        "stufe": HARD,
-        "text": "Testalarm Nr. 3 (nur zur Vorführung)",
+def test_build_test_alarm():
+    assert build_test_alarm(3) == {
+        "key": "demo-pc|test-alarm|3",
+        "hostname": "demo-pc",
+        "level": HARD,
+        "text": "Test alarm no. 3 (demo only)",
     }
 
 
-def test_testalarm_laesst_sich_ausdruecklich_abschalten(tmp_path):
-    # main() schaltet den Testalarm über die Konfiguration, nicht über die
-    # Klasse der Datenquelle. Die ist im Betrieb ja verpackt.
-    app = erstelle_app(MockDatenquelle(), feste_uhr, mit_testalarm=False)
+def test_test_alarm_can_be_switched_off_explicitly(tmp_path):
+    # main() switches the test alarm through the configuration, not through
+    # the class of the data source. In production that is wrapped anyway.
+    app = create_app(MockDataSource(), fixed_clock, with_test_alarm=False)
 
-    antwort = app.test_client().post("/demo/testalarm")
+    response = app.test_client().post("/demo/test-alarm")
 
-    assert antwort.status_code == 404
-
-
-def test_testalarm_kommt_bei_alarme_json_mit(tmp_path):
-    testclient = baue_testclient(tmp_path, [mock_client("pc-1", [messung()])])
-
-    antwort = testclient.post("/demo/testalarm")
-
-    assert antwort.status_code == 201
-    alarme = testclient.get("/alarme.json").get_json()["alarme"]
-    assert [alarm["schluessel"] for alarm in alarme] == [
-        "demo-pc|testalarm|1"]
+    assert response.status_code == 404
 
 
-def test_jeder_testalarm_hat_einen_neuen_schluessel(tmp_path):
-    # Sonst würde nur der erste Klick piepen.
-    testclient = baue_testclient(tmp_path, [])
+def test_test_alarm_comes_along_with_alarms_json(tmp_path):
+    test_client = build_test_client(tmp_path, [mock_client("pc-1", [measurement()])])
 
-    testclient.post("/demo/testalarm")
-    testclient.post("/demo/testalarm")
+    response = test_client.post("/demo/test-alarm")
 
-    alarme = testclient.get("/alarme.json").get_json()["alarme"]
-    assert [alarm["schluessel"] for alarm in alarme] == [
-        "demo-pc|testalarm|1", "demo-pc|testalarm|2"]
+    assert response.status_code == 201
+    alarms = test_client.get("/alarms.json").get_json()["alarms"]
+    assert [alarm["key"] for alarm in alarms] == ["demo-pc|test-alarm|1"]
 
 
-def test_testalarm_kommt_nach_echten_alarmen(tmp_path):
-    clients = [mock_client("srv-1", [messung(festplatte_prozent=95.5)])]
-    testclient = baue_testclient(tmp_path, clients)
+def test_every_test_alarm_has_a_new_key(tmp_path):
+    # Otherwise only the first click would beep.
+    test_client = build_test_client(tmp_path, [])
 
-    testclient.post("/demo/testalarm")
+    test_client.post("/demo/test-alarm")
+    test_client.post("/demo/test-alarm")
 
-    alarme = testclient.get("/alarme.json").get_json()["alarme"]
-    assert [alarm["rechnername"] for alarm in alarme] == ["srv-1", "demo-pc"]
-
-
-def test_testalarm_nicht_per_get(tmp_path):
-    # GET darf nichts verändern. 405 heißt: Methode nicht erlaubt.
-    testclient = baue_testclient(tmp_path, [])
-
-    antwort = testclient.get("/demo/testalarm")
-
-    assert antwort.status_code == 405
-    assert testclient.get("/alarme.json").get_json() == {"alarme": []}
+    alarms = test_client.get("/alarms.json").get_json()["alarms"]
+    assert [alarm["key"] for alarm in alarms] == [
+        "demo-pc|test-alarm|1", "demo-pc|test-alarm|2"]
 
 
-def test_startseite_mit_mock_zeigt_testalarm_knopf(tmp_path):
-    html = baue_testclient(tmp_path, []).get("/").get_data(as_text=True)
+def test_test_alarm_comes_after_real_alarms(tmp_path):
+    clients = [mock_client("srv-1", [measurement(disk_percent=95.5)])]
+    test_client = build_test_client(tmp_path, clients)
 
-    assert 'id="testalarm-knopf"' in html
-    assert 'data-adresse="/demo/testalarm"' in html
+    test_client.post("/demo/test-alarm")
 
-
-def test_ohne_mock_daten_kein_testalarm_knopf():
-    html = baue_testclient_ohne_mock().get("/").get_data(as_text=True)
-
-    assert 'id="testalarm-knopf"' not in html
-    # Der Ton-Knopf bleibt: Echte Alarme sollen weiter piepen.
-    assert 'id="ton-knopf"' in html
+    alarms = test_client.get("/alarms.json").get_json()["alarms"]
+    assert [alarm["hostname"] for alarm in alarms] == ["srv-1", "demo-pc"]
 
 
-def test_ohne_mock_daten_gibt_es_die_testalarm_adresse_nicht():
-    testclient = baue_testclient_ohne_mock()
+def test_test_alarm_not_by_get(tmp_path):
+    # GET must not change anything. 405 means: method not allowed.
+    test_client = build_test_client(tmp_path, [])
 
-    antwort = testclient.post("/demo/testalarm")
+    response = test_client.get("/demo/test-alarm")
 
-    assert antwort.status_code == 404
-    assert testclient.get("/alarme.json").get_json() == {"alarme": []}
+    assert response.status_code == 405
+    assert test_client.get("/alarms.json").get_json() == {"alarms": []}
 
 
-def test_startseite_mit_mitgelieferten_mockdaten():
-    app = erstelle_app(MockDatenquelle(), feste_uhr)
+def test_start_page_with_mock_shows_test_alarm_button(tmp_path):
+    html = build_test_client(tmp_path, []).get("/").get_data(as_text=True)
+
+    assert 'id="test-alarm-button"' in html
+    assert 'data-url="/demo/test-alarm"' in html
+
+
+def test_without_mock_data_no_test_alarm_button():
+    html = build_test_client_without_mock().get("/").get_data(as_text=True)
+
+    assert 'id="test-alarm-button"' not in html
+    # The sound button stays: real alarms should still beep.
+    assert 'id="sound-button"' in html
+
+
+def test_without_mock_data_the_test_alarm_address_does_not_exist():
+    test_client = build_test_client_without_mock()
+
+    response = test_client.post("/demo/test-alarm")
+
+    assert response.status_code == 404
+    assert test_client.get("/alarms.json").get_json() == {"alarms": []}
+
+
+def test_start_page_with_the_included_mock_data():
+    app = create_app(MockDataSource(), fixed_clock)
 
     html = app.test_client().get("/").get_data(as_text=True)
 
-    tabelle = tabelleninhalt(html)
-    for eintrag in MockDatenquelle().hole_clients():
-        assert eintrag["rechnername"] in tabelle
+    table = table_body(html)
+    for entry in MockDataSource().get_clients():
+        assert entry["hostname"] in table

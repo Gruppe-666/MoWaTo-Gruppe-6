@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  {# Without this line, phones show the page tiny and zoomed out. #}
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {# The browser adapts form elements and scroll bars to light/dark. #}
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}{% endblock %} – MoWaTo</title>
+  {#
+    url_for('static', ...) builds the path to a file in the folder static/.
+    That way the path is right even if the page runs under another
+    address, e.g. in the cluster.
+  #}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {#
+    defer: the browser loads the script on the side and only runs it once
+    the whole page is there. Otherwise the button the script looks for
+    would not exist yet.
+  #}
+  <script src="{{ url_for('static', filename='alarm.js') }}" defer></script>
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  {#
+    Base template: the frame (header, hint for a new alarm) is only here.
+    Every page starts with {% extends "base.html" %} and only fills the
+    blocks ({% block ... %}). If you change the header, you change it for
+    all pages at once.
+
+    Jinja2 escapes values in {{ ... }} automatically: if a hostname contains
+    e.g. <script>, it is shown as text and not run.
+  #}
+  <a class="skip-link" href="#content">Skip to content</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="{{ url_for('overview') }}">
+        <span class="brand-mark" aria-hidden="true">◉</span>
+        MoWaTo <span class="brand-suffix">Monitoring</span>
+      </a>
+      <p class="as-of">As of: <time>{{ as_of }}</time></p>
+      {#
+        Buttons for the alarm sound. They are hidden at first and only shown
+        by alarm.js. Without JavaScript a button would stay that does nothing.
+        data-...: values for alarm.js.
+        aria-pressed: tells screen readers whether the button is "on".
+      #}
+      <div class="header-buttons">
+        <button type="button" id="sound-button" class="button button-header" hidden
+                aria-pressed="false"
+                data-url="{{ url_for('alarms') }}"
+                data-seconds="{{ poll_seconds }}">🔕 Sound off</button>
+        {# Test alarm for demonstrations, only with mock data. #}
+        {% if with_test_alarm %}
+        <button type="button" id="test-alarm-button" class="button button-header" hidden
+                data-url="{{ url_for('test_alarm') }}">🧪 Test alarm</button>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  {#
+    Hint when a new alarm comes in. alarm.js fills in the text and shows it.
+    role="alert": screen readers read it out at once.
+  #}
+  <div id="new-alarms" class="new-alarms" role="alert" hidden>
+    <strong>New alarm:</strong>
+    <span id="new-alarms-text"></span>
+    <a href="">Reload page</a>
+  </div>
+
+  <main id="content">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    MoWaTo – monitoring project of group 6
+    {% if with_test_alarm %}· <strong>Mock data</strong> (made-up values){% endif %}
+  </footer>
+</body>
+</html>

@@ -1,170 +1,168 @@
 # Tests
 
-Tests sind kleine Programme, die prüfen, ob unser Code das tut, was er soll.
-Sie laufen bei jedem Push automatisch auf GitHub (CI). Ist ein Test rot, wird
-nicht gemergt.
+Tests are small programs that check whether our code does what it should.
+They run automatically on GitHub at every push (CI). If a test is red, nothing
+is merged.
 
-## Tests ausführen
+## Running tests
 
 ```bash
-python -m pytest            # alle Tests
-python -m pytest -v         # mit Namen jedes einzelnen Tests
-python -m pytest tests/test_alarm.py                 # nur eine Datei
-python -m pytest -k hardlimit                        # nur Tests mit "hardlimit" im Namen
+python -m pytest            # all tests
+python -m pytest -v         # with the name of every single test
+python -m pytest tests/test_alarm.py                 # only one file
+python -m pytest -k hard_limit                       # only tests with "hard_limit" in the name
 ```
 
-## Wo Tests liegen
+## Where tests live
 
 ```text
 tests/
-├── conftest.py              Beispiel-Messwerte für die Client-Tests (Fixture)
+├── conftest.py              Sample measurements for the client tests (fixture)
 ├── test_agent.py
 ├── test_alarm.py
-├── test_ausgabe.py
 ├── test_autostart.py
-├── test_client_konfiguration.py   Name: siehe Ausnahme unten
-├── test_client_pruefung.py        Name: siehe Ausnahme unten
-├── test_integration.py      Integrationstests: Agent sendet an echtes Backend
-├── test_messung.py
-├── test_nachricht.py
-├── test_pfade.py
-├── test_qs_grenzwerte.py
-├── test_speicher.py
-├── test_temperatur.py
-├── test_versand.py
-├── backend/                 Tests für src/backend/ (Prüfung, Endpunkte, Datenbank)
-└── frontend/                Tests für src/frontend/ (Datenquelle, Status)
+├── test_checks.py
+├── test_client_config.py    Name: see the exception below
+├── test_delivery.py
+├── test_integration.py      Integration tests: agent sends to the real backend
+├── test_measurement.py
+├── test_message.py
+├── test_output.py
+├── test_paths.py
+├── test_qs_limits.py
+├── test_storage.py
+├── test_temperature.py
+├── backend/                 Tests for src/backend/ (validation, endpoints, database)
+└── frontend/                Tests for src/frontend/ (app, data source, status)
 ```
 
-Regel: Zu `modulname.py` gehört `tests/test_modulname.py`. Testfunktionen
-beginnen mit `test_`, sonst findet pytest sie nicht.
+Rule: `module_name.py` belongs to `tests/test_module_name.py`. Test functions
+start with `test_`, otherwise pytest does not find them.
 
-Ausnahme: Jeder Dateiname einer Testdatei darf nur **einmal** vorkommen. Die
-Testordner haben keine `__init__.py`, darum kennt pytest eine Testdatei nur
-unter ihrem Namen. Zwei Dateien `test_app.py` (Frontend und Backend) ergeben
-den Fehler `import file mismatch`. Deshalb heißt der Test zu
-`src/backend/app.py` `tests/backend/test_backend_app.py`, und die Tests zu
-`src/client/konfiguration.py` und `src/client/pruefung.py` heißen
-`test_client_konfiguration.py` und `test_client_pruefung.py`.
+Exception: every file name of a test file may appear only **once**. The test
+folders have no `__init__.py`, so pytest knows a test file only by its name.
+Two files `test_app.py` (frontend and backend) give the error
+`import file mismatch`. That is why the test for `src/backend/app.py` is
+called `tests/backend/test_backend_app.py`, the test for
+`src/client/config.py` is called `test_client_config.py` and the test for
+`src/frontend/config.py` is called `test_frontend_config.py`.
 
-## Unit-Tests und Integrationstests
+## Unit tests and integration tests
 
-| | Unit-Test | Integrationstest |
+| | Unit test | Integration test |
 |---|---|---|
-| Prüft | eine einzelne Funktion | mehrere Module im Zusammenspiel |
-| Beispiel | `pruefe_wert(85, 80, 95) == SOFT` | `agent.main(["lauf", ...])` misst wirklich → echtes Backend nimmt die Messung an |
-| Ersetzt durch Attrappen | alles, was die Funktion nicht selbst ist | nur die Ränder: Datenbank des Backends und Temperatursensor |
-| Datei | `test_alarm.py`, `test_messung.py` | `test_integration.py` |
+| Checks | a single function | several modules working together |
+| Example | `check_value(85, 80, 95) == SOFT` | `agent.main(["run", ...])` really measures → the real backend accepts the measurement |
+| Replaced by fakes | everything that is not the function itself | only the edges: the backend's database and the temperature sensor |
+| File | `test_alarm.py`, `test_measurement.py` | `test_integration.py` |
 
-Unit-Tests finden schnell, *welche* Funktion kaputt ist. Integrationstests
-finden Fehler, die erst entstehen, wenn Teile zusammengesteckt werden, z. B.
-ein Feld, das der Agent anders schreibt, als das Backend es erwartet.
+Unit tests quickly find *which* function is broken. Integration tests find
+errors that only appear when parts are put together, e.g. a field that the
+agent writes differently from what the backend expects.
 
-Im Integrationstest läuft die echte Funktion `sende_email`. Nur der Mailserver
-ist durch die Klasse `FalscherSmtpServer` ersetzt: Sie verschickt nichts,
-merkt sich aber jede Mail, damit der Test Empfänger und Betreff prüfen kann.
-Einen echten lokalen SMTP-Server nutzen wir hier nicht, weil das eine neue
-Abhängigkeit und einen offenen Netzwerk-Port bräuchte. Von Hand geht das mit
-`experimente/mailtest.py` (siehe [Bestandsaufnahme](Bestandsaufnahme.md)).
+In the integration test the real function `send_email` runs. Only the mail
+server is replaced by the class `FakeSmtpServer`: it sends nothing, but
+remembers every mail, so that the test can check recipient and subject. We do
+not use a real local SMTP server here, because that would need a new
+dependency and an open network port. By hand, this works with
+`experiments/mailtest.py` (see [Inventory](Inventory.md)).
 
-In der CI laufen beide Arten als eigene Schritte. So sieht man auf GitHub
-sofort, ob Unit- oder Integrationstests rot sind:
+In the CI both kinds run as separate steps. That way GitHub shows at once
+whether unit or integration tests are red:
 
 ```bash
-python -m pytest --ignore=tests/test_integration.py   # nur Unit-Tests
-python -m pytest tests/test_integration.py            # nur Integrationstests
+python -m pytest --ignore=tests/test_integration.py   # only unit tests
+python -m pytest tests/test_integration.py            # only integration tests
 ```
 
-## Datenbanktests
+## Database tests
 
-`tests/backend/test_datenbank.py` prüft `src/backend/datenbank.py` gegen eine
-echte PostgreSQL-Datenbank. Die Tests laufen nur, wenn die Umgebungsvariable
-`MOWATO_TEST_DATENBANK_URL` gesetzt ist, sonst überspringt pytest sie (`s` in
-der Ausgabe). In der Linux-CI startet GitHub dafür eine leere Datenbank, unter
-Windows werden sie übersprungen.
+`tests/backend/test_database.py` checks `src/backend/database.py` against a
+real PostgreSQL database. The tests only run if the environment variable
+`MOWATO_TEST_DATABASE_URL` is set, otherwise pytest skips them (`s` in the
+output). In the Linux CI, GitHub starts an empty database for them; on
+Windows they are skipped.
 
-**Achtung:** Die Tests löschen vor jedem Test die Tabellen. Nur eine leere
-Test-Datenbank angeben, nie eine mit echten Daten.
+**Careful:** the tests delete the tables before every test. Only give an
+empty test database, never one with real data.
 
-Lokal geht das mit [Docker](https://docs.docker.com/get-started/):
+Locally this works with [Docker](https://docs.docker.com/get-started/):
 
 ```bash
-# Test-Datenbank starten (läuft im Hintergrund)
-docker run -d --rm --name mowato-test-db -e POSTGRES_USER=mowato -e POSTGRES_PASSWORD=nur-zum-testen -e POSTGRES_DB=mowato_test -p 127.0.0.1:55432:5432 postgres:17
+# Start the test database (runs in the background)
+docker run -d --rm --name mowato-test-db -e POSTGRES_USER=mowato -e POSTGRES_PASSWORD=only-for-tests -e POSTGRES_DB=mowato_test -p 127.0.0.1:55432:5432 postgres:17
 
 # Linux
-export MOWATO_TEST_DATENBANK_URL=postgresql://mowato:nur-zum-testen@127.0.0.1:55432/mowato_test
+export MOWATO_TEST_DATABASE_URL=postgresql://mowato:only-for-tests@127.0.0.1:55432/mowato_test
 # Windows (PowerShell)
-$env:MOWATO_TEST_DATENBANK_URL = "postgresql://mowato:nur-zum-testen@127.0.0.1:55432/mowato_test"
+$env:MOWATO_TEST_DATABASE_URL = "postgresql://mowato:only-for-tests@127.0.0.1:55432/mowato_test"
 
 python -m pytest tests/backend
 
-# Test-Datenbank stoppen (--rm löscht sie dabei)
+# Stop the test database (--rm deletes it at the same time)
 docker stop mowato-test-db
 ```
 
-Das Passwort `nur-zum-testen` ist Absicht: Die Datenbank ist nur von diesem
-Rechner aus erreichbar und wird beim Stoppen gelöscht. Für echte Datenbanken
-gilt das nicht.
+The password `only-for-tests` is on purpose: the database can only be reached
+from this computer and is deleted when it stops. This does not hold for real
+databases.
 
-Alle anderen Backend-Tests brauchen keine Datenbank. Dort bekommt die App mit
-`erstelle_app(speicher)` einen `FalscherSpeicher`, der alles in einer Liste
-hält. Das ist dasselbe Muster wie `mail_sender` in `alarm.py`.
+All other backend tests need no database. There the app gets a `FakeStorage`
+through `create_app(storage, config)`, which keeps everything in a list. This
+is the same pattern as `mail_sender` in `alarm.py`.
 
-## Aufbau eines Tests
+## Structure of a test
 
-Jeder Test folgt dem Muster **Vorbereiten – Ausführen – Prüfen**:
+Every test follows the pattern **Arrange – Act – Assert**:
 
 ```python
-def test_wert_zwischen_soft_und_hardlimit_ist_soft():
-    # Vorbereiten: hier nicht nötig, die Werte stehen direkt im Aufruf
-    # Ausführen
-    ergebnis = pruefe_wert(85, 80, 95)
-    # Prüfen
-    assert ergebnis == SOFT
+def test_value_between_soft_and_hard_limit_is_soft():
+    # Arrange: not needed here, the values are in the call itself
+    # Act
+    result = check_value(85, 80, 95)
+    # Assert
+    assert result == SOFT
 ```
 
-Der Testname beschreibt das erwartete Verhalten als Satz. Wenn der Test
-fehlschlägt, weiß man so sofort, was kaputt ist.
+The test name describes the expected behaviour as a sentence. When the test
+fails, you know at once what is broken.
 
-## Was testen?
+## What to test?
 
-Für jede Funktion mindestens:
+For every function at least:
 
-- den **Normalfall** (typischer Wert),
-- die **Grenzfälle** (Wert genau auf dem Limit, 0, leere Liste),
-- den **Fehlerfall** (ungültige Eingabe, z. B. Softlimit > Hardlimit).
+- the **normal case** (typical value),
+- the **edge cases** (value exactly on the limit, 0, empty list),
+- the **error case** (invalid input, e.g. soft limit > hard limit).
 
-Gutes Vorbild ist `tests/test_alarm.py`.
+A good model is `tests/test_alarm.py`.
 
-## Werkzeuge aus pytest, die wir schon nutzen
+## pytest tools we already use
 
-| Werkzeug | Wofür | Beispiel im Projekt |
+| Tool | What for | Example in the project |
 |---|---|---|
-| `pytest.raises` | Prüfen, dass ein Fehler geworfen wird | `test_softlimit_groesser_hardlimit_ist_fehler` |
-| `tmp_path` | Temporärer Ordner, z. B. für Logdateien. Wird danach gelöscht. | `test_softlimit_schreibt_log_aber_keine_mail` |
-| `monkeypatch` | Eine Funktion im Test durch eine Attrappe ersetzen, z. B. `psutil.disk_usage` | `test_plattenplatz_ueber_hardlimit_loest_log_und_mail_aus` |
-| `capsys` | Prüfen, was mit `print` ausgegeben wurde | `test_plattenplatz_ermitteln_defaults_to_c_drive` |
+| `pytest.raises` | Check that an error is raised | `test_soft_limit_above_hard_limit_is_an_error` |
+| `tmp_path` | Temporary folder, e.g. for log files. Deleted afterwards. | `test_soft_limit_writes_log_but_no_mail` |
+| `monkeypatch` | Replace a function by a fake in the test, e.g. `psutil.disk_usage` | `test_disks_without_snap_without_errors_and_without_duplicates` |
+| `capsys` | Check what was printed with `print` | `test_command_config_creates_file` |
 
-## Warum Attrappen (Mocks)?
+## Why fakes (mocks)?
 
-Echte Messwerte ändern sich ständig: Die Festplatte ist mal zu 40 %, mal zu
-95 % voll. Ein Test muss aber immer gleich ausgehen. Deshalb ersetzen wir
-`psutil` im Test durch eine Attrappe, die einen festen Wert liefert.
+Real measurements change all the time: the disk is 40 % full once, 95 % the
+next time. But a test must always end the same way. That is why we replace
+`psutil` in the test with a fake that returns a fixed value.
 
-Genauso beim Mailversand: Tests sollen keine echten Mails verschicken. Darum
-hat `alarm_pruefen` den Parameter `mail_sender`, dem der Test eine eigene
-Funktion übergibt.
+The same goes for sending mail: tests should not send real mails. That is why
+`check_alarm` has the parameter `mail_sender`, to which the test passes its
+own function.
 
-**Merksatz:** Wenn sich eine Funktion schwer testen lässt, ist das oft ein
-Hinweis, dass sie zu viel auf einmal macht oder Werte fest eingebaut hat.
+**Rule of thumb:** if a function is hard to test, that is often a sign that it
+does too much at once or has values built in.
 
-## Checkliste für neue Tests
+## Checklist for new tests
 
-- [ ] Testdatei heißt `test_<modul>.py` und liegt in `tests/`.
-- [ ] Testname beschreibt das Verhalten.
-- [ ] Normalfall, Grenzfall und Fehlerfall abgedeckt.
-- [ ] Keine echten Dateien außerhalb von `tmp_path`, keine echten Mails, kein
-      Netzwerk.
-- [ ] Der Test schlägt fehl, wenn man den Code absichtlich kaputt macht.
-      (Einmal ausprobieren!)
+- [ ] The test file is called `test_<module>.py` and is in `tests/`.
+- [ ] The test name describes the behaviour.
+- [ ] Normal case, edge case and error case covered.
+- [ ] No real files outside of `tmp_path`, no real mails, no network.
+- [ ] The test fails when you break the code on purpose. (Try it once!)

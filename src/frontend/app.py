@@ -1,17 +1,17 @@
-"""Modul app: die Web-Anwendung des Frontends (Flask).
+"""Module app: the web application of the frontend (Flask).
 
-Dieses Modul verbindet Datenquelle, Aufbereitung (anzeige.py) und
-HTML-Vorlagen. Es holt die Daten nie selbst, sondern fragt immer die
-Datenquelle. Gerechnet und formatiert wird in anzeige.py, die Vorlagen zeigen
-die fertigen Texte nur an. Siehe docs/Frontend-Plan.md.
+This module connects data source, preparation (display.py) and HTML
+templates. It never fetches the data itself, but always asks the data
+source. Calculating and formatting happens in display.py, the templates only
+show the finished texts. See docs/Frontend-Plan.md.
 
-Starten (aus dem Hauptverzeichnis des Repositorys):
+Start (from the main folder of the repository):
 
     python -m src.frontend.app
 
-Danach im Browser http://127.0.0.1:5000 öffnen. Ohne weitere Einstellungen
-zeigt das Frontend Mock-Daten. Echte Daten: MOWATO_DATENQUELLE=api,
-siehe docs/Frontend-Plan.md#konfiguration.
+Then open http://127.0.0.1:5000 in the browser. Without further settings the
+frontend shows mock data. Real data: MOWATO_DATA_SOURCE=api, see
+docs/Frontend-Plan.md#configuration.
 """
 
 import logging
@@ -22,268 +22,264 @@ import waitress
 from flask import Flask, abort, jsonify, render_template, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from src.frontend.anzeige import (
-    ABFRAGE_SEKUNDEN,
-    ANZEIGE,
-    DARSTELLUNG,
-    aktuelle_probleme,
-    alarm_meldungen,
-    baue_detail,
-    baue_kacheln,
-    baue_testalarm,
-    baue_uebersicht,
-    finde_client,
-    zusammenfassung,
+from src.frontend.config import MOCK, load_config
+from src.frontend.datasource import (
+    ApiDataSource,
+    AuthError,
+    BackendError,
+    CachingDataSource,
+    MockDataSource,
 )
-from src.frontend.datenquelle import (
-    AnmeldungFehler,
-    ApiDatenquelle,
-    BackendFehler,
-    MockDatenquelle,
-    ZwischenspeicherDatenquelle,
+from src.frontend.display import (
+    APPEARANCE,
+    METRICS,
+    POLL_SECONDS,
+    alarm_messages,
+    build_detail,
+    build_overview,
+    build_test_alarm,
+    build_tiles,
+    current_problems,
+    find_client,
+    summary,
 )
-from src.frontend.konfiguration import MOCK, lade_konfiguration
-from src.frontend.status import OFFLINE_NACH
+from src.frontend.status import OFFLINE_AFTER
 
-# Ein eigener Logger für das Frontend. Im Cluster landen die Meldungen im
-# Log des Pods (kubectl logs).
+# A logger of its own for the frontend. In the cluster the messages end up
+# in the log of the pod (kubectl logs).
 logger = logging.getLogger("mowato.frontend")
 
-# Die Mock-Daten haben feste Zeitpunkte (10.12.2026, neueste um 09:00 Uhr).
-# Würde die Seite mit der echten Uhrzeit rechnen, wären alle Clients
-# "offline". Darum rechnet sie im Mock-Betrieb mit dieser festen Zeit.
-MOCK_JETZT = datetime(2026, 12, 10, 9, 5, 0)
+# The mock data has fixed timestamps (2026-12-10, newest at 09:00). If the
+# page calculated with the real time, all clients would be "offline". So in
+# mock mode it calculates with this fixed time.
+MOCK_NOW = datetime(2026, 12, 10, 9, 5, 0)
 
-# Sicherheits-Header, die bei jeder Antwort mitgeschickt werden. Sie sagen
-# dem Browser, was er auf unserer Seite nicht tun soll.
-SICHERHEITS_HEADER = {
-    # Content-Security-Policy (CSP): Skripte nur von unserer eigenen Adresse.
-    # Selbst wenn jemand es schafft, <script> in einen Rechnernamen zu
-    # schmuggeln und Jinja2 das übersieht, führt der Browser es nicht aus.
-    # 'unsafe-inline' bei style-src erlaubt style="width: 72%" an den Balken.
+# Security headers that are sent with every response. They tell the browser
+# what it must not do on our page.
+SECURITY_HEADERS = {
+    # Content-Security-Policy (CSP): scripts only from our own address.
+    # Even if someone manages to smuggle <script> into a hostname and Jinja2
+    # misses it, the browser does not run it.
+    # 'unsafe-inline' in style-src allows style="width: 72%" on the bars.
     "Content-Security-Policy": (
         "default-src 'self'; script-src 'self'; "
         "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
         "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"),
-    # Den Inhaltstyp nicht raten, sondern dem Server glauben.
+    # Do not guess the content type, believe the server.
     "X-Content-Type-Options": "nosniff",
-    # Anderen Seiten beim Klick auf einen Link nicht verraten, woher man kommt.
+    # Do not tell other sites where you came from when clicking a link.
     "Referrer-Policy": "same-origin",
 }
 
 
-def mock_uhr():
-    """Gibt immer dieselbe Zeit zurück, passend zu den Mock-Daten."""
-    return MOCK_JETZT
+def mock_clock():
+    """Always returns the same time, matching the mock data."""
+    return MOCK_NOW
 
 
-def baue_datenquelle(konfiguration):
-    """Baut die Datenquelle, die zur Konfiguration passt."""
-    if konfiguration.datenquelle == MOCK:
-        quelle = MockDatenquelle()
+def build_data_source(config):
+    """Builds the data source that matches the configuration."""
+    if config.data_source == MOCK:
+        source = MockDataSource()
     else:
-        quelle = ApiDatenquelle(konfiguration.backend_url,
-                                konfiguration.lese_schluessel)
-    if konfiguration.zwischenspeicher_sekunden > 0:
-        # Um die eigentliche Datenquelle herum: siehe
-        # ZwischenspeicherDatenquelle in datenquelle.py.
-        quelle = ZwischenspeicherDatenquelle(
-            quelle, konfiguration.zwischenspeicher_sekunden)
-    return quelle
+        source = ApiDataSource(config.backend_url, config.read_key)
+    if config.cache_seconds > 0:
+        # Around the actual data source: see CachingDataSource in
+        # datasource.py.
+        source = CachingDataSource(source, config.cache_seconds)
+    return source
 
 
-def uhr_fuer(konfiguration):
-    """Gibt die passende Uhr zurück: feste Zeit für Mock-Daten, sonst die echte."""
-    if konfiguration.datenquelle == MOCK:
-        return mock_uhr
-    # Achtung: datetime.now ohne Klammern. Wir geben die Funktion selbst
-    # zurück, nicht die Uhrzeit von jetzt. Aufgerufen wird sie erst später.
+def clock_for(config):
+    """Returns the right clock: a fixed time for mock data, otherwise the real one."""
+    if config.data_source == MOCK:
+        return mock_clock
+    # Careful: datetime.now without brackets. We return the function itself,
+    # not the current time. It is only called later.
     return datetime.now
 
 
-def setze_sicherheits_header(antwort):
-    """Hängt die Sicherheits-Header an eine Antwort und gibt sie zurück."""
-    for name, wert in SICHERHEITS_HEADER.items():
-        # setdefault: Hat eine Antwort den Header schon, bleibt ihr Wert.
-        antwort.headers.setdefault(name, wert)
-    return antwort
+def set_security_headers(response):
+    """Adds the security headers to a response and returns it."""
+    for name, value in SECURITY_HEADERS.items():
+        # setdefault: if a response already has the header, its value stays.
+        response.headers.setdefault(name, value)
+    return response
 
 
-def registriere_fehlerseiten(app):
-    """Sorgt dafür, dass Fehler als verständliche Seite angezeigt werden."""
+def register_error_pages(app):
+    """Makes sure that errors are shown as an understandable page."""
 
-    def fehlerseite(titel, text, statuscode):
-        """Zeigt die Fehlerseite an, bei /alarme.json stattdessen JSON."""
-        # alarm.js erwartet JSON. Eine HTML-Seite könnte es nicht lesen.
-        if request.path == "/alarme.json":
-            return jsonify({"fehler": [text]}), statuscode
-        return render_template("fehler.html", titel=titel, text=text,
-                               statuscode=statuscode), statuscode
+    def error_page(title, text, status_code):
+        """Shows the error page, for /alarms.json JSON instead."""
+        # alarm.js expects JSON. It could not read an HTML page.
+        if request.path == "/alarms.json":
+            return jsonify({"errors": [text]}), status_code
+        return render_template("error.html", title=title, text=text,
+                               status_code=status_code), status_code
 
-    # Die Reihenfolge der Prüfung macht Flask selbst: Es nimmt den Handler
-    # der genauesten Klasse. AnmeldungFehler ist genauer als BackendFehler.
-    @app.errorhandler(AnmeldungFehler)
-    def anmeldung_fehler(fehler):
-        """Das Backend lehnt den Schlüssel ab: ein Fehler in der Einrichtung."""
-        logger.error("Anmeldung beim Backend abgelehnt: %s", fehler)
-        # 502 "Bad Gateway": Das Frontend arbeitet richtig, aber der Dienst
-        # dahinter hat uns abgewiesen. Den Schlüssel zeigen wir nie an.
-        return fehlerseite(
-            "Anmeldung beim Backend fehlgeschlagen",
-            "Das Backend lehnt den Lese-Schlüssel des Frontends ab. "
-            "Bitte die Einrichtung prüfen (MOWATO_LESE_SCHLUESSEL).", 502)
+    # Flask chooses the order itself: it takes the handler of the most
+    # specific class. AuthError is more specific than BackendError.
+    @app.errorhandler(AuthError)
+    def auth_error(error):
+        """The backend rejects the key: an error in the setup."""
+        logger.error("Backend rejected authentication: %s", error)
+        # 502 "Bad Gateway": the frontend works correctly, but the service
+        # behind it turned us away. We never show the key.
+        return error_page(
+            "Authentication with the backend failed",
+            "The backend rejects the read key of the frontend. "
+            "Please check the setup (MOWATO_READ_KEY).", 502)
 
-    @app.errorhandler(BackendFehler)
-    def backend_fehler(fehler):
-        """Zeigt einen Hinweis, wenn das Backend nicht antwortet."""
-        logger.error("Backend-Fehler: %s", fehler)
-        # 503 heißt "Dienst gerade nicht verfügbar". alarm.js prüft
-        # antwort.ok und versucht es beim nächsten Mal wieder.
-        return fehlerseite(
-            "Backend nicht erreichbar",
-            "Das Backend ist gerade nicht erreichbar. "
-            "Bitte später neu laden.", 503)
+    @app.errorhandler(BackendError)
+    def backend_error(error):
+        """Shows a hint if the backend does not answer."""
+        logger.error("Backend error: %s", error)
+        # 503 means "service currently unavailable". alarm.js checks
+        # response.ok and tries again next time.
+        return error_page(
+            "Backend unreachable",
+            "The backend cannot be reached right now. "
+            "Please reload later.", 503)
 
     @app.errorhandler(404)
-    def nicht_gefunden(fehler):
-        """Zeigt eine eigene Seite für unbekannte Adressen und Clients."""
-        return fehlerseite("Nicht gefunden",
-                           "Diese Seite oder diesen Client gibt es nicht.", 404)
+    def not_found(error):
+        """Shows a page of its own for unknown addresses and clients."""
+        return error_page("Not found",
+                          "This page or this client does not exist.", 404)
 
 
-def erstelle_app(datenquelle, uhr=datetime.now, mit_testalarm=None):
-    """Baut die Flask-Anwendung mit Datenquelle und Uhr und gibt sie zurück."""
-    # Datenquelle und Uhr kommen von außen, wie mail_sender in alarm.py.
-    # Tests geben eigene Mock-Daten und eine feste Uhr hinein.
-    if mit_testalarm is None:
-        # Testalarm nur mit Mock-Daten: Die sind ohnehin erfunden. Mit
-        # echten Daten soll niemand Fake-Alarme auslösen können, die man
-        # für echt halten könnte.
-        mit_testalarm = isinstance(datenquelle, MockDatenquelle)
-    # Hier merkt sich die App die ausgelösten Testalarme, solange sie läuft.
-    # Nach einem Neustart ist die Liste wieder leer.
-    testalarme = []
+def create_app(data_source, clock=datetime.now, with_test_alarm=None):
+    """Builds the Flask application with data source and clock and returns it."""
+    # Data source and clock come from outside, like mail_sender in alarm.py.
+    # Tests pass in their own mock data and a fixed clock.
+    if with_test_alarm is None:
+        # Test alarm only with mock data: it is made up anyway. With real
+        # data nobody should be able to trigger fake alarms that could be
+        # taken for real ones.
+        with_test_alarm = isinstance(data_source, MockDataSource)
+    # This is where the app remembers the triggered test alarms while it
+    # runs. After a restart the list is empty again.
+    test_alarms = []
 
     app = Flask(__name__)
-    app.after_request(setze_sicherheits_header)
-    registriere_fehlerseiten(app)
+    app.after_request(set_security_headers)
+    register_error_pages(app)
 
-    # Werte, die jede Vorlage braucht (Kopfzeile in basis.html). So muss
-    # nicht jede Seite sie einzeln übergeben.
+    # Values that every template needs (header in base.html). That way not
+    # every page has to pass them one by one.
     @app.context_processor
-    def gemeinsame_werte():
-        """Gibt die Werte zurück, die in jeder Vorlage verfügbar sind."""
+    def shared_values():
+        """Returns the values that are available in every template."""
         return {
-            "stand": uhr().strftime("%d.%m.%Y %H:%M"),
-            "abfrage_sekunden": ABFRAGE_SEKUNDEN,
-            "mit_testalarm": mit_testalarm,
-            "darstellung": DARSTELLUNG,
+            "as_of": clock().strftime("%Y-%m-%d %H:%M"),
+            "poll_seconds": POLL_SECONDS,
+            "with_test_alarm": with_test_alarm,
+            "appearance": APPEARANCE,
         }
 
-    # @app.route("/") verbindet die Adresse "/" (Startseite) mit der Funktion
-    # darunter. Ruft jemand die Seite auf, führt Flask sie aus und schickt
-    # das Ergebnis als HTML an den Browser.
+    # @app.route("/") connects the address "/" (start page) with the function
+    # below. When someone opens the page, Flask runs it and sends the result
+    # as HTML to the browser.
     @app.route("/")
-    def uebersicht():
-        """Zeigt Zusammenfassung, aktuelle Probleme und alle Clients."""
-        jetzt = uhr()
-        clients = datenquelle.hole_clients()
-        zeilen = baue_uebersicht(clients, jetzt)
-        spalten = [anzeige["name"] for anzeige in ANZEIGE.values()]
+    def overview():
+        """Shows summary, current problems and all clients."""
+        now = clock()
+        clients = data_source.get_clients()
+        rows = build_overview(clients, now)
+        columns = [metric["name"] for metric in METRICS.values()]
         return render_template(
-            "uebersicht.html",
-            kacheln=baue_kacheln(zusammenfassung(zeilen)),
-            probleme=aktuelle_probleme(clients, jetzt),
-            spalten=spalten,
-            zeilen=zeilen,
-            offline_minuten=int(OFFLINE_NACH.total_seconds() // 60),
+            "overview.html",
+            tiles=build_tiles(summary(rows)),
+            problems=current_problems(clients, now),
+            columns=columns,
+            rows=rows,
+            offline_minutes=int(OFFLINE_AFTER.total_seconds() // 60),
         )
 
-    # <path:client_id>: Der Teil der Adresse nach /clients/ wird als
-    # client_id übergeben, auch wenn er ein "/" enthält.
+    # <path:client_id>: the part of the address after /clients/ is passed as
+    # client_id, even if it contains a "/".
     @app.route("/clients/<path:client_id>")
     def client_detail(client_id):
-        """Zeigt den Verlauf der Messwerte eines Clients."""
-        jetzt = uhr()
-        client = finde_client(datenquelle.hole_clients(), client_id)
+        """Shows the history of the measurements of a client."""
+        now = clock()
+        client = find_client(data_source.get_clients(), client_id)
         if client is None:
             abort(404)
         try:
-            verlauf = datenquelle.hole_verlauf(client_id)
+            history = data_source.get_history(client_id)
         except KeyError:
             abort(404)
-        # request.args sind die Werte nach "?" in der Adresse,
-        # z. B. /clients/pc-1?zeitraum=7d.
-        detail = baue_detail(client, verlauf, jetzt,
-                             request.args.get("zeitraum", ""))
-        spalten = [anzeige["name"] for anzeige in ANZEIGE.values()]
+        # request.args are the values after "?" in the address,
+        # e.g. /clients/pc-1?range=7d.
+        detail = build_detail(client, history, now,
+                              request.args.get("range", ""))
+        columns = [metric["name"] for metric in METRICS.values()]
         return render_template("client.html", detail=detail,
-                               spalten=spalten)
+                               columns=columns)
 
-    # Diese Adresse liefert keine Seite, sondern Daten im JSON-Format. Sie ist
-    # für static/alarm.js gedacht, das sie regelmäßig im Hintergrund abfragt.
-    @app.route("/alarme.json")
-    def alarme():
-        """Gibt die Probleme, die einen Alarmton auslösen, als JSON zurück."""
-        jetzt = uhr()
-        probleme = aktuelle_probleme(datenquelle.hole_clients(), jetzt)
-        # Testalarme hinten anhängen. Für alarm.js sehen sie aus wie echte.
-        return jsonify({"alarme": alarm_meldungen(probleme) + testalarme})
+    # This address does not deliver a page, but data in JSON format. It is
+    # meant for static/alarm.js, which asks it regularly in the background.
+    @app.route("/alarms.json")
+    def alarms():
+        """Returns the problems that trigger an alarm sound as JSON."""
+        now = clock()
+        problems = current_problems(data_source.get_clients(), now)
+        # Append test alarms at the end. For alarm.js they look like real ones.
+        return jsonify({"alarms": alarm_messages(problems) + test_alarms})
 
-    # methods=["POST"]: Diese Adresse ändert etwas auf dem Server. Dafür
-    # nimmt man POST, nicht GET. GET-Adressen ruft der Browser manchmal von
-    # selbst auf (z. B. beim Vorausladen), und das soll keinen Alarm auslösen.
-    @app.route("/demo/testalarm", methods=["POST"])
-    def testalarm():
-        """Legt einen erfundenen Alarm an, der bei /alarme.json mitkommt."""
-        if not mit_testalarm:
-            abort(404)  # mit echten Daten gibt es diese Adresse nicht
-        neuer_alarm = baue_testalarm(len(testalarme) + 1)
-        testalarme.append(neuer_alarm)
-        # 201 heißt "angelegt": Der Server hat etwas Neues erzeugt.
-        return jsonify({"testalarm": neuer_alarm}), 201
+    # methods=["POST"]: this address changes something on the server. You use
+    # POST for that, not GET. The browser sometimes opens GET addresses on
+    # its own (e.g. when preloading), and that must not trigger an alarm.
+    @app.route("/demo/test-alarm", methods=["POST"])
+    def test_alarm():
+        """Creates a made-up alarm that comes along with /alarms.json."""
+        if not with_test_alarm:
+            abort(404)  # with real data this address does not exist
+        new_alarm = build_test_alarm(len(test_alarms) + 1)
+        test_alarms.append(new_alarm)
+        # 201 means "created": the server made something new.
+        return jsonify({"test_alarm": new_alarm}), 201
 
     @app.route("/status")
     def status():
-        """Meldet, dass das Frontend läuft (für K3s, ohne Backend)."""
-        # K3s fragt diese Adresse regelmäßig ab (Probes in deploy/k3s/).
-        # Bewusst ohne das Backend zu fragen: Ist nur das Backend weg, soll
-        # das Frontend erreichbar bleiben und den Hinweis "Backend nicht
-        # erreichbar" zeigen. Ein Neustart des Frontends würde nichts helfen.
-        return jsonify({"status": "OK", "meldung": "Frontend läuft"}), 200
+        """Reports that the frontend is running (for K3s, without backend)."""
+        # K3s asks this address regularly (probes in deploy/k3s/).
+        # Deliberately without asking the backend: if only the backend is
+        # gone, the frontend should stay reachable and show the hint
+        # "Backend unreachable". Restarting the frontend would not help.
+        return jsonify({"status": "OK", "message": "Frontend running"}), 200
 
     return app
 
 
 def main():
-    """Liest die Konfiguration und startet das Frontend mit waitress."""
+    """Reads the configuration and starts the frontend with waitress."""
     logging.basicConfig(level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(message)s")
     try:
-        konfiguration = lade_konfiguration(os.environ)
-    except ValueError as fehler:
-        # Wie im Backend: kurze Meldung, Exit-Code 1. K3s zeigt sie im Log
-        # und startet den Pod neu.
-        raise SystemExit(f"Frontend startet nicht: {fehler}") from fehler
+        config = load_config(os.environ)
+    except ValueError as error:
+        # As in the backend: a short message, exit code 1. K3s shows it in
+        # the log and restarts the pod.
+        raise SystemExit(f"Frontend does not start: {error}") from error
 
-    app = erstelle_app(baue_datenquelle(konfiguration),
-                       uhr_fuer(konfiguration),
-                       mit_testalarm=konfiguration.datenquelle == MOCK)
-    if konfiguration.hinter_proxy:
-        # Im Cluster steht Traefik vor dem Frontend. Für Flask sieht es dann
-        # so aus, als käme jede Anfrage von Traefik. ProxyFix liest die
-        # X-Forwarded-...-Header, die Traefik setzt, und stellt die echte
-        # Adresse des Browsers wieder her. Nur einschalten, wenn wirklich ein
-        # Proxy davor steht: Sonst könnte jeder diese Header fälschen.
+    app = create_app(build_data_source(config), clock_for(config),
+                     with_test_alarm=config.data_source == MOCK)
+    if config.behind_proxy:
+        # In the cluster, Traefik is in front of the frontend. For Flask it
+        # then looks as if every request came from Traefik. ProxyFix reads
+        # the X-Forwarded-... headers that Traefik sets and restores the real
+        # address of the browser. Only switch it on if there really is a
+        # proxy in front: otherwise anyone could fake these headers.
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
-    logger.info("Frontend startet auf %s:%s mit Datenquelle '%s'",
-                konfiguration.host, konfiguration.port,
-                konfiguration.datenquelle)
-    # waitress statt app.run(): app.run() startet den Entwicklungsserver von
-    # Flask, der laut Flask-Doku nicht für den Betrieb gedacht ist. Wie im
-    # Backend.
-    waitress.serve(app, host=konfiguration.host, port=konfiguration.port)
+    logger.info("Frontend starting on %s:%s with data source '%s'",
+                config.host, config.port, config.data_source)
+    # waitress instead of app.run(): app.run() starts the Flask development
+    # server, which according to the Flask docs is not meant for production.
+    # As in the backend.
+    waitress.serve(app, host=config.host, port=config.port)
 
 
 if __name__ == "__main__":

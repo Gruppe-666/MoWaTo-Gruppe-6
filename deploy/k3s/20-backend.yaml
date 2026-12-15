@@ -1,5 +1,5 @@
-# Das Backend (src/backend/). Das Image baut GitHub bei jedem Push auf main
-# (.github/workflows/backend-image.yml, Entscheidung 0010).
+# The backend (src/backend/). GitHub builds the image at every push to main
+# (.github/workflows/backend-image.yml, decision 0010).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -18,24 +18,24 @@ spec:
       containers:
         - name: backend
           image: ghcr.io/gruppe-666/mowato-backend:latest
-          # Bei "latest" immer nachsehen, ob es ein neueres Image gibt.
+          # With "latest", always check whether there is a newer image.
           imagePullPolicy: Always
           ports:
             - containerPort: 5001
-          # Datenbank-URL und Schlüssel stehen im Secret mowato-geheimnisse
-          # (anlegen: docs/Deployment.md). Host und Port setzt das Image.
+          # Database URL and keys are in the secret mowato-secrets
+          # (how to create it: docs/Deployment.md). The image sets host and port.
           envFrom:
             - secretRef:
-                name: mowato-geheimnisse
-          # Nur wenn /status mit 200 antwortet (Datenbank erreichbar),
-          # schickt K3s Anfragen an diesen Pod.
+                name: mowato-secrets
+          # Only if /status answers with 200 (database reachable) does K3s
+          # send requests to this pod.
           readinessProbe:
             httpGet:
               path: /status
               port: 5001
             periodSeconds: 10
-          # Lebt der Prozess noch? Bewusst ohne Datenbank: Ist nur die
-          # Datenbank weg, hilft es nichts, das Backend neu zu starten.
+          # Is the process still alive? Deliberately without the database: if
+          # only the database is gone, restarting the backend does not help.
           livenessProbe:
             tcpSocket:
               port: 5001

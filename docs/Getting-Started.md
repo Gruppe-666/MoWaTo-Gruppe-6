@@ -1,0 +1,100 @@
+# Getting started for team members
+
+This guide takes you from an empty computer to your first pull request.
+
+## 1. What you need to install
+
+| Program | What for | Check with |
+|---|---|---|
+| [Git](https://git-scm.com/) | Version control | `git --version` |
+| [Python](https://www.python.org/) 3.12 or newer | Programming language of the project | `python --version` |
+| Editor, e.g. [VS Code](https://code.visualstudio.com/) with the Python extension | Writing code | – |
+| GitHub account with access to `Gruppe-666` | Issues, pull requests | – |
+
+> On Windows, tick "Add python.exe to PATH" when installing Python.
+
+## 2. Get and set up the project
+
+```bash
+git clone https://github.com/Gruppe-666/MoWaTo-Gruppe-6.git
+cd MoWaTo-Gruppe-6
+```
+
+A **virtual environment** (venv) is a Python folder of its own just for this
+project. That keeps the packages separate from other projects.
+
+```bash
+python -m venv .venv
+```
+
+Activate it (you have to repeat this in every new terminal):
+
+| System | Command |
+|---|---|
+| Windows (PowerShell) | `.venv\Scripts\Activate.ps1` |
+| Windows (cmd) | `.venv\Scripts\activate.bat` |
+| Linux / macOS | `source .venv/bin/activate` |
+
+Then `(.venv)` appears at the start of the terminal line. Now install the
+dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+## 3. Check that everything runs
+
+```bash
+python -m pytest
+```
+
+At the end there should be a summary with only passed tests. If not, see
+[Common problems](#common-problems).
+
+Try the agent:
+
+```bash
+python mowato.py --help
+python mowato.py measure
+```
+
+What the single scripts do is described in the [Inventory](Inventory.md).
+
+Start the web frontend (with made-up mock data unless configured otherwise):
+
+```bash
+python -m src.frontend.app
+```
+
+Then open <http://127.0.0.1:5000> in the browser. Stop it with `Ctrl+C`.
+Important: start from the main folder, otherwise Python does not find `src`.
+
+## 4. Set up AI tools (optional)
+
+If you use GitHub Copilot: setting up the shared MCP servers and rules is
+described in [AI usage](AI-Usage.md#ai-environment).
+
+## 5. Your first task
+
+1. Read [CONTRIBUTING.md](../CONTRIBUTING.md).
+2. Pick an issue on GitHub (good to start with: label `good first issue`, if
+   there is one) or create one.
+3. Create a branch, change something small, write a test.
+4. Open a pull request and ask someone for a review.
+
+Good first tasks that come from the
+[Inventory](Inventory.md#known-construction-sites):
+
+- Write a missing test for an existing function.
+- Add a docstring to a function without one.
+- Add a term to the [Glossary](Glossary.md).
+
+## Common problems
+
+| Problem | Cause and solution |
+|---|---|
+| `python` is not found | On Linux/macOS it is often called `python3`. On Windows reinstall Python with "Add to PATH". |
+| `ModuleNotFoundError: No module named 'psutil'` or `'flask'` | The venv is not activated or `pip install -r requirements.txt` is missing. |
+| `ModuleNotFoundError: No module named 'src'` when starting the frontend | Not started from the main folder, or `python src/frontend/app.py` used instead of `python -m src.frontend.app`. |
+| PowerShell: "running scripts is disabled" | Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once. |
+| `git push` is rejected | First run `git pull`, resolve conflicts, then push again. Ask if unsure. |

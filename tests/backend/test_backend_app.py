@@ -1,235 +1,234 @@
-"""Tests für die Endpunkte in src/backend/app.py.
+"""Tests for the endpoints in src/backend/app.py.
 
-Der Dateiname ist nicht test_app.py, weil es tests/frontend/test_app.py schon
-gibt. Warum das stört, steht in docs/Tests.md.
+The file name is not test_app.py because tests/frontend/test_app.py already
+exists. Why that is a problem is explained in docs/Tests.md.
 """
 
 import logging
 
 import pytest
 
-from src.backend.app import erstelle_app
-from src.backend.datenbank import DatenbankNichtErreichbar
-from src.backend.konfiguration import Konfiguration
+from src.backend.app import create_app
+from src.backend.config import Config
+from src.backend.database import DatabaseUnavailable
 
-CLIENT_SCHLUESSEL = "client-schluessel-0123456789"
-LESE_SCHLUESSEL = "lese-schluessel-0123456789"
+CLIENT_KEY = "client-key-0123456789"
+READ_KEY = "read-key-0123456789"
 
-# Fertige Header für die Anfragen im Test.
-ALS_CLIENT = {"Authorization": f"Bearer {CLIENT_SCHLUESSEL}"}
-ALS_FRONTEND = {"Authorization": f"Bearer {LESE_SCHLUESSEL}"}
+# Ready-made headers for the requests in the test.
+AS_CLIENT = {"Authorization": f"Bearer {CLIENT_KEY}"}
+AS_FRONTEND = {"Authorization": f"Bearer {READ_KEY}"}
 
 
-class FalscherSpeicher:
-    """Attrappe für PostgresSpeicher: hält alles nur in einer Liste."""
+class FakeStorage:
+    """Stand-in for PostgresStorage: keeps everything in a list only."""
 
     def __init__(self):
-        self.messungen = []
-        self.erreichbar = True
+        self.measurements = []
+        self.reachable = True
 
-    def ist_erreichbar(self):
-        return self.erreichbar
+    def is_reachable(self):
+        return self.reachable
 
-    def speichere_messung(self, messung):
-        self.messungen.append(messung)
+    def save_measurement(self, measurement):
+        self.measurements.append(measurement)
 
-    def hole_clients(self):
-        return [{"id": m["client_id"], "rechnername": m["rechnername"],
-                 "betriebssystem": m["betriebssystem"],
-                 "letzte_messung": None} for m in self.messungen]
+    def get_clients(self):
+        return [{"id": m["client_id"], "hostname": m["hostname"],
+                 "operating_system": m["operating_system"],
+                 "last_measurement": None} for m in self.measurements]
 
-    def hole_verlauf(self, client_id):
-        if client_id != "pc-labor-01":
+    def get_history(self, client_id):
+        if client_id != "pc-lab-01":
             raise KeyError(client_id)
-        return [{"zeitpunkt": "2026-12-10T09:00:00"}]
+        return [{"timestamp": "2026-12-10T09:00:00"}]
 
 
-class KaputterSpeicher:
-    """Attrappe für eine Datenbank, die nicht erreichbar ist oder abstürzt."""
+class BrokenStorage:
+    """Stand-in for a database that is not reachable or crashes."""
 
-    def __init__(self, fehler):
-        self.fehler = fehler
+    def __init__(self, error):
+        self.error = error
 
-    def ist_erreichbar(self):
+    def is_reachable(self):
         return False
 
-    def speichere_messung(self, messung):
-        raise self.fehler
+    def save_measurement(self, measurement):
+        raise self.error
 
-    def hole_clients(self):
-        raise self.fehler
-
-
-@pytest.fixture
-def speicher():
-    return FalscherSpeicher()
+    def get_clients(self):
+        raise self.error
 
 
 @pytest.fixture
-def konfiguration():
-    return Konfiguration(datenbank_url="postgresql://test.local/x",
-                         client_schluessel=CLIENT_SCHLUESSEL,
-                         lese_schluessel=LESE_SCHLUESSEL)
+def storage():
+    return FakeStorage()
 
 
 @pytest.fixture
-def client(speicher, konfiguration):
-    # test_client() schickt Anfragen direkt an die App, ohne echten Server.
-    return erstelle_app(speicher, konfiguration).test_client()
+def config():
+    return Config(database_url="postgresql://test.local/x",
+                  client_key=CLIENT_KEY, read_key=READ_KEY)
 
 
-def client_mit(speicher, konfiguration):
-    """Baut einen Test-Client mit einem anderen Speicher."""
-    return erstelle_app(speicher, konfiguration).test_client()
+@pytest.fixture
+def client(storage, config):
+    # test_client() sends requests directly to the app, without a real server.
+    return create_app(storage, config).test_client()
+
+
+def client_with(storage, config):
+    """Builds a test client with a different storage."""
+    return create_app(storage, config).test_client()
 
 
 # --- /status --------------------------------------------------------------
 
-def test_status_antwortet_ohne_anmeldung_mit_ok(client):
-    antwort = client.get("/status")
+def test_status_answers_ok_without_login(client):
+    response = client.get("/status")
 
-    assert antwort.status_code == 200
-    assert antwort.get_json()["status"] == "OK"
-
-
-def test_status_meldet_503_wenn_datenbank_weg_ist(client, speicher):
-    speicher.erreichbar = False
-
-    antwort = client.get("/status")
-
-    assert antwort.status_code == 503
-    assert antwort.get_json()["status"] == "FEHLER"
+    assert response.status_code == 200
+    assert response.get_json()["status"] == "OK"
 
 
-# --- POST /messwerte ------------------------------------------------------
+def test_status_reports_503_when_database_is_gone(client, storage):
+    storage.reachable = False
 
-def test_gueltige_messung_wird_gespeichert(client, speicher, messung):
-    antwort = client.post("/messwerte", json=messung, headers=ALS_CLIENT)
+    response = client.get("/status")
 
-    assert antwort.status_code == 201
-    assert speicher.messungen == [messung]
-
-
-def test_ungueltige_messung_wird_abgelehnt_und_nicht_gespeichert(
-        client, speicher, messung):
-    antwort = client.post("/messwerte", json=messung | {"cpu_prozent": 200},
-                          headers=ALS_CLIENT)
-
-    assert antwort.status_code == 400
-    assert antwort.get_json()["fehler"] == [
-        "cpu_prozent muss eine Zahl von 0 bis 100 sein."]
-    assert speicher.messungen == []
+    assert response.status_code == 503
+    assert response.get_json()["status"] == "ERROR"
 
 
-def test_kaputtes_json_wird_abgelehnt(client, speicher):
-    antwort = client.post("/messwerte", data="{kein json",
-                          content_type="application/json", headers=ALS_CLIENT)
+# --- POST /measurements ---------------------------------------------------
 
-    assert antwort.status_code == 400
-    assert "kein gültiges JSON" in antwort.get_json()["fehler"][0]
-    assert speicher.messungen == []
+def test_valid_measurement_is_saved(client, storage, measurement):
+    response = client.post("/measurements", json=measurement, headers=AS_CLIENT)
 
-
-def test_messung_ohne_anmeldung_wird_abgelehnt(client, speicher, messung):
-    antwort = client.post("/messwerte", json=messung)
-
-    assert antwort.status_code == 401
-    assert "Anmeldung fehlt" in antwort.get_json()["fehler"][0]
-    assert speicher.messungen == []
+    assert response.status_code == 201
+    assert storage.measurements == [measurement]
 
 
-def test_messung_mit_falschem_schluessel_wird_abgelehnt(
-        client, speicher, messung):
-    antwort = client.post("/messwerte", json=messung,
-                          headers={"Authorization": "Bearer falsch"})
+def test_invalid_measurement_is_rejected_and_not_saved(
+        client, storage, measurement):
+    response = client.post("/measurements",
+                           json=measurement | {"cpu_percent": 200},
+                           headers=AS_CLIENT)
 
-    assert antwort.status_code == 401
-    assert speicher.messungen == []
-
-
-def test_lese_schluessel_darf_keine_messungen_schicken(
-        client, speicher, messung):
-    antwort = client.post("/messwerte", json=messung, headers=ALS_FRONTEND)
-
-    assert antwort.status_code == 401
-    assert speicher.messungen == []
+    assert response.status_code == 400
+    assert response.get_json()["errors"] == [
+        "cpu_percent must be a number from 0 to 100."]
+    assert storage.measurements == []
 
 
-# --- GET /clients und /clients/<id>/messungen -----------------------------
+def test_broken_json_is_rejected(client, storage):
+    response = client.post("/measurements", data="{no json",
+                           content_type="application/json", headers=AS_CLIENT)
 
-def test_clients_liefert_daten_des_speichers(client, messung):
-    client.post("/messwerte", json=messung, headers=ALS_CLIENT)
-
-    antwort = client.get("/clients", headers=ALS_FRONTEND)
-
-    assert antwort.status_code == 200
-    assert antwort.get_json()[0]["id"] == "pc-labor-01"
+    assert response.status_code == 400
+    assert "not valid JSON" in response.get_json()["errors"][0]
+    assert storage.measurements == []
 
 
-def test_clients_ohne_anmeldung_wird_abgelehnt(client):
+def test_measurement_without_login_is_rejected(client, storage, measurement):
+    response = client.post("/measurements", json=measurement)
+
+    assert response.status_code == 401
+    assert "Authentication missing" in response.get_json()["errors"][0]
+    assert storage.measurements == []
+
+
+def test_measurement_with_wrong_key_is_rejected(client, storage, measurement):
+    response = client.post("/measurements", json=measurement,
+                           headers={"Authorization": "Bearer wrong"})
+
+    assert response.status_code == 401
+    assert storage.measurements == []
+
+
+def test_read_key_must_not_send_measurements(client, storage, measurement):
+    response = client.post("/measurements", json=measurement,
+                           headers=AS_FRONTEND)
+
+    assert response.status_code == 401
+    assert storage.measurements == []
+
+
+# --- GET /clients and /clients/<id>/measurements --------------------------
+
+def test_clients_returns_data_of_the_storage(client, measurement):
+    client.post("/measurements", json=measurement, headers=AS_CLIENT)
+
+    response = client.get("/clients", headers=AS_FRONTEND)
+
+    assert response.status_code == 200
+    assert response.get_json()[0]["id"] == "pc-lab-01"
+
+
+def test_clients_without_login_is_rejected(client):
     assert client.get("/clients").status_code == 401
 
 
-def test_client_schluessel_darf_nicht_lesen(client):
-    assert client.get("/clients", headers=ALS_CLIENT).status_code == 401
+def test_client_key_must_not_read(client):
+    assert client.get("/clients", headers=AS_CLIENT).status_code == 401
 
 
-def test_messungen_eines_bekannten_clients(client):
-    antwort = client.get("/clients/pc-labor-01/messungen", headers=ALS_FRONTEND)
+def test_measurements_of_a_known_client(client):
+    response = client.get("/clients/pc-lab-01/measurements",
+                          headers=AS_FRONTEND)
 
-    assert antwort.status_code == 200
-    assert antwort.get_json() == [{"zeitpunkt": "2026-12-10T09:00:00"}]
-
-
-def test_messungen_eines_unbekannten_clients_ist_404(client):
-    antwort = client.get("/clients/gibt-es-nicht/messungen",
-                         headers=ALS_FRONTEND)
-
-    assert antwort.status_code == 404
-    assert "gibt-es-nicht" in antwort.get_json()["fehler"][0]
+    assert response.status_code == 200
+    assert response.get_json() == [{"timestamp": "2026-12-10T09:00:00"}]
 
 
-def test_messungen_ohne_anmeldung_wird_abgelehnt(client):
-    assert client.get("/clients/pc-labor-01/messungen").status_code == 401
+def test_measurements_of_an_unknown_client_is_404(client):
+    response = client.get("/clients/does-not-exist/measurements",
+                          headers=AS_FRONTEND)
+
+    assert response.status_code == 404
+    assert "does-not-exist" in response.get_json()["errors"][0]
 
 
-# --- Fehler werden als JSON beantwortet -----------------------------------
-
-def test_unbekannte_adresse_ist_404_als_json(client):
-    antwort = client.get("/gibt-es-nicht")
-
-    assert antwort.status_code == 404
-    assert "fehler" in antwort.get_json()
+def test_measurements_without_login_is_rejected(client):
+    assert client.get("/clients/pc-lab-01/measurements").status_code == 401
 
 
-def test_falsche_methode_ist_405_als_json(client):
-    antwort = client.delete("/messwerte", headers=ALS_CLIENT)
+# --- Errors are answered as JSON ------------------------------------------
 
-    assert antwort.status_code == 405
-    assert "fehler" in antwort.get_json()
+def test_unknown_address_is_404_as_json(client):
+    response = client.get("/does-not-exist")
 
-
-def test_datenbank_weg_beim_speichern_ist_503(konfiguration, messung):
-    speicher = KaputterSpeicher(DatenbankNichtErreichbar("Verbindung weg"))
-    client = client_mit(speicher, konfiguration)
-
-    antwort = client.post("/messwerte", json=messung, headers=ALS_CLIENT)
-
-    assert antwort.status_code == 503
-    # Der genaue Grund ("Verbindung weg") gehört ins Log, nicht zum Client.
-    assert antwort.get_json() == {
-        "fehler": ["Datenbank zurzeit nicht erreichbar."]}
+    assert response.status_code == 404
+    assert "errors" in response.get_json()
 
 
-def test_unerwarteter_fehler_ist_500_und_steht_im_log(
-        konfiguration, caplog):
-    speicher = KaputterSpeicher(RuntimeError("Programmierfehler"))
-    client = client_mit(speicher, konfiguration)
+def test_wrong_method_is_405_as_json(client):
+    response = client.delete("/measurements", headers=AS_CLIENT)
 
-    # caplog sammelt die Log-Meldungen, damit der Test sie prüfen kann.
+    assert response.status_code == 405
+    assert "errors" in response.get_json()
+
+
+def test_database_gone_while_saving_is_503(config, measurement):
+    storage = BrokenStorage(DatabaseUnavailable("Connection lost"))
+    client = client_with(storage, config)
+
+    response = client.post("/measurements", json=measurement, headers=AS_CLIENT)
+
+    assert response.status_code == 503
+    # The exact reason ("Connection lost") belongs in the log, not to the client.
+    assert response.get_json() == {
+        "errors": ["Database currently unavailable."]}
+
+
+def test_unexpected_error_is_500_and_is_in_the_log(config, caplog):
+    storage = BrokenStorage(RuntimeError("Programming error"))
+    client = client_with(storage, config)
+
+    # caplog collects the log messages so that the test can check them.
     with caplog.at_level(logging.ERROR, logger="mowato.backend"):
-        antwort = client.get("/clients", headers=ALS_FRONTEND)
+        response = client.get("/clients", headers=AS_FRONTEND)
 
-    assert antwort.status_code == 500
-    assert antwort.get_json() == {"fehler": ["Interner Fehler im Backend."]}
-    assert "Programmierfehler" in caplog.text
+    assert response.status_code == 500
+    assert response.get_json() == {"errors": ["Internal error in the backend."]}
+    assert "Programming error" in caplog.text
