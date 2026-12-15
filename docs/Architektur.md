@@ -3,8 +3,9 @@
 ## Zielarchitektur
 
 Die folgende Architektur ist ein Vorschlag für die geplante Lösung. Sie ist
-noch nicht implementiert. Technologien für Backend, Datenbank und Frontend sind
-noch nicht festgelegt, siehe [Entscheidungen](entscheidungen/README.md).
+noch nicht implementiert. Frontend und Backend werden mit Flask gebaut
+([Entscheidung 0002](entscheidungen/0002-frontend-technologie.md)). Die
+Datenbank ist noch nicht festgelegt, siehe [Entscheidungen](entscheidungen/README.md).
 Der Agent läuft unter Windows und Linux
 ([Entscheidung 0001](entscheidungen/0001-betriebssysteme.md)).
 
@@ -36,9 +37,9 @@ flowchart LR
 | Bestandteil | Aufgabe | Stand |
 |---|---|---|
 | Client-Agent | Messwerte auf einem Client (Windows oder Linux) erfassen, gegen Grenzwerte prüfen und an das Backend übertragen | Lokale Erfassung ist in `src/client/`; Grenzwertprüfung und Backend-Übertragung sind noch nicht vollständig integriert |
-| Backend-Service | Client-Daten entgegennehmen, prüfen und für das Frontend bereitstellen | Geplant |
+| Backend-Service | Client-Daten entgegennehmen, prüfen und für das Frontend bereitstellen | Geplant; mit Flask |
 | Datenbank | Messwerte und gegebenenfalls benötigte Geräteinformationen speichern | Geplant; Datenbank noch nicht festgelegt |
-| Web-Frontend | Monitoring-Übersicht für gespeicherte Daten bereitstellen | Geplant; zuerst mit Mock-Daten, siehe [Frontend-Plan](Frontend-Plan.md) und [Entscheidung 0002](entscheidungen/0002-frontend-technologie.md) |
+| Web-Frontend | Monitoring-Übersicht für gespeicherte Daten bereitstellen | In Arbeit (Flask); Übersichtsseite läuft mit Mock-Daten, siehe [Frontend-Plan](Frontend-Plan.md) und [Entscheidung 0002](entscheidungen/0002-frontend-technologie.md) |
 | K3s-Deployment | Backend, Datenbank und Frontend im Cluster betreiben | Geplant |
 
 Die konkrete Schnittstelle zwischen Client und Backend, Authentifizierung,
@@ -95,10 +96,10 @@ enthält aber keine eigene Mess- oder Betriebssystemimplementierung.
 ├── src/
 │   ├── backend/              (geplant)
 │   ├── client/               Lokaler Agent und seine Module
-│   └── frontend/             (in Arbeit) Datenquelle, Status-Logik, Mock-Daten
+│   └── frontend/             (in Arbeit) Flask-App, Vorlagen, CSS, Datenquelle, Status-Logik, Mock-Daten
 ├── tests/
 │   ├── backend/              (geplant)
-│   ├── frontend/             Tests für Datenquelle und Status-Logik
+│   ├── frontend/             Tests für App, Datenquelle und Status-Logik
 │   ├── test_integration.py   Integrationstests: monitoring und alarm zusammen
 │   └── test_*.py             Tests der Client-Module aus src/client/
 ├── *.py                      Verbleibende Prototypen und Startdateien
@@ -127,7 +128,5 @@ Die vollständige, gepflegte Liste steht unter
 - Über welche API und mit welchem Datenformat kommuniziert der Client?
 - Wie werden Clients identifiziert und authentifiziert?
 - Welche Datenbank und welche Aufbewahrungsdauer werden benötigt?
-- Welches Web-Framework (Flask oder FastAPI) nutzen Frontend und Backend?
-  (Frontend-Technologie: [Entscheidung 0002](entscheidungen/0002-frontend-technologie.md))
 - Wie werden Konfiguration, Geheimnisse, Updates und Ausfälle behandelt?
 - Welcher Vagrant-Provider (z. B. VirtualBox) und welche Box (Linux-Distribution) für die K3s-VM?

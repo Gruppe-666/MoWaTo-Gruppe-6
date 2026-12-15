@@ -1,12 +1,11 @@
 # Frontend-Plan: erst mit Mock-Daten, später mit echten Daten
 
-Stand: Dezember 2026. **In Arbeit:** Schritt 2 und 2b sind umgesetzt, siehe
+Stand: Dezember 2026. **In Arbeit:** Schritte 1 bis 4 sind umgesetzt, siehe
 [Fortschritt](#fortschritt).
 Stand: Dezember 2026. **Geplant**, noch nicht umgesetzt.
 
-Technik: Python mit serverseitig erzeugten Seiten, siehe
-[Entscheidung 0002](entscheidungen/0002-frontend-technologie.md). Ob Flask oder
-FastAPI, wird zusammen mit dem Backend entschieden.
+Technik: Python mit **Flask** und serverseitig erzeugten Seiten, siehe
+[Entscheidung 0002](entscheidungen/0002-frontend-technologie.md).
 
 ## Ziel
 
@@ -56,6 +55,8 @@ src/frontend/
 ├── datenquelle.py      MockDatenquelle (später auch ApiDatenquelle)
 ├── status.py           Status je Messung und Client berechnen, offline erkennen
 ├── app.py              Web-Anwendung: verbindet Datenquelle und Vorlagen
+├── static/
+│   └── stil.css        Aussehen der Seiten, Farben je Status
 └── templates/
     ├── uebersicht.html Liste aller Clients
     └── detail.html     Verlauf eines Clients
@@ -65,9 +66,9 @@ tests/frontend/
 └── test_app.py
 ```
 
-`datenquelle.py` und `status.py` hängen **nicht** vom Web-Framework ab. So
-können sie schon gebaut und getestet werden, bevor Flask oder FastAPI
-feststeht.
+`datenquelle.py` und `status.py` hängen **nicht** von Flask ab. Nur
+`app.py` und die Vorlagen kennen Flask. So lassen sich Datenquelle und
+Status-Logik ohne Webserver testen.
 
 ### Methoden der Datenquelle
 
@@ -171,12 +172,13 @@ Schritt 2 und 2b können parallel von verschiedenen Personen bearbeitet werden.
 
 ### Fortschritt
 
-- [ ] 1 Entscheidung 0002 abstimmen (Team)
+- [x] 1 Entscheidung 0002 abstimmen (Team): angenommen, Web-Framework Flask
 - [x] 2 Mock-Daten und Datenquelle: `src/frontend/mockdaten.json`,
       `src/frontend/datenquelle.py`
 - [x] 2b Status-Logik: `src/frontend/status.py`
-- [ ] 3 Übersicht (wartet auf Schritt 1 und auf Flask oder FastAPI)
-- [ ] 4 Hervorhebung
+- [x] 3 Übersicht: `src/frontend/app.py`,
+      `src/frontend/templates/uebersicht.html`
+- [x] 4 Hervorhebung: `src/frontend/static/stil.css`, `DARSTELLUNG` in `app.py`
 - [ ] 5 Detailansicht
 - [ ] 6 Doku
 - [ ] 7 Echte Daten (nach M3)
@@ -193,11 +195,54 @@ Festgelegt bei der Umsetzung von 2 und 2b:
 - Die Temperatur wird angezeigt, aber noch nicht bewertet, weil es für sie
   keine Grenzwerte gibt.
 
-**Offen für Schritt 3:** Die Mock-Daten haben feste Zeitpunkte
-(10.12.2026). Läuft die Seite mit der echten aktuellen Zeit, wären alle
-Clients offline. Lösungsidee: Die Seite rechnet für Mock-Daten mit einem
-festen `jetzt`, oder die Mock-Datenquelle verschiebt alle Zeitpunkte so, dass
-die neueste Messung „gerade eben“ war.
+Festgelegt bei der Umsetzung von 3:
+
+- `erstelle_app(datenquelle, uhr)` baut die Flask-Anwendung (App-Factory).
+  Datenquelle und Uhr kommen von außen, wie `mail_sender` in `alarm.py`.
+  Ohne Angabe wird die Datenquelle über `MOWATO_DATENQUELLE` gewählt.
+- **Feste Uhr für Mock-Daten:** Die Mock-Daten haben feste Zeitpunkte
+  (10.12.2026). Mit der echten Uhrzeit wären alle Clients offline. Darum
+  rechnet die Seite mit Mock-Daten mit `MOCK_JETZT` (10.12.2026 09:05), mit
+  einer anderen Datenquelle später mit `datetime.now`.
+- `baue_uebersicht(clients, jetzt)` rechnet die Tabellenzeilen aus, die
+  Vorlage zeigt sie nur an. So ist die Logik ohne Flask testbar.
+- Für einen Client ohne Messungen steht bei Status „keine Daten“.
+  (Die Spalte „Verbindung“ aus Schritt 3 ist bei der Überarbeitung in
+  Schritt 4 im Status aufgegangen, siehe unten.)
+
+Festgelegt bei der Umsetzung von 4 (inklusive Überarbeitung der Übersicht):
+
+- **Aufbau der Seite:** Kopfleiste mit Stand, Kacheln „Auf einen Blick“
+  (gesamt, ok, soft, hard, offline, keine Daten), Liste „Aktuelle Probleme“,
+  Tabelle „Alle Clients“, Legende.
+- **Eine Stufe pro Client** (`anzeige_stufe()` in `status.py`): keine Daten,
+  offline, hard, soft oder ok. **Offline geht vor**: Ein Client mit alter
+  Messung wird nicht mehr grün angezeigt, sondern grau als „offline
+  (zuletzt: ok)“. Die Kacheln addieren sich so genau zu „gesamt“.
+- **Aktuelle Probleme** (`aktuelle_probleme()` in `app.py`): ein Eintrag pro
+  überschrittenem Grenzwert, z. B. „Festplatte 95,5 % (Hardlimit 90 %)“, dazu
+  Offline-Clients mit Dauer. Sortiert hard, soft, offline, dann nach
+  Rechnername. Offline-Clients erscheinen nur mit „offline seit …“, nicht mit
+  ihren veralteten Grenzwerten. „Keine Daten“ ist kein Problem (neuer Client).
+- **Tabelle:** Spalten CPU, RAM, Festplatte, Prozesse, Temperatur mit Wert und
+  Balken (reines CSS), eingefärbt nach der Stufe des einzelnen Messwerts.
+  Fehlende Werte: „nicht verfügbar“. Die Statusspalte nennt den Grund
+  („hard: Festplatte“), aber nur die Messwerte der schlechtesten Stufe.
+  „Letzte Meldung“ relativ („vor 5 Min.“), genaues Datum als Tooltip.
+  Sortierung: hard, soft, offline, keine Daten, ok.
+- **Balken:** Bei Prozentwerten so breit wie der Wert, bei Prozessen bezogen
+  auf das Hardlimit, bei der Temperatur keiner (keine Grenzwerte). Die
+  Breite steht als `style="width: …%"` im HTML, alles andere in `stil.css`.
+- `DARSTELLUNG` in `app.py` legt je Stufe Symbol und CSS-Klasse fest:
+  ✔ ok, ⚠ soft, ✖ hard, ⊘ offline, ? keine Daten. Farbe ist nur ein Zusatz.
+- `ANZEIGE` in `app.py` enthält nur Namen und Einheiten der Messwerte. Die
+  Grenzwerte stehen nur in `GRENZWERTE` in `status.py`.
+- Der Rechnername ist ein Link auf `/clients/<id>`. Die Seite dazu kommt in
+  Schritt 5, bis dahin antwortet der Link mit 404.
+- Tests, die das HTML durchsuchen, prüfen nur einen Abschnitt
+  (`tabelleninhalt()`, `problemliste()` in `test_app.py`). Legende und
+  Problemliste enthalten dieselben Klassen und Texte und würden solche Tests
+  sonst immer grün machen.
 
 ## Issue-Texte
 
@@ -218,7 +263,7 @@ Bevor Frontend-Code entsteht, muss die Technik feststehen (M2).
 - [ ] Doku angepasst
 
 **Hinweise / Ansatzpunkte**
-Flask oder FastAPI bleibt offen und wird mit der Backend-Technologie entschieden.
+Erledigt: Web-Framework ist Flask, abgestimmt mit dem Backend-Team.
 
 ### Issue 2: Mock-Daten und Datenquelle für das Frontend
 
@@ -305,6 +350,8 @@ Dritte Anforderung aus M5: Probleme sollen auf einen Blick auffallen.
 
 **Hinweise / Ansatzpunkte**
 Einfaches CSS mit einer Klasse je Stufe, z. B. `class="status-hard"`.
+Status und Verbindung stehen schon als Text in der Tabelle (`baue_uebersicht`
+in `app.py`); hier kommt nur die Darstellung dazu.
 
 ### Issue 5: Detailansicht eines Clients
 

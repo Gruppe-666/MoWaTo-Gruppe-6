@@ -51,7 +51,10 @@ Werkzeuge.
 | `experimente/mailtest.py` | Testet den Mailversand gegen einen lokalen SMTP-Testserver (Port 1025) | siehe unten | alle | – |
 | `src/frontend/datenquelle.py` | `MockDatenquelle`: liefert dem Frontend Clients und Messungen aus `mockdaten.json` (`hole_clients()`, `hole_verlauf(client_id)`) | Wird vom Frontend importiert | alle | ✅ `tests/frontend/test_datenquelle.py` |
 | `src/frontend/mockdaten.json` | Erfundene Clients und Messungen, enthält alle Testfälle aus dem [Frontend-Plan](Frontend-Plan.md#fälle-die-in-den-mock-daten-vorkommen-müssen) | – | – | ✅ geprüft in `tests/frontend/test_status.py` |
-| `src/frontend/status.py` | Status je Messung und Client berechnen (über `pruefe_wert()` aus `src/client/alarm.py`), offline erkennen; vorläufige Grenzwerte | Wird vom Frontend importiert | alle | ✅ `tests/frontend/test_status.py` |
+| `src/frontend/status.py` | Status je Messung und Client berechnen (über `pruefe_wert()` aus `src/client/alarm.py`), offline erkennen, überschrittene Grenzwerte auflisten (`probleme_der_messung`), Anzeige-Stufe je Client (`anzeige_stufe`); vorläufige Grenzwerte | Wird vom Frontend importiert | alle | ✅ `tests/frontend/test_status.py` |
+| `src/frontend/app.py` | Flask-Anwendung (`erstelle_app(datenquelle, uhr)`) und Aufbereitung für die Übersicht: Kacheln, aktuelle Probleme, Tabelle mit Messwerten, Formatierung von Werten und Zeiten | `python -m src.frontend.app` | alle | ✅ `tests/frontend/test_app.py` |
+| `src/frontend/templates/uebersicht.html` | Jinja2-Vorlage der Übersichtsseite: Kopfleiste, Kacheln, Problemliste, Tabelle, Legende | Wird von `app.py` genutzt | alle | ✅ geprüft in `tests/frontend/test_app.py` |
+| `src/frontend/static/stil.css` | Aussehen der Seiten: Farben als Variablen, Kacheln, Plaketten je Stufe, Balken, graue Zeile für offline, schmales Fenster | Wird vom Browser geladen | alle | ✅ Auslieferung geprüft in `tests/frontend/test_app.py` |
 
 Die Standardordner legt `src/client/pfade.py` fest: unter Windows
 `%LOCALAPPDATA%\MoWaTo\`, unter Linux `$XDG_STATE_HOME/MoWaTo/` (sonst
@@ -77,15 +80,31 @@ Administratorrechten und braucht die Option nicht.
 
 ### Frontend (in Arbeit)
 
-Das Frontend wird nach dem [Frontend-Plan](Frontend-Plan.md) gebaut. Es gibt
-bisher nur die Teile, die nicht vom Web-Framework abhängen: Datenquelle und
-Status-Logik. Eine Seite, die man im Browser öffnen kann, gibt es noch nicht.
+Das Frontend wird nach dem [Frontend-Plan](Frontend-Plan.md) mit Flask
+gebaut. Es gibt eine Übersichtsseite, die mit Mock-Daten läuft: Kacheln
+mit der Anzahl je Stufe, eine Liste der aktuellen Probleme mit Grund und eine
+Tabelle mit allen Messwerten, farbig und mit Symbol hervorgehoben. Die
+Detailansicht fehlt noch.
 
 ```mermaid
 flowchart LR
-    ST[src/frontend/status.py] --> AL[src/client/alarm.py<br/>pruefe_wert]
-    DQ[src/frontend/datenquelle.py] -->|liest| MD[(mockdaten.json)]
+    APP[src/frontend/app.py] --> ST[src/frontend/status.py]
+    APP --> DQ[src/frontend/datenquelle.py]
+    APP -->|füllt| TPL[templates/uebersicht.html]
+    TPL -->|bindet ein| CSS[static/stil.css]
+    ST --> AL[src/client/alarm.py<br/>pruefe_wert]
+    DQ -->|liest| MD[(mockdaten.json)]
 ```
+
+Starten (aus dem Hauptverzeichnis, venv aktiviert):
+
+```bash
+python -m src.frontend.app
+```
+
+Dann im Browser <http://127.0.0.1:5000> öffnen, beenden mit `Strg+C`. Mit
+Mock-Daten rechnet die Seite mit der festen Zeit 10.12.2026 09:05
+(`MOCK_JETZT` in `app.py`), damit nicht alle Clients als offline erscheinen.
 
 Mock-Daten ändern: `src/frontend/mockdaten.json` bearbeiten und danach
 `python -m pytest tests/frontend` ausführen. Ein Test prüft, dass weiterhin

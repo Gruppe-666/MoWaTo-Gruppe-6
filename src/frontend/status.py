@@ -26,6 +26,11 @@ OFFLINE_NACH = timedelta(minutes=5)
 # Die Stufen von gut nach schlecht. Je weiter hinten, desto schlechter.
 STUFEN_VON_GUT_NACH_SCHLECHT = [OK, SOFT, HARD]
 
+# Zwei weitere Stufen, die es nur in der Anzeige gibt, nicht in alarm.py:
+# Ein Client hat sich zu lange nicht gemeldet oder noch nie.
+OFFLINE = "offline"
+KEINE_DATEN = "keine Daten"
+
 
 def status_der_messung(messung, grenzwerte=GRENZWERTE):
     """Gibt für jeden bewerteten Messwert einer Messung die Stufe zurück."""
@@ -63,3 +68,36 @@ def ist_offline(letzte_messung, jetzt, offline_nach=OFFLINE_NACH):
         return True
     zeitpunkt = datetime.fromisoformat(letzte_messung["zeitpunkt"])
     return jetzt - zeitpunkt > offline_nach
+
+
+def probleme_der_messung(messung, grenzwerte=GRENZWERTE):
+    """Gibt für jeden überschrittenen Grenzwert einer Messung einen Eintrag zurück."""
+    probleme = []
+    for messwert, stufe in status_der_messung(messung, grenzwerte).items():
+        if stufe == OK:
+            continue
+        # Bei hard ist das Hardlimit überschritten, bei soft das Softlimit.
+        if stufe == HARD:
+            limit = grenzwerte[messwert]["hardlimit"]
+        else:
+            limit = grenzwerte[messwert]["softlimit"]
+        probleme.append({
+            "messwert": messwert,
+            "wert": messung[messwert],
+            "stufe": stufe,
+            "limit": limit,
+        })
+    return probleme
+
+
+def anzeige_stufe(letzte_messung, jetzt, grenzwerte=GRENZWERTE,
+                  offline_nach=OFFLINE_NACH):
+    """Gibt die eine Stufe zurück, mit der ein Client angezeigt wird."""
+    if letzte_messung is None:
+        return KEINE_DATEN
+    # Offline geht vor: Die Werte sind veraltet, ihr Status ist nicht mehr
+    # aussagekräftig. Ein Client mit alter "ok"-Messung darf nicht gesund
+    # aussehen.
+    if ist_offline(letzte_messung, jetzt, offline_nach):
+        return OFFLINE
+    return status_des_clients(letzte_messung, grenzwerte)
