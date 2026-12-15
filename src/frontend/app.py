@@ -16,7 +16,7 @@ import os
 from datetime import datetime
 from urllib.parse import quote
 
-from flask import Flask, render_template
+from flask import Flask, abort, jsonify, render_template
 
 from src.client.alarm import HARD, OK, SOFT
 from src.frontend.datenquelle import MockDatenquelle
@@ -52,6 +52,15 @@ DARSTELLUNG = {
 # Reihenfolge in Tabelle und Problemliste: Probleme zuerst.
 REIHENFOLGE = [HARD, SOFT, OFFLINE, KEINE_DATEN, OK]
 
+# Bei welchen Stufen der Browser einen Alarmton spielt. Soft bewusst nicht:
+# Warnungen gibt es oft, ein Ton bei jeder würde schnell nur noch nerven.
+# Das passt zu alarm.py, wo auch nur hard eine E-Mail auslöst.
+TON_BEI = [HARD, OFFLINE]
+
+# Wie oft der Browser nach neuen Alarmen fragt. Die Mess-Aufgabe des Clients
+# läuft jede Minute, öfter als alle paar Sekunden zu fragen bringt nichts.
+ABFRAGE_SEKUNDEN = 10
+
 # Anzeigename und Einheit je Messwert. Die Reihenfolge hier ist die
 # Reihenfolge der Spalten. Grenzwerte stehen bewusst NICHT hier, sondern nur
 # in GRENZWERTE in status.py, damit es sie nur an einer Stelle gibt.
@@ -86,6 +95,13 @@ def uhr_fuer(datenquelle):
     # Achtung: datetime.now ohne Klammern. Wir geben die Funktion selbst
     # zurück, nicht die Uhrzeit von jetzt. Aufgerufen wird sie erst später.
     return datetime.now
+
+
+def ist_testalarm_erlaubt(datenquelle):
+    """Gibt True zurück, wenn der Knopf "Testalarm" angeboten werden darf."""
+    # Nur mit Mock-Daten: Die sind ohnehin erfunden. Mit echten Daten soll
+    # niemand Fake-Alarme auslösen können, die man für echt halten könnte.
+    return isinstance(datenquelle, MockDatenquelle)
 
 
 # --- Werte und Zeiten als Text ---
@@ -290,19 +306,24 @@ def aktuelle_probleme(clients, jetzt):
     for client in clients:
         letzte_messung = client["letzte_messung"]
         stufe = anzeige_stufe(letzte_messung, jetzt)
+        # Je Problem: Stufe, was betroffen ist (Messwert oder "offline")
+        # und der Text für die Seite.
         texte = []
         if stufe == OFFLINE:
             # Nur "offline" melden, nicht die alten Grenzwerte: Die sind
             # veraltet und würden die Liste mit Fehlalarmen füllen.
             zeitpunkt = datetime.fromisoformat(letzte_messung["zeitpunkt"])
             dauer = formatiere_dauer(zeitpunkt, jetzt)
-            texte.append((OFFLINE, "offline seit " + dauer))
+            texte.append((OFFLINE, OFFLINE, "offline seit " + dauer))
         elif stufe in (SOFT, HARD):
             for problem in probleme_der_messung(letzte_messung):
-                texte.append((problem["stufe"], text_fuer_problem(problem)))
+                texte.append((problem["stufe"], problem["messwert"],
+                              text_fuer_problem(problem)))
         # Bei ok und keine Daten bleibt texte leer: kein Problem.
-        for problem_stufe, text in texte:
+        for problem_stufe, betroffen, text in texte:
             probleme.append({
+                "schluessel": problem_schluessel(client, betroffen,
+                                                 problem_stufe),
                 "rechnername": client["rechnername"],
                 "detail_url": detail_url(client),
                 "stufe": problem_stufe,
@@ -311,6 +332,44 @@ def aktuelle_probleme(clients, jetzt):
                 "text": text,
             })
     return sorted(probleme, key=sortierschluessel)
+
+
+def problem_schluessel(client, betroffen, stufe):
+    """Gibt eine feste Kennung für ein Problem zurück, z. B. 'pc-1|ram_prozent|hard'."""
+    # Der Text eines Problems enthält den Messwert und ändert sich darum bei
+    # jeder Messung. Der Schlüssel bleibt gleich, solange es dasselbe Problem
+    # ist. Daran erkennt alarm.js im Browser, ob ein Problem neu ist.
+    return f"{client['id']}|{betroffen}|{stufe}"
+
+
+# --- Alarmton im Browser ---
+
+def alarm_meldungen(probleme):
+    """Wählt aus den aktuellen Problemen die aus, die einen Ton auslösen."""
+    # Hier in Python statt in alarm.js entschieden, damit es pytest prüfen
+    # kann. Das JavaScript vergleicht nur noch: Ist ein Schlüssel neu?
+    meldungen = []
+    for problem in probleme:
+        if problem["stufe"] in TON_BEI:
+            meldungen.append({
+                "schluessel": problem["schluessel"],
+                "rechnername": problem["rechnername"],
+                "stufe": problem["stufe"],
+                "text": problem["text"],
+            })
+    return meldungen
+
+
+def baue_testalarm(nummer):
+    """Baut einen erfundenen Alarm zum Vorführen des Alarmtons."""
+    # Die Nummer steckt im Schlüssel. So ist jeder Testalarm neu und es
+    # piept bei jedem Klick, nicht nur beim ersten.
+    return {
+        "schluessel": f"demo-pc|testalarm|{nummer}",
+        "rechnername": "demo-pc",
+        "stufe": HARD,
+        "text": f"Testalarm Nr. {nummer} (nur zur Vorführung)",
+    }
 
 
 # --- Flask ---
@@ -323,6 +382,10 @@ def erstelle_app(datenquelle=None, uhr=None):
         datenquelle = datenquelle_aus_umgebung()
     if uhr is None:
         uhr = uhr_fuer(datenquelle)
+    mit_testalarm = ist_testalarm_erlaubt(datenquelle)
+    # Hier merkt sich die App die ausgelösten Testalarme, solange sie läuft.
+    # Nach einem Neustart ist die Liste wieder leer.
+    testalarme = []
 
     app = Flask(__name__)
 
@@ -347,7 +410,35 @@ def erstelle_app(datenquelle=None, uhr=None):
             zeilen=zeilen,
             darstellung=DARSTELLUNG,
             offline_minuten=int(OFFLINE_NACH.total_seconds() // 60),
+            abfrage_sekunden=ABFRAGE_SEKUNDEN,
+            mit_testalarm=mit_testalarm,
         )
+
+    # Diese Adresse liefert keine Seite, sondern Daten im JSON-Format. Sie ist
+    # für static/alarm.js gedacht, das sie regelmäßig im Hintergrund abfragt.
+    @app.route("/alarme.json")
+    def alarme():
+        """Gibt die Probleme, die einen Alarmton auslösen, als JSON zurück."""
+        jetzt = uhr()
+        clients = datenquelle.hole_clients()
+        probleme = aktuelle_probleme(clients, jetzt)
+        # jsonify() wandelt das Python-Wörterbuch in JSON um und setzt den
+        # passenden Typ, damit der Browser weiß, dass Daten kommen.
+        # Testalarme hinten anhängen. Für alarm.js sehen sie aus wie echte.
+        return jsonify({"alarme": alarm_meldungen(probleme) + testalarme})
+
+    # methods=["POST"]: Diese Adresse ändert etwas auf dem Server. Dafür
+    # nimmt man POST, nicht GET. GET-Adressen ruft der Browser manchmal von
+    # selbst auf (z. B. beim Vorausladen), und das soll keinen Alarm auslösen.
+    @app.route("/demo/testalarm", methods=["POST"])
+    def testalarm():
+        """Legt einen erfundenen Alarm an, der bei /alarme.json mitkommt."""
+        if not mit_testalarm:
+            abort(404)  # mit echten Daten gibt es diese Adresse nicht
+        neuer_alarm = baue_testalarm(len(testalarme) + 1)
+        testalarme.append(neuer_alarm)
+        # 201 heißt "angelegt": Der Server hat etwas Neues erzeugt.
+        return jsonify({"testalarm": neuer_alarm}), 201
 
     return app
 

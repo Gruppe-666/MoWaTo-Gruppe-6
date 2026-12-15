@@ -11,6 +11,12 @@
     anderen Adresse läuft, z. B. im Cluster.
   #}
   <link rel="stylesheet" href="{{ url_for('static', filename='stil.css') }}">
+  {#
+    defer: Der Browser lädt das Skript nebenbei und führt es erst aus, wenn
+    die ganze Seite da ist. Sonst gäbe es den Knopf noch nicht, den das
+    Skript sucht.
+  #}
+  <script src="{{ url_for('static', filename='alarm.js') }}" defer></script>
 </head>
 <body>
   {#
@@ -25,7 +31,39 @@
   <header class="kopfleiste">
     <h1>MoWaTo Monitoring</h1>
     <p class="stand">Stand: {{ stand }}</p>
+    {#
+      Knopf für den Alarmton. Er ist zuerst versteckt (hidden) und wird erst
+      von alarm.js eingeblendet. Ohne JavaScript bliebe sonst ein Knopf
+      stehen, der nichts tut.
+      data-...: Werte für alarm.js. Die Adresse kommt von url_for, damit sie
+      wie beim Stylesheet auch unter einer anderen Adresse stimmt.
+      aria-pressed: sagt Bildschirmlesern, ob der Knopf gerade "an" ist.
+    #}
+    <div class="kopf-knoepfe">
+      <button type="button" id="ton-knopf" class="kopf-knopf" hidden
+              aria-pressed="false"
+              data-adresse="{{ url_for('alarme') }}"
+              data-sekunden="{{ abfrage_sekunden }}">🔕 Ton aus</button>
+      {#
+        Testalarm zum Vorführen. Nur mit Mock-Daten (mit_testalarm), damit
+        im echten Betrieb niemand Fake-Alarme auslösen kann.
+      #}
+      {% if mit_testalarm %}
+      <button type="button" id="testalarm-knopf" class="kopf-knopf" hidden
+              data-adresse="{{ url_for('testalarm') }}">🧪 Testalarm</button>
+      {% endif %}
+    </div>
   </header>
+
+  {#
+    Hinweis, wenn ein neuer Alarm hereinkommt. alarm.js füllt den Text und
+    blendet ihn ein. role="alert": Bildschirmleser lesen ihn sofort vor.
+  #}
+  <div id="neue-alarme" class="neue-alarme" role="alert" hidden>
+    <strong>Neuer Alarm:</strong>
+    <span id="neue-alarme-text"></span>
+    <a href="{{ url_for('uebersicht') }}">Seite aktualisieren</a>
+  </div>
 
   <main>
     <section aria-labelledby="titel-blick">
