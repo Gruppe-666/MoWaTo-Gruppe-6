@@ -53,6 +53,6 @@ measurements along under `details`. Still open:
 
 ## Clean-up
 
-- [ ] `deployment-diagram.md` is in the main folder instead of in `docs/`.
+- [x] `deployment-diagram.md` is in `docs/` now (it was in the main folder).
 - [ ] In the Inventory, "The CI only tests on Linux" is outdated. Since
       PR #16 there is a Windows pipeline; the point can be ticked off.

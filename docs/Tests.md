@@ -7,12 +7,16 @@ is merged.
 ## Running tests
 
 ```bash
-python -m pytest                                        # all tests
-python -m pytest -v                                     # with the name of every single test
-python -m pytest tests/client/alerting/test_alarm.py   # only one file
-python -m pytest tests/frontend                         # only one folder
-python -m pytest -k hard_limit                          # only tests with "hard_limit" in the name
+pytest                                        # all tests
+pytest -v                                     # with the name of every single test
+pytest tests/client/alerting/test_alarm.py    # only one file
+pytest tests/frontend                         # only one folder
+pytest -k hard_limit                          # only tests with "hard_limit" in the name
 ```
+
+`pytest` works from any folder. The settings are in `pyproject.toml`: they
+put the project folder on the import path (`pythonpath`), so `import src...`
+always works, and they look for tests in `tests/` (`testpaths`).
 
 ## Where tests live
 
@@ -52,11 +56,11 @@ Rule: `module_name.py` belongs to `test_module_name.py` in the mirrored
 folder. Test functions start with `test_`, otherwise pytest does not find
 them.
 
-Every test folder has an (empty) `__init__.py`. It makes the folder a Python
-package, so pytest tells `tests/backend/test_app.py` and
-`tests/frontend/test_app.py` apart by their folder. Without it, two files
-with the same name give the error `import file mismatch`. **New test folder
-= new empty `__init__.py`.**
+Every test folder has an (empty) `__init__.py`, the `tests/` folder too. It
+makes each folder a Python package, so pytest gives every test file a unique
+name such as `tests.backend.test_app` and `tests.frontend.test_app`. Two
+files with the same name are therefore fine. Without `__init__.py` they give
+the error `import file mismatch`. **New test folder = new empty `__init__.py`.**
 
 ## Unit tests and integration tests
 
@@ -82,8 +86,8 @@ In the CI both kinds run as separate steps. That way GitHub shows at once
 whether unit or integration tests are red:
 
 ```bash
-python -m pytest --ignore=tests/integration   # only unit tests
-python -m pytest tests/integration            # only integration tests
+pytest --ignore=tests/integration   # only unit tests
+pytest tests/integration            # only integration tests
 ```
 
 ## Database tests
@@ -108,7 +112,7 @@ export MOWATO_TEST_DATABASE_URL=postgresql://mowato:only-for-tests@127.0.0.1:554
 # Windows (PowerShell)
 $env:MOWATO_TEST_DATABASE_URL = "postgresql://mowato:only-for-tests@127.0.0.1:55432/mowato_test"
 
-python -m pytest tests/backend
+pytest tests/backend
 
 # Stop the test database (--rm deletes it at the same time)
 docker stop mowato-test-db
@@ -125,6 +129,18 @@ test affects another one.
 All other backend tests need no database. There the app gets a `FakeStorage`
 through `create_app(storage, config)`, which keeps everything in a list. This
 is the same pattern as `mail_sender` in `alarm.py`.
+
+## Code checks (lint)
+
+Ruff checks the code for mistakes and style. Its rules are in `pyproject.toml`,
+the same for the editor and the CI:
+
+```bash
+ruff check .    # show problems
+ruff check --fix .  # fix the simple ones automatically; check the diff afterwards
+```
+
+Run `ruff check .` before every push. The CI runs the same command.
 
 ## Structure of a test
 

@@ -1,7 +1,7 @@
-pytest
-psutil
-ruff
-# Flask for frontend and backend; the other packages of the backend
-# (PostgreSQL driver, server) are in src/backend/requirements.txt.
-flask
+# Runtime packages for the whole project: what the agent, the backend and
+# the frontend need to run. For development install requirements-dev.txt
+# instead; it includes this file.
+# Minimum versions: the ones we test with (installed in .venv).
+psutil>=7.2
 -r src/backend/requirements.txt
+-r src/frontend/requirements.txt

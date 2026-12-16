@@ -1,6 +1,6 @@
 # What the frontend needs to run, without tools for tests.
 # A Docker image would install only this file.
 # For development the requirements.txt in the main folder is enough.
-flask
+flask>=3.1
 # Server for production, as in the backend. Pure Python, Windows and Linux.
-waitress
+waitress>=3.0

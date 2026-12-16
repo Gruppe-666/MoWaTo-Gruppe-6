@@ -1,0 +1,9 @@
+# Tools for development and CI, on top of the runtime packages.
+# CI and local work install this file: pip install -r requirements-dev.txt
+-r requirements.txt
+# Test runner (the tests are written with pytest).
+pytest>=9.2
+# Linter and formatter (rules in pyproject.toml). Exact minor version: new
+# Ruff releases add rules, and the CI should not turn red overnight without
+# a code change.
+ruff~=0.17.6

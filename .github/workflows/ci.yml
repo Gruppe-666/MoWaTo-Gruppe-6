@@ -9,6 +9,12 @@ jobs:
   test:
     runs-on: ubuntu-latest
 
+    # Two Python versions, so that a version-specific problem shows early.
+    # 3.14 is the minimum (decision 0013), 3.15 is the version of the Docker images.
+    strategy:
+      matrix:
+        python-version: ["3.14", "3.15"]
+
     # An empty PostgreSQL database only for the tests in
     # tests/backend/db/test_database.py. It is deleted after the run.
     services:
@@ -36,17 +42,19 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.15"
+          python-version: ${{ matrix.python-version }}
           cache: pip
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        # requirements-dev.txt contains the runtime packages and the tools (pytest, ruff).
+        run: pip install -r requirements-dev.txt
 
       - name: Check code quality
-        run: python -m ruff check --select E9,F63,F7,F82 .
+        # The rules come from pyproject.toml, the same as in the editor.
+        run: ruff check .
 
       - name: Run unit tests
-        run: python -m pytest --ignore=tests/integration
+        run: pytest --ignore=tests/integration
 
       - name: Run integration tests
-        run: python -m pytest tests/integration
+        run: pytest tests/integration

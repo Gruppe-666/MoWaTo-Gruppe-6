@@ -14,14 +14,17 @@ stores them and shows them in a web interface.
 
 ## Quick start
 
+Needs Python 3.14 or newer (see [decision 0013](docs/decisions/0013-python-version.md)).
+
 ```bash
 git clone https://github.com/Gruppe-666/MoWaTo-Gruppe-6.git
 cd MoWaTo-Gruppe-6
 python -m venv .venv
 # Windows:      .venv\Scripts\activate
 # Linux/macOS:  source .venv/bin/activate
-pip install -r requirements.txt
-python -m pytest
+pip install -r requirements-dev.txt
+pytest
+ruff check .
 ```
 
 Try the agent (from the main folder):
@@ -69,7 +72,9 @@ All documents at a glance: [docs/README.md](docs/README.md)
 ├── tests/              Automated tests (pytest), same folders as src/
 ├── mowato.py           Start file of the agent
 ├── start_local.py      Starts everything locally for trying out
-├── requirements.txt    Python dependencies
+├── pyproject.toml      Settings for pytest and ruff
+├── requirements.txt    Python dependencies (programs)
+├── requirements-dev.txt  Plus tools for tests and lint
 └── Vagrantfile         VM in which K3s runs for the deployment
 ```
 

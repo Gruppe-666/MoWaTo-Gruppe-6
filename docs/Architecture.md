@@ -177,12 +177,13 @@ looks for them.
 │   └── test_start_local.py   Tests of start_local.py
 ├── mowato.py                 Start file of the agent
 ├── start_local.py            Starts everything locally for trying out
-├── deployment-diagram.md     Deployment diagram
+├── pyproject.toml            Settings for pytest and ruff
 ├── AGENTS.md                 Instructions for AI assistants
 ├── CONTRIBUTING.md
 ├── LICENSE
 ├── README.md
-├── requirements.txt
+├── requirements.txt          Packages to run the programs
+├── requirements-dev.txt      Plus pytest and ruff, for development and CI
 └── Vagrantfile               VM with K3s for the deployment
 ```
 

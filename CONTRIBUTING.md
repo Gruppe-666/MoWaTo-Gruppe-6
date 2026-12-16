@@ -28,7 +28,7 @@ flowchart LR
    git switch -c feature/short-description
    ```
 3. **Work:** Rather many small commits than one big one at the end.
-4. **Check:** Run `python -m pytest` before pushing.
+4. **Check:** Run `pytest` and `ruff check .` before pushing.
 5. **Pull request:** Open a PR against `main` on GitHub. The template fills
    in automatically, please work through all points.
 6. **Review:** At least one other person looks over it. Whoever reviews asks
@@ -74,7 +74,8 @@ Examples:
 A task is only done when all points are met:
 
 - [ ] The code does what the issue describes.
-- [ ] There are tests for the new behaviour, and `python -m pytest` passes.
+- [ ] There are tests for the new behaviour, and `pytest` passes.
+- [ ] `ruff check .` reports no problems.
 - [ ] The CI on GitHub is green.
 - [ ] New functions have a docstring (see
       [Coding guidelines](docs/Coding-Guidelines.md)).

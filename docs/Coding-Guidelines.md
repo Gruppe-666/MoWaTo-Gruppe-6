@@ -80,7 +80,20 @@ The project runs on several clients. Therefore:
 - Committed by accident? Tell the team at once. The password must then be
   changed; deleting it in the next commit is not enough.
 
+## Tools
+
+Rules for the code checker Ruff are in `pyproject.toml`. Before every push run:
+
+```bash
+ruff check .
+```
+
+The editor uses the same rules, so most problems are shown while you type.
+
 ## New dependencies
 
-A new library only goes into `requirements.txt` after a short agreement in
-the team. The pull request says what it is needed for.
+A new library only goes into a requirements file after a short agreement in
+the team. The pull request says what it is needed for. Runtime packages go
+into `requirements.txt` (or `src/backend/requirements.txt` and
+`src/frontend/requirements.txt`), tools for development into
+`requirements-dev.txt`. Write the minimum version, e.g. `flask>=3.1`.

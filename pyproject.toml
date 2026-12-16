@@ -1,0 +1,33 @@
+# Settings for the development tools (pytest, ruff).
+# Every tool reads this file, so the editor, the terminal and the CI
+# all use the same rules.
+#
+# There is no [project] or [build-system] table on purpose: MoWaTo is not
+# installed as a package. We only run it from the project folder.
+
+[tool.pytest.ini_options]
+# Run tests from any folder and with plain "pytest": put the project root
+# on sys.path so "import src..." always works. Before this line only
+# "python -m pytest" found the code, because it adds the current folder.
+pythonpath = ["."]
+testpaths = ["tests"]
+# Every test folder has an __init__.py, so the default import mode
+# ("prepend") gives each test module a unique name (tests.client....,
+# tests.backend....). Two files may then share a name like test_app.py.
+addopts = ["-ra", "--strict-markers"]
+
+[tool.ruff]
+# The oldest Python version we support; see docs/decisions/0013-python-version.md.
+target-version = "py314"
+line-length = 100
+# Vendored third-party JavaScript is not our code, so ruff leaves it alone.
+extend-exclude = ["src/frontend/static/vendor"]
+
+[tool.ruff.lint]
+# E/W: pycodestyle (PEP 8 style), F: pyflakes (real bugs, e.g. unused names),
+# I: import order, B: bugbear (common Python pitfalls), UP: modern Python syntax.
+select = ["E", "W", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.isort]
+# Our own code is sorted as a separate block at the end of the imports.
+known-first-party = ["src"]

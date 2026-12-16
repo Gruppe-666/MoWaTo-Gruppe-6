@@ -24,7 +24,7 @@ code. New team members best read in this order:
 | [Frontend plan](Frontend-Plan.md) | Structure of the frontend, first with mock data |
 | [Client open questions](Client-Open-Questions.md) | What stayed open in the review of the client |
 | [Sequence diagrams](Sequence-Diagrams.md) | How the parts talk to each other, step by step |
-| [Deployment diagram](../deployment-diagram.md) | How the agent runs on a computer |
+| [Deployment diagram](deployment-diagram.md) | How the agent runs on a computer |
 | [Deployment](Deployment.md) | Running backend and database in K3s |
 | [Infrastructure and lock-in](Infrastructure-and-Lock-in.md) | Services used, dependency on providers and countermeasures |
 

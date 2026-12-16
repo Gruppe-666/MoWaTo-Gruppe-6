@@ -81,6 +81,8 @@ measurement does not arrive, it buffers it and sends it with the next run.
 | `.github/workflows/client-build.yml` | Builds the agent with PyInstaller for Linux and Windows, real measurement as smoke test; on `main` uploads to the release `latest` ([0017](decisions/0017-client-release-latest.md)) | runs on GitHub | Linux, Windows | ✅ build green on both, release only on `main` |
 | `deploy/k3s/` | Manifests: namespace, backend (Keel annotations), ingress `backend.mowato.local`, CronJob `cleanup` at 03:00, frontend with basic auth on `frontend.mowato.local`; `secrets.yaml.example` without real values | `kubectl apply -f deploy/k3s/` (done by `deploy.sh`) | K3s | ⚠️ YAML parsed only, not tried in the VM yet |
 | `Vagrantfile`, `deploy/vagrant/` | Test VM (VirtualBox, Ubuntu 24.04): K3s, PostgreSQL as Docker container outside K3s, secrets, Keel, first deploy ([0014](decisions/0014-vagrant-test-vm.md)–[0016](decisions/0016-database-outside-k3s.md)) | `python deploy/vagrant/setup_vm.py`, see [Deployment](Deployment.md) | host: Windows and Linux | ⚠️ `vagrant validate`, `bash -n` only; first `vagrant up` open |
+| `pyproject.toml` | Settings for pytest (import path, test folder) and ruff (rules, line length, `src` counts as our own code); no build settings, MoWaTo is not installed as a package. The start commands do not change | read by `pytest` and `ruff check .` | all | – (configuration) |
+| `requirements.txt`, `requirements-dev.txt`, `src/backend/requirements.txt`, `src/frontend/requirements.txt` | Packages with minimum versions. `requirements.txt`: runtime packages (includes the backend and frontend lists). `requirements-dev.txt`: adds pytest and ruff (ruff pinned to a minor version) | `pip install -r requirements-dev.txt` | all | – (configuration) |
 
 The data folder comes from `src/client/system/paths.py`: on Windows
 `%LOCALAPPDATA%\MoWaTo\`, on Linux `$XDG_STATE_HOME/MoWaTo/` (otherwise
@@ -306,7 +308,7 @@ These points were noticed while looking through the code. They are good
 issues. Please tick them off or remove them when done.
 
 - [ ] Not all functions have docstrings.
-- [ ] `deployment-diagram.md` is in the main folder instead of `docs/`.
+- [x] `deployment-diagram.md` is in `docs/` now (it was in the main folder).
 - [x] The CI tests on Linux and Windows
       ([decision 0001](decisions/0001-operating-systems.md)).
 - [ ] The CI uses a fixed Python version. Agree in the team which version

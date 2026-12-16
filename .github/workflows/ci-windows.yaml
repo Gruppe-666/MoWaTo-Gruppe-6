@@ -16,17 +16,20 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.15"
+          # 3.14 is the minimum version (decision 0013). Windows runs are slow, so only one version.
+          python-version: "3.14"
           cache: pip
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        # requirements-dev.txt contains the runtime packages and the tools (pytest, ruff).
+        run: pip install -r requirements-dev.txt
 
       - name: Check code quality
-        run: python -m ruff check --select E9,F63,F7,F82 .
+        # The rules come from pyproject.toml, the same as in the editor.
+        run: ruff check .
 
       - name: Run unit tests
-        run: python -m pytest --ignore=tests/integration
+        run: pytest --ignore=tests/integration
 
       - name: Run integration tests
-        run: python -m pytest tests/integration
+        run: pytest tests/integration

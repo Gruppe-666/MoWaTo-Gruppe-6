@@ -7,7 +7,7 @@ This guide takes you from an empty computer to your first pull request.
 | Program | What for | Check with |
 |---|---|---|
 | [Git](https://git-scm.com/) | Version control | `git --version` |
-| [Python](https://www.python.org/) 3.12 or newer | Programming language of the project | `python --version` |
+| [Python](https://www.python.org/) 3.14 or newer (decision [0013](decisions/0013-python-version.md)) | Programming language of the project | `python --version` |
 | Editor, e.g. [VS Code](https://code.visualstudio.com/) with the Python extension | Writing code | – |
 | GitHub account with access to `Gruppe-666` | Issues, pull requests | – |
 
@@ -36,19 +36,23 @@ Activate it (you have to repeat this in every new terminal):
 | Linux / macOS | `source .venv/bin/activate` |
 
 Then `(.venv)` appears at the start of the terminal line. Now install the
-dependencies:
+dependencies. `requirements-dev.txt` contains the programs' packages and the
+tools for tests and lint (pytest, ruff):
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 ```
 
 ## 3. Check that everything runs
 
 ```bash
-python -m pytest
+pytest
+ruff check .
 ```
 
-At the end there should be a summary with only passed tests. If not, see
+`pytest` runs the tests, `ruff check .` checks the code style. At the end
+of `pytest` there should be a summary with only passed tests, and `ruff check .`
+should print `All checks passed!`. If not, see
 [Common problems](#common-problems).
 
 Try the agent:
@@ -124,7 +128,7 @@ Good first tasks that come from the
 | Problem | Cause and solution |
 |---|---|
 | `python` is not found | On Linux/macOS it is often called `python3`. On Windows reinstall Python with "Add to PATH". |
-| `ModuleNotFoundError: No module named 'psutil'` or `'flask'` | The venv is not activated or `pip install -r requirements.txt` is missing. |
+| `ModuleNotFoundError: No module named 'psutil'` or `'flask'` | The venv is not activated or `pip install -r requirements-dev.txt` is missing. |
 | `ModuleNotFoundError: No module named 'src'` when starting the frontend | Not started from the main folder, or `python src/frontend/app.py` used instead of `python -m src.frontend.app`. |
 | `start_local.py`: "Docker is not installed or not running" | Start Docker Desktop (Windows) or the Docker service (Linux), or use `--mock-only`. |
 | `start_local.py`: frontend or backend stops right away | Port 5000 or 5001 is already in use, e.g. by a frontend started by hand. Stop it first. |

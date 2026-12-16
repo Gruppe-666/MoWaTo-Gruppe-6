@@ -1,10 +1,10 @@
 # What the backend needs to run, without tools for tests.
 # The Docker image installs only this file (src/backend/Dockerfile).
 # The requirements.txt in the main folder includes it with -r.
-flask
+flask>=3.1
 # Driver for PostgreSQL (decision 0005); [binary] brings the C library
 # libpq along, so it runs without an extra installation.
-psycopg[binary]
+psycopg[binary]>=3.3
 # Server for production; the built-in Flask server is only meant for
 # development. Pure Python, runs on Windows and Linux.
-waitress
+waitress>=3.0

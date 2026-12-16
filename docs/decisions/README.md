@@ -46,6 +46,7 @@ decision is written, and the old one gets the status "superseded by 00XX".
 | [0010](0010-image-registry-ghcr.md) | The backend image is in the GitHub Container Registry | accepted |
 | [0011](0011-project-language-english.md) | The project language is English | accepted |
 | [0012](0012-architecture-layers.md) | Three programs, one shared package, folders by layer | accepted |
+| [0013](0013-python-version.md) | Python 3.14 is the minimum, CI tests 3.14 and 3.15 | accepted |
 | [0014](0014-vagrant-test-vm.md) | A Vagrant VM with VirtualBox and Ubuntu 24.04 runs K3s | accepted |
 | [0015](0015-keel-pull-deployment.md) | Keel in K3s rolls out new images (pull instead of push) | accepted |
 | [0016](0016-database-outside-k3s.md) | PostgreSQL runs as a Docker container outside K3s | accepted |
@@ -63,4 +64,3 @@ Concrete questions and suggestions about the client: [Client open questions](../
 - Thresholds per metric (the metrics themselves: see [Goals](../Goals.md#measurements); measuring interval: one minute, see 0003)
 - Time zone and schema version in the data format (basic format: see 0006, client ID: see 0009)
 - Handling of configuration, secrets, updates and outages
-- Python version for development and CI
