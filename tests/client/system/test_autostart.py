@@ -49,6 +49,7 @@ def test_systemd_files():
     assert 'ExecStart="/venv/bin/python" "/repo/mowato.py" run' in service
     assert "Type=oneshot" in service
     assert "OnUnitActiveSec=1min" in timer
+    assert "AccuracySec=1s" in timer
     assert "WantedBy=timers.target" in timer
 
 

@@ -46,10 +46,12 @@ else
 fi
 
 # Wait until the node exists and is ready. Right after the start, K3s
-# needs a moment before kubectl can answer.
+# needs a moment before kubectl can answer. After that the list of nodes is
+# still empty for a while, and "kubectl wait" fails on an empty list. So we
+# wait until a node shows up.
 echo "Waiting for the K3s node ..."
 for _ in $(seq 1 60); do
-    if kubectl get nodes >/dev/null 2>&1; then
+    if kubectl get nodes -o name 2>/dev/null | grep -q .; then
         break
     fi
     sleep 5
@@ -62,5 +64,13 @@ mkdir -p /home/vagrant/.kube
 cp /etc/rancher/k3s/k3s.yaml /home/vagrant/.kube/config
 chown -R vagrant:vagrant /home/vagrant/.kube
 chmod 600 /home/vagrant/.kube/config
+
+# The kubectl of K3s ignores ~/.kube/config unless KUBECONFIG names it.
+# Files in /etc/profile.d are read at every login, so also by "vagrant ssh".
+cat > /etc/profile.d/mowato-kubeconfig.sh <<'EOF2'
+if [ -r "$HOME/.kube/config" ]; then
+    export KUBECONFIG="$HOME/.kube/config"
+fi
+EOF2
 
 echo "K3s is ready."
