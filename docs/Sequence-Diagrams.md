@@ -197,7 +197,7 @@ The scheduler of the operating system starts `python mowato.py run` every
 minute ([decision 0003](decisions/0003-scheduled-measurement.md)). The agent
 measures all values with `psutil`. It only asks its own operating system,
 without network traffic. It passes every measurement with a limit by function
-call to `check_alarm` in [alarm.py](../src/client/alarm.py). `check_value`
+call to `check_alarm` in [alarm.py](../src/client/alerting/alarm.py). `check_value`
 compares with `>`. A value **exactly** on the limit is therefore not yet an
 excess.
 

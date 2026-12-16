@@ -26,17 +26,11 @@ import sys
 import time
 from pathlib import Path
 
-from src.client import (
-    autostart,
-    checks,
-    config,
-    delivery,
-    measurement,
-    message,
-    output,
-    paths,
-    storage,
-)
+from src.client import output
+from src.client.alerting import checks
+from src.client.collect import measurement
+from src.client.system import autostart, config, paths
+from src.client.transport import delivery, message, storage
 
 logger = logging.getLogger(__name__)
 

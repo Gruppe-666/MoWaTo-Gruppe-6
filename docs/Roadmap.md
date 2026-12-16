@@ -81,7 +81,7 @@ Goal: The agent runs in the background and transmits data regularly.
 - [x] Move the agent to `src/client/` (one entry point: `python mowato.py`)
 - [x] Send measurements in the agreed interval (every minute, decision 0003)
 - [x] Behaviour when the backend is unreachable (buffer, send again later):
-      folder `buffer/`, see `src/client/delivery.py`
+      folder `buffer/`, see `src/client/transport/delivery.py`
 - [ ] Start the agent as a background service on Windows and Linux
       (implemented with `python mowato.py autostart setup`, but not tried on
       a real computer yet)

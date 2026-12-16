@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
 
     # An empty PostgreSQL database only for the tests in
-    # tests/backend/test_database.py. It is deleted after the run.
+    # tests/backend/db/test_database.py. It is deleted after the run.
     services:
       postgres:
         image: postgres:17
@@ -46,7 +46,7 @@ jobs:
         run: python -m ruff check --select E9,F63,F7,F82 .
 
       - name: Run unit tests
-        run: python -m pytest --ignore=tests/test_integration.py
+        run: python -m pytest --ignore=tests/integration
 
       - name: Run integration tests
-        run: python -m pytest tests/test_integration.py
+        run: python -m pytest tests/integration

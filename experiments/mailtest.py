@@ -4,7 +4,7 @@ Start a test mail server first, e.g. with
     python -m aiosmtpd -n -l localhost:1025
 """
 
-from src.client.alarm import send_email
+from src.client.alerting.alarm import send_email
 
 settings = {
     "server": "localhost",

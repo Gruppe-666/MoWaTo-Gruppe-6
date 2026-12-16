@@ -1,4 +1,4 @@
-"""Shared fixtures for the client tests.
+"""Shared fixtures for the client tests and the contract test (test_contract.py).
 
 pytest loads conftest.py automatically. Every test can request the fixtures
 below as parameters, without importing them.

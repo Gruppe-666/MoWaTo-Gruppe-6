@@ -45,6 +45,7 @@ decision is written, and the old one gets the status "superseded by 00XX".
 | [0009](0009-agent-client-id-privileges-disk.md) | Agent: hostname as client ID, Windows task without admin rights, fullest drive counts | accepted |
 | [0010](0010-image-registry-ghcr.md) | The backend image is in the GitHub Container Registry | accepted |
 | [0011](0011-project-language-english.md) | The project language is English | accepted |
+| [0012](0012-architecture-layers.md) | Three programs, one shared package, folders by layer | accepted |
 
 ## Open questions that need a decision
 

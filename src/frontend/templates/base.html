@@ -35,7 +35,7 @@
 
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="{{ url_for('overview') }}">
+      <a class="brand" href="{{ url_for('pages.overview') }}">
         <span class="brand-mark" aria-hidden="true">◉</span>
         MoWaTo <span class="brand-suffix">Monitoring</span>
       </a>
@@ -49,12 +49,12 @@
       <div class="header-buttons">
         <button type="button" id="sound-button" class="button button-header" hidden
                 aria-pressed="false"
-                data-url="{{ url_for('alarms') }}"
+                data-url="{{ url_for('pages.alarms') }}"
                 data-seconds="{{ poll_seconds }}">🔕 Sound off</button>
         {# Test alarm for demonstrations, only with mock data. #}
         {% if with_test_alarm %}
         <button type="button" id="test-alarm-button" class="button button-header" hidden
-                data-url="{{ url_for('test_alarm') }}">🧪 Test alarm</button>
+                data-url="{{ url_for('pages.test_alarm') }}">🧪 Test alarm</button>
         {% endif %}
       </div>
     </div>

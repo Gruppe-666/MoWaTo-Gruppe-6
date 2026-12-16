@@ -10,11 +10,15 @@ on:
     branches: [main]
     paths:
       - "src/backend/**"
+      - "src/common/**"
+      - "src/__init__.py"
       - ".github/workflows/backend-image.yml"
   pull_request:
     branches: [main]
     paths:
       - "src/backend/**"
+      - "src/common/**"
+      - "src/__init__.py"
       - ".github/workflows/backend-image.yml"
 
 jobs:

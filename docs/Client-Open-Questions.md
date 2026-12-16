@@ -28,7 +28,7 @@ issues. Please tick off or remove points that are done.
 ### 5. Thresholds
 
 The agent checks disk, process count, CPU, RAM and temperature. The
-thresholds are in `config.json` (defaults in `src/client/config.py`, the same
+thresholds are in `config.json` (defaults in `src/client/system/config.py`, the same
 as in the frontend). Only this is still open:
 
 - How high are the thresholds in the end? Especially the temperature

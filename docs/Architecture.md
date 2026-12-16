@@ -37,7 +37,7 @@ flowchart LR
 
 | Part | Task | Status |
 |---|---|---|
-| Client agent | Collect measurements on a client (Windows or Linux), check them against limits and send them to the backend | Done in `src/client/`, see [Client package](#client-package) |
+| Client agent | Collect measurements on a client (Windows or Linux), check them against limits and send them to the backend | Done in `src/client/`, see [Client](#client) |
 | Backend service | Receive client data, check it and provide it to the frontend | Flask in `src/backend/`, see [API.md](API.md); clients authenticate with a key ([0007](decisions/0007-client-authentication.md)) |
 | Database | Store measurements and the device information needed | PostgreSQL ([0005](decisions/0005-database-postgresql.md)); tables `clients` and `measurements` |
 | Web frontend | Provide a monitoring overview of the stored data | Flask in `src/frontend/`; runs with mock data or against the backend, see [Frontend plan](Frontend-Plan.md) and [decision 0002](decisions/0002-frontend-technology.md) |
@@ -46,42 +46,106 @@ flowchart LR
 Network security (HTTPS) still has to be settled before the backend runs
 outside a protected network.
 
-## Client package
+## The rule: three programs, one shared package
 
-The agent is **one** program with one entry point: `python mowato.py`. It is
-split into small modules with one task each:
+Client, backend and frontend are three programs. They run on different
+computers and talk to each other **only over HTTP**, never by importing each
+other's code ([decision 0012](decisions/0012-architecture-layers.md)).
+Whatever more than one of them needs lives in `src/common/`.
+
+```mermaid
+flowchart LR
+    CL[src/client] --> CO[src/common<br/>levels · thresholds · contract]
+    BE[src/backend] --> CO
+    FE[src/frontend] --> CO
+    CL -. "HTTP POST /measurements" .-> BE
+    FE -. "HTTP GET /clients" .-> BE
+```
+
+| May import | `common` | `client` | `backend` | `frontend` |
+|---|---|---|---|---|
+| `src/common/` | ✅ | ❌ | ❌ | ❌ |
+| `src/client/` | ✅ | ✅ | ❌ | ❌ |
+| `src/backend/` | ✅ | ❌ | ✅ | ❌ |
+| `src/frontend/` | ✅ | ❌ | ❌ | ✅ |
+
+`tests/test_architecture.py` checks this table on every test run.
+`tests/test_contract.py` checks that client, backend and frontend use the
+field names from `src/common/contract.py`.
+
+## Common package
 
 | Module | Responsibility |
 |---|---|
-| `agent.py` | Command line (`measure`, `run`, `config`, `autostart`) and the course of a run |
-| `measurement.py` | Collect all measurements with psutil: system, CPU, RAM and swap, disks, network, processes, users, uptime, battery |
-| `temperature.py` | Temperature sensors on Linux (psutil) and Windows (LibreHardwareMonitor) |
-| `message.py` | Bring the measurements into the format of the API ([API.md](API.md)) |
-| `checks.py` | Pass every measurement with its limit to `alarm.py` |
-| `alarm.py` | Alarm levels, logging and optional email (also used by the frontend) |
-| `delivery.py` | Send the measurement to the backend over HTTP, buffer it on errors and send it later |
-| `storage.py` | Write JSON files atomically, manage the buffer |
-| `config.py` | Read `config.json`, default values |
-| `autostart.py` | Start every minute: Windows Task Scheduler or systemd timer |
-| `output.py` | Readable terminal output |
-| `paths.py` | Default data folder on Windows and Linux |
+| `levels.py` | The levels `ok`, `soft`, `hard` and the rule `check_value()`. The agent decides with it whether to log or send mail, the frontend colours the values with it |
+| `thresholds.py` | Default soft and hard limits per value (`DEFAULT_THRESHOLDS`), plus the not yet decided temperature limits (`TEMPERATURE_THRESHOLDS`, only used by the agent) |
+| `contract.py` | Field names of a measurement: `TEXT_FIELDS`, `PERCENT_FIELDS`, `METRIC_FIELDS`, `REQUIRED_FIELDS` ([API.md](API.md#a-measurement)) |
+
+## Client
+
+The agent is **one** program with one entry point: `python mowato.py`. Its
+modules are grouped by task:
+
+| Folder | Module | Responsibility |
+|---|---|---|
+| `client/` | `agent.py` | Command line (`measure`, `run`, `config`, `autostart`) and the course of a run |
+| | `output.py` | Readable terminal output |
+| `collect/` | `measurement.py` | Collect all measurements with psutil: system, CPU, RAM and swap, disks, network, processes, users, uptime, battery |
+| | `temperature.py` | Temperature sensors on Linux (psutil) and Windows (LibreHardwareMonitor) |
+| `alerting/` | `checks.py` | Pass every measurement with its limit to `alarm.py` |
+| | `alarm.py` | Logging and optional email; the levels come from `src/common/levels.py` |
+| `transport/` | `message.py` | Bring the measurements into the format of the API ([API.md](API.md)) |
+| | `delivery.py` | Send the measurement to the backend over HTTP, buffer it on errors and send it later |
+| | `storage.py` | Write JSON files atomically, manage the buffer |
+| `system/` | `config.py` | Read `config.json`, default values (thresholds from `src/common/`) |
+| | `paths.py` | Default data folder on Windows and Linux |
+| | `autostart.py` | Start every minute: Windows Task Scheduler or systemd timer |
 
 A run (`python mowato.py run`) goes like this:
 
 ```mermaid
 flowchart LR
-    M[measurement.measure_all] --> N[message.build_message]
-    N --> S[storage: last_measurement.json]
-    N --> P[checks + alarm: alarm.log, email]
-    N --> V[delivery.deliver_measurement]
+    M[collect: measure_all] --> N[transport: build_message]
+    N --> S[transport/storage: last_measurement.json]
+    N --> P[alerting: checks + alarm → alarm.log, email]
+    N --> V[transport/delivery: deliver_measurement]
     V -->|201| B[(Backend)]
     V -->|unreachable| PU[(buffer/)]
     PU -->|next run| V
 ```
 
-The modules import each other by their full name (`from src.client import
-measurement`). That is why the program has to start from the main folder. The
-start file `mowato.py` takes care of that.
+The modules import each other by their full name (`from src.client.collect
+import measurement`). That is why the program has to start from the main
+folder. The start file `mowato.py` takes care of that.
+
+## Backend
+
+Three layers. Each layer only uses the ones below it:
+
+| Layer | Folder | Content |
+|---|---|---|
+| HTTP | `api/` | One Flask *blueprint* (group of routes) per topic: `status.py` (`GET /status`), `measurements.py` (`POST /measurements`), `clients.py` (`GET /clients`, `GET /clients/<id>/measurements`); `auth.py` (bearer key), `errors.py` (every error as JSON) |
+| Rules | `domain/` | `validation.py`: is a measurement valid? No Flask, no database |
+| Storage | `db/` | `database.py` (`PostgresStorage`), `cleanup.py` (deletes old measurements, nightly CronJob) |
+
+`app.py` only puts the parts together (`create_app(storage, config)`) and
+starts the server; `config.py` reads the environment variables. Because
+`create_app` gets the storage from outside, the tests pass in a fake storage
+and need no database.
+
+## Frontend
+
+Also three layers:
+
+| Layer | Folder | Content |
+|---|---|---|
+| Web | `web/` | `routes.py` (blueprint `pages`: `/`, `/clients/<id>`, `/alarms.json`, `/demo/test-alarm`, `/status`), `errors.py` (error pages), `security.py` (security headers) |
+| Logic | `logic/` | `status.py` (level per measurement and client, offline), `display.py` (symbols, names, values as text, table cells), `overview.py` (overview page), `alarms.py` (which problems play a sound), `detail.py` (detail page, charts) – no Flask |
+| Data | `data/` | `datasource.py` (`MockDataSource`, `ApiDataSource`, `CachingDataSource`), `mock_data.json` |
+
+`app.py` chooses data source and clock, puts the parts together and starts
+the server. `templates/` and `static/` stay next to `app.py`, where Flask
+looks for them.
 
 ## Project structure
 
@@ -90,7 +154,7 @@ start file `mowato.py` takes care of that.
 ├── .github/
 │   ├── ISSUE_TEMPLATE/       Templates for tasks and bugs
 │   ├── skills/               Skills for AI assistants
-│   ├── workflows/            CI on Linux and Windows, backend image
+│   ├── workflows/            CI on Linux and Windows, backend image, client build
 │   └── pull_request_template.md
 ├── docs/
 │   ├── decisions/            Architecture decisions (ADR)
@@ -98,29 +162,33 @@ start file `mowato.py` takes care of that.
 │   └── *.md                  Architecture, API, Inventory, Roadmap, Tests …
 ├── .vscode/                  Editor settings, recommended extensions, MCP for Copilot
 ├── deploy/
-│   └── k3s/                  Manifests for the cluster
+│   ├── k3s/                  Manifests for the cluster
+│   └── vagrant/              Scripts for the VM
 ├── experiments/              Scripts to try things out, not part of the product
 ├── src/
-│   ├── backend/              Flask app (app.py), PostgreSQL access (database.py), cleanup
-│   ├── client/               Local agent and its modules
-│   └── frontend/             Flask app, templates, CSS, data source, status logic, mock data
-├── tests/
-│   ├── backend/              Tests for validation, endpoints and database
-│   ├── frontend/             Tests for app, data source and status logic
-│   ├── test_integration.py   Integration tests: agent and backend together
-│   └── test_*.py             Tests of the client modules from src/client/
+│   ├── common/               Shared by all three: levels, thresholds, field names
+│   ├── client/               Agent: collect/, alerting/, transport/, system/
+│   ├── backend/              api/ (HTTP), domain/ (rules), db/ (PostgreSQL)
+│   └── frontend/             web/ (Flask), logic/ (calculation), data/ (data sources), templates/, static/
+├── tests/                    Same folders as src/, plus:
+│   ├── integration/          Agent and backend together over real HTTP
+│   ├── test_architecture.py  Checks the import rule above
+│   ├── test_contract.py      Checks the shared field names
+│   └── test_start_local.py   Tests of start_local.py
 ├── mowato.py                 Start file of the agent
+├── start_local.py            Starts everything locally for trying out
 ├── deployment-diagram.md     Deployment diagram
 ├── AGENTS.md                 Instructions for AI assistants
 ├── CONTRIBUTING.md
 ├── LICENSE
 ├── README.md
 ├── requirements.txt
-└── Vagrantfile               (planned) VM with K3s for the deployment
+└── Vagrantfile               VM with K3s for the deployment
 ```
 
-The agent lives in `src/client/`. Only its start file `mowato.py` is in the
-main folder. The client tests also stay directly in `tests/` for now.
+Code lives in `src/`; only start files (`mowato.py`, `start_local.py`) are in
+the main folder. Every test lies in the folder that mirrors its module, e.g.
+the test of `src/backend/api/auth.py` is `tests/backend/api/test_auth.py`.
 
 ## Open architecture decisions
 

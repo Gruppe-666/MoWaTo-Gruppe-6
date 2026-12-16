@@ -62,17 +62,19 @@ All documents at a glance: [docs/README.md](docs/README.md)
 ├── docs/               Project documentation
 ├── experiments/        Scripts for trying things out, not part of the product
 ├── src/
-│   ├── client/         Monitoring agent
-│   ├── backend/        Backend (Flask, PostgreSQL)
-│   └── frontend/       Web interface (Flask)
-├── tests/              Automated tests (pytest)
+│   ├── common/         Shared by all three: levels, thresholds, field names
+│   ├── client/         Monitoring agent (collect, alerting, transport, system)
+│   ├── backend/        Backend: api/ (Flask), domain/ (rules), db/ (PostgreSQL)
+│   └── frontend/       Web interface: web/ (Flask), logic/, data/
+├── tests/              Automated tests (pytest), same folders as src/
 ├── mowato.py           Start file of the agent
+├── start_local.py      Starts everything locally for trying out
 ├── requirements.txt    Python dependencies
-└── Vagrantfile         (planned) VM in which K3s runs for the deployment
+└── Vagrantfile         VM in which K3s runs for the deployment
 ```
 
-The current structure of the client is described in
-[docs/Architecture.md](docs/Architecture.md#client-package).
+The structure of client, backend and frontend and the rule between them are
+described in [docs/Architecture.md](docs/Architecture.md).
 
 ## Adding a new metric
 
@@ -82,20 +84,21 @@ without a change.
 
 Example: swap usage in percent is to raise an alarm.
 
-1. **Measure:** Is the value already in `src/client/measurement.py`? Swap is
-   (`measure_ram()`). Otherwise write a function `measure_...()` there and
+1. **Measure:** Is the value already in
+   `src/client/collect/measurement.py`? Swap is (`measure_ram()`). Otherwise write a function `measure_...()` there and
    call it in `measure_all()`.
 2. **To the backend:** All measurements go along under `details` anyway. If
    the value is to become a field of its own, add it in
-   `src/client/message.py` and agree it with the backend
+   `src/client/transport/message.py` and agree it with the backend
    ([API.md](docs/API.md)).
 3. **Check:** Add the threshold to `DEFAULT_THRESHOLDS` in
-   `src/client/config.py` and a text to `DESCRIPTIONS` in
-   `src/client/checks.py`. Nothing more is needed: `check_thresholds()` goes
-   through all thresholds automatically.
-4. **Test:** Write tests in `tests/test_measurement.py` or
-   `tests/test_checks.py`. There `monkeypatch` replaces the `psutil` function
-   with a fixed value, so that the test runs the same on every computer.
+   `src/common/thresholds.py` (then the frontend uses it too) and a text to
+   `DESCRIPTIONS` in `src/client/alerting/checks.py`. Nothing more is
+   needed: `check_thresholds()` goes through all thresholds automatically.
+4. **Test:** Write tests in `tests/client/collect/test_measurement.py` or
+   `tests/client/alerting/test_checks.py`. There `monkeypatch` replaces the
+   `psutil` function with a fixed value, so that the test runs the same on
+   every computer.
 5. **Document:** Update [docs/Goals.md](docs/Goals.md#measurements) and
    [docs/Inventory.md](docs/Inventory.md).
 

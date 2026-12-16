@@ -27,7 +27,7 @@ never go into the code or a commit.
 | `MOWATO_READ_KEY` | yes | Key of the frontend for `GET /clients...`, at least 16 characters |
 | `MOWATO_HOST` | no | Address the server listens on, default `127.0.0.1` (in the container `0.0.0.0`) |
 | `MOWATO_PORT` | no | Port, default `5001` (the frontend uses 5000) |
-| `MOWATO_RETENTION_DAYS` | no | Only for `python -m src.backend.cleanup`: how many days measurements are kept, default 30 |
+| `MOWATO_RETENTION_DAYS` | no | Only for `python -m src.backend.db.cleanup`: how many days measurements are kept, default 30 |
 | `MOWATO_TEST_DATABASE_URL` | no | Only for the tests, see [Tests](Tests.md#database-tests) |
 
 ## Starting
@@ -93,7 +93,7 @@ This is what a measurement looks like that a client sends to
 | `temperature_celsius` | number or `null` | Required, but may be `null` (e.g. Windows without admin rights). |
 
 Further fields are allowed, but not stored. The agent
-(`src/client/message.py`) sends all other measurements (per drive, network,
+(`src/client/transport/message.py`) sends all other measurements (per drive, network,
 processes, users, battery …) along under `details`.
 
 ## Answers
@@ -161,7 +161,7 @@ curl -H "Authorization: Bearer read-key-0123456789" http://127.0.0.1:5001/client
 ## Database
 
 Two tables in PostgreSQL ([decision 0005](decisions/0005-database-postgresql.md)),
-created in `src/backend/database.py`:
+created in `src/backend/db/database.py`:
 
 ```mermaid
 erDiagram
