@@ -91,7 +91,7 @@ modules are grouped by task:
 | `client/` | `agent.py` | Command line (`measure`, `run`, `config`, `autostart`) and the course of a run |
 | | `output.py` | Readable terminal output |
 | `collect/` | `measurement.py` | Collect all measurements with psutil: system, CPU, RAM and swap, disks, network, processes, users, uptime, battery |
-| | `temperature.py` | Temperature sensors on Linux (psutil) and Windows (LibreHardwareMonitor) |
+| | `temperature.py` | Temperature sensors on Linux (psutil); on Windows no temperature is measured |
 | `alerting/` | `checks.py` | Pass every measurement with its limit to `alarm.py` |
 | | `alarm.py` | Logging and optional email; the levels come from `src/common/levels.py` |
 | `transport/` | `message.py` | Bring the measurements into the format of the API ([API.md](API.md)) |

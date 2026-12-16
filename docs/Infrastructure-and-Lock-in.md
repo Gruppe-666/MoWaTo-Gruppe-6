@@ -13,7 +13,6 @@ the case for MoWaTo and what we do about it.
 - GitHub Container Registry: container image of the backend
   ([decision 0010](decisions/0010-image-registry-ghcr.md))
 - Python and psutil: collecting measurements
-- PyLibreHardwareMonitor: temperature sensors, only on Windows
 - Flask: web frontend and backend ([decision 0002](decisions/0002-frontend-technology.md),
   [0004](decisions/0004-backend-technology.md))
 - PostgreSQL: database ([decision 0005](decisions/0005-database-postgresql.md))
@@ -36,7 +35,6 @@ the case for MoWaTo and what we do about it.
 | GitHub Actions | High | The pipeline syntax only exists at GitHub. |
 | GitHub Container Registry | Low | Any other registry works; only the workflow and `image:` in `deploy/k3s/` change. |
 | Python, psutil, pytest, Ruff | Low | Run on any computer, independent of the Git provider. |
-| PyLibreHardwareMonitor | Medium | Only exists for Windows; on Linux psutil reads the temperature. |
 | Flask | Low | Widespread open-source framework; data source and status logic are separate from it. |
 | PostgreSQL | Low | Open source, runs anywhere; access is wrapped in `src/backend/db/database.py`. |
 | Task Scheduler / systemd timer | Medium | Different per operating system; wrapped in `src/client/system/autostart.py`. |

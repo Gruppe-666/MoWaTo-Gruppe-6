@@ -1,8 +1,6 @@
 pytest
 psutil
 ruff
-# Temperature sensors on Windows; on Linux psutil delivers the values.
-PyLibreHardwareMonitor; sys_platform == "win32"
 # Flask for frontend and backend; the other packages of the backend
 # (PostgreSQL driver, server) are in src/backend/requirements.txt.
 flask

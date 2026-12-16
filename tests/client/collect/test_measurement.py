@@ -148,9 +148,9 @@ def test_timestamp_has_no_time_zone():
 
 def test_measure_all_on_this_computer(monkeypatch):
     # Real measurement without fakes: does it run on Windows and Linux (CI)?
-    # Only the temperature is replaced. On Windows it loads .NET via
-    # pythonnet, which sometimes crashes when Python exits. The temperature
-    # has its own tests with fakes (test_temperature.py).
+    # Only the temperature is replaced: sensors differ per computer, and
+    # Windows does not measure it (decision 0019). The temperature has its
+    # own tests with fakes (test_temperature.py).
     monkeypatch.setattr(measurement, "measure_temperature", lambda: {
         "cpu_celsius": None, "values": [], "hint": "replaced in the test"})
 

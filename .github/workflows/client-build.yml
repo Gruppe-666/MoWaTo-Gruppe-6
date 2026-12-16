@@ -52,9 +52,9 @@ jobs:
         run: pip install -r requirements-build.txt
 
       # The real measurement, still without PyInstaller. All unit tests
-      # replace it with a fake, so this is the first place where
-      # LibreHardwareMonitor (.NET via pythonnet) really runs on Windows.
-      # If only the built file fails later, the problem is in the build.
+      # replace it with a fake, so this is the first place where the real
+      # measurement runs on Windows and Linux. If only the built file fails
+      # later, the problem is in the build.
       # -X faulthandler prints the Python stack if the process crashes.
       - name: Real measurement without PyInstaller
         shell: bash
@@ -69,13 +69,11 @@ jobs:
           pyinstaller --onefile --clean --noconfirm --specpath build
           --name mowato-agent mowato.py
 
-      # PyLibreHardwareMonitorLib brings the .dll files for the temperature;
-      # PyInstaller only finds them with --collect-all.
       - name: Build (Windows)
         if: matrix.platform == 'windows'
         run: |
-          pyinstaller --onefile --clean --noconfirm --specpath build --collect-all PyLibreHardwareMonitorLib --name mowato-agent mowato.py
-          pyinstaller --onefile --noconfirm --specpath build --collect-all PyLibreHardwareMonitorLib --noconsole --name mowato-agentw mowato.py
+          pyinstaller --onefile --clean --noconfirm --specpath build --name mowato-agent mowato.py
+          pyinstaller --onefile --noconfirm --specpath build --noconsole --name mowato-agentw mowato.py
 
       # Does the built file start at all, and does it find all packages?
       # "measure --json" really measures, but sends nothing.

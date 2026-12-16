@@ -22,7 +22,6 @@ The packages are listed in [requirements.txt](../requirements.txt) and
 |---|---|---|---|
 | Python | Runtime for agent, backend, frontend and tests | Python Software Foundation License (PSF) | No licence fee |
 | psutil | Process, CPU, memory and uptime measurement | BSD-3-Clause | No licence fee |
-| PyLibreHardwareMonitor | Temperature sensors, only installed on Windows | MPL-2.0 | No licence fee |
 | Flask | Web frontend and backend ([decision 0002](decisions/0002-frontend-technology.md), [0004](decisions/0004-backend-technology.md)); brings Jinja2 and Werkzeug along (both BSD-3-Clause) | BSD-3-Clause | No licence fee |
 | pytest | Automated tests | MIT | No licence fee |
 | Ruff | Code checks in the CI | MIT | No licence fee |
@@ -31,11 +30,6 @@ The packages are listed in [requirements.txt](../requirements.txt) and
 All components listed are free open-source software. If MoWaTo is passed on,
 the licence texts of the included packages should be added or documented in a
 list of dependencies.
-
-PyLibreHardwareMonitor is under the Mozilla Public License 2.0 (MPL-2.0).
-That is a weak copyleft: if you change the files of the package itself and
-pass them on, these changes must also be published under MPL-2.0. Our own
-code, which only uses the package, can stay under MIT.
 
 ## Components still to be checked
 
@@ -72,11 +66,8 @@ of the respective GitHub account.
 
 ## Windows and sensor rights
 
-PyLibreHardwareMonitor is only installed and used on Windows; on Linux
-`psutil` reads the temperatures. For CPU values Windows mostly needs
-administrator rights. The agent deliberately runs without them
-([decision 0009](decisions/0009-agent-client-id-privileges-disk.md)), so the
-CPU temperature is mostly missing on Windows. That costs no licence fee.
+The agent reads temperatures only on Linux, with `psutil`. On Windows no
+temperature is measured ([decision 0019](decisions/0019-no-windows-temperature.md)).
 
 ## Checks for new dependencies
 
@@ -96,8 +87,6 @@ Before a new dependency goes into `requirements.txt`:
 - [MoWaTo MIT licence](../LICENSE)
 - [Python licence](https://docs.python.org/3/license.html)
 - [psutil on PyPI](https://pypi.org/project/psutil/)
-- [PyLibreHardwareMonitor on PyPI](https://pypi.org/project/PyLibreHardwareMonitor/)
-- [LibreHardwareMonitor licence](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/blob/master/LICENSE)
 - [Flask on PyPI](https://pypi.org/project/Flask/)
 - [pytest on PyPI](https://pypi.org/project/pytest/)
 - [Ruff on PyPI](https://pypi.org/project/ruff/)

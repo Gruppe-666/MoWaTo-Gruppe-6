@@ -8,8 +8,8 @@ Unlike the unit tests, almost everything is real here:
   measurement with its real rules.
 
 Only the edges are replaced: the database (FakeStorage), the mail server
-(FakeSmtpServer) and the temperature. The temperature because
-LibreHardwareMonitor is slow and unreliable on Windows without admin rights.
+(FakeSmtpServer) and the temperature. The temperature because sensors differ
+from computer to computer and Windows does not measure it (decision 0019).
 It has its own tests.
 """
 

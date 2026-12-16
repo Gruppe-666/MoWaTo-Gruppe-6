@@ -73,8 +73,8 @@ The agent checks thresholds for disk, process count, CPU, RAM and temperature
 as fields of their own, everything else under `details`.
 
 Note on the temperature: `psutil` only delivers temperatures reliably on
-Linux. On Windows the agent uses PyLibreHardwareMonitor, which mostly needs
-administrator rights ([decision 0009](decisions/0009-agent-client-id-privileges-disk.md)).
+Linux. On Windows the agent measures no temperature
+([decision 0019](decisions/0019-no-windows-temperature.md)).
 
 The thresholds per metric are preliminary defaults in `src/client/system/config.py`
 and still have to be agreed.

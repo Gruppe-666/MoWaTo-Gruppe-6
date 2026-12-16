@@ -46,6 +46,7 @@ decision is written, and the old one gets the status "superseded by 00XX".
 | [0010](0010-image-registry-ghcr.md) | The backend image is in the GitHub Container Registry | accepted |
 | [0011](0011-project-language-english.md) | The project language is English | accepted |
 | [0012](0012-architecture-layers.md) | Three programs, one shared package, folders by layer | accepted |
+| [0019](0019-no-windows-temperature.md) | No temperature measurement on Windows | accepted |
 
 ## Open questions that need a decision
 

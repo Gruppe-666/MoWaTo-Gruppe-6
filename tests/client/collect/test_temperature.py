@@ -1,6 +1,5 @@
-"""Tests for src/client/temperature.py."""
+"""Tests for src/client/collect/temperature.py."""
 
-import sys
 from types import SimpleNamespace
 
 from src.client.collect import temperature
@@ -49,43 +48,26 @@ def test_measure_linux_with_cpu_value(monkeypatch):
     assert result["hint"] is None
 
 
-def test_windows_without_cpu_value_gives_hint(monkeypatch):
-    # list() returns an empty list: "no sensors found".
-    monkeypatch.setattr(temperature, "windows_temperatures", list)
+def test_windows_measures_no_temperature_and_says_why(monkeypatch):
+    def must_not_run():
+        raise AssertionError("Windows must not read the sensors")
+
+    monkeypatch.setattr(temperature, "linux_temperatures", must_not_run)
 
     result = temperature.measure_temperature(operating_system="nt")
 
-    assert result["cpu_celsius"] is None
-    assert result["hint"] == temperature.WINDOWS_HINT
+    assert result == {"cpu_celsius": None, "values": [],
+                      "hint": temperature.WINDOWS_HINT}
+    assert "not measured" in result["hint"]
 
 
-def test_error_in_the_sensor_package_does_not_stop_the_measurement(monkeypatch):
+def test_error_in_the_sensor_driver_does_not_stop_the_measurement(monkeypatch):
     def broken():
-        raise ImportError("PyLibreHardwareMonitor is missing")
+        raise RuntimeError("sensor driver is broken")
 
-    monkeypatch.setattr(temperature, "windows_temperatures", broken)
+    monkeypatch.setattr(temperature, "linux_temperatures", broken)
 
-    result = temperature.measure_temperature(operating_system="nt")
+    result = temperature.measure_temperature(operating_system="posix")
 
     assert result["cpu_celsius"] is None
-    assert "PyLibreHardwareMonitor is missing" in result["hint"]
-
-
-def test_windows_reads_librehardwaremonitor_without_distance_sensors(monkeypatch):
-    class FakeComputer:
-        def __init__(self, **settings):
-            self.cpu = {"Intel Core i5": {"Temperature": {
-                "CPU Package": 55.0,
-                "Core #1 Distance to TjMax": 45.0,
-            }}}
-            self.gpu = {}
-
-    # A fake module in sys.modules: "from PyLibreHardwareMonitor import
-    # Computer" then finds our fake instead of the real package.
-    fake_module = SimpleNamespace(Computer=FakeComputer)
-    monkeypatch.setitem(sys.modules, "PyLibreHardwareMonitor", fake_module)
-
-    values = temperature.windows_temperatures()
-
-    assert values == [{"device": "CPU", "sensor": "Intel Core i5 - CPU Package",
-                       "celsius": 55.0}]
+    assert "sensor driver is broken" in result["hint"]
