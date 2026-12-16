@@ -37,3 +37,6 @@ Thumbs.db
 
 # Local full start (start_local.py): data folder of the agent
 .local/
+
+# Vagrant (deployment test VM): local state of the VM
+.vagrant/
