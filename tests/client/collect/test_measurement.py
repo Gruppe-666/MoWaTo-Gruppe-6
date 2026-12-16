@@ -162,3 +162,48 @@ def test_measure_all_on_this_computer(monkeypatch):
     }
     assert len(measurements["processes"]["by_cpu"]) <= 3
     assert measurements["disks"], "at least one disk expected"
+
+
+def test_kernel_threads_are_recognised_only_on_linux():
+    kthreadd = SimpleNamespace(info={"pid": 2, "ppid": 0})
+    thread = SimpleNamespace(info={"pid": 17, "ppid": 2})
+    program = SimpleNamespace(info={"pid": 4000, "ppid": 1})
+
+    assert measurement.is_kernel_thread(kthreadd, linux=True)
+    assert measurement.is_kernel_thread(thread, linux=True)
+    assert not measurement.is_kernel_thread(program, linux=True)
+    # On Windows PID 2 has no special meaning.
+    assert not measurement.is_kernel_thread(thread, linux=False)
+
+
+def fake_loginctl(arguments):
+    """Answers like loginctl with one login and one background session."""
+    if arguments[0] == "list-sessions":
+        return "2 1000 anna seat0 100 user tty2 no -\n3 1000 anna - 101 manager - no -\n"
+    return (
+        "Name=anna\nTTY=tty2\nRemoteHost=\nTimestamp=Tue 2026-12-15 09:27:32 CET\nClass=user\n"
+        "\n"
+        "Name=anna\nTTY=\nRemoteHost=\nTimestamp=Tue 2026-12-15 09:27:32 CET\nClass=manager\n"
+    )
+
+
+def test_users_from_logind_keeps_only_logins():
+    users = measurement.users_from_logind(execute=fake_loginctl)
+
+    assert users == [{
+        "name": "anna", "terminal": "tty2", "host": None,
+        "logged_in_since": "2026-12-15T09:27:32",
+    }]
+
+
+def test_users_from_logind_without_loginctl():
+    # run_loginctl returns "" if the command is missing or fails.
+    assert measurement.users_from_logind(execute=lambda arguments: "") == []
+
+
+def test_users_fall_back_to_logind_when_psutil_finds_nobody(monkeypatch):
+    monkeypatch.setattr(measurement.psutil, "users", lambda: [])
+    monkeypatch.setattr(measurement, "users_from_logind", lambda: ["from logind"])
+
+    assert measurement.measure_users(linux=True) == ["from logind"]
+    assert measurement.measure_users(linux=False) == []

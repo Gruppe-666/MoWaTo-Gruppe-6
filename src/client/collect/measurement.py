@@ -8,8 +8,10 @@ Runs on Windows and Linux. What a computer does not provide (battery, CPU
 frequency, temperature) is None or an empty list.
 """
 
+import os
 import platform
 import socket
+import subprocess
 import time
 from datetime import datetime
 
@@ -170,6 +172,16 @@ def measure_network():
     }
 
 
+def is_kernel_thread(process, linux=psutil.LINUX):
+    """Checks whether a process is an internal thread of the Linux kernel.
+
+    psutil lists them like programs, often more than 100 of them. They would
+    push every Linux computer over the limit for the number of processes.
+    All of them are kthreadd (PID 2) or one of its children.
+    """
+    return linux and (process.info["pid"] == 2 or process.info.get("ppid") == 2)
+
+
 def prepare_processes():
     """Gets all processes and starts the CPU measurement for each one.
 
@@ -178,7 +190,9 @@ def prepare_processes():
     the first call, evaluate_processes() makes the second one later.
     """
     processes = []
-    for process in psutil.process_iter(["pid", "name", "username"]):
+    for process in psutil.process_iter(["pid", "ppid", "name", "username"]):
+        if is_kernel_thread(process):
+            continue
         try:
             process.cpu_percent(interval=None)
         except (psutil.NoSuchProcess, psutil.AccessDenied):
@@ -221,9 +235,60 @@ def evaluate_processes(processes, process_limit=5):
     }
 
 
-def measure_users():
+def run_loginctl(arguments):
+    """Runs loginctl and returns its output, or "" if that does not work."""
+    try:
+        return subprocess.run(
+            ["loginctl", *arguments], capture_output=True, text=True,
+            check=True, timeout=5,
+            # English output, whatever language the computer uses.
+            env=os.environ | {"LC_ALL": "C"}).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def users_from_logind(execute=run_loginctl):
+    """Asks systemd (loginctl) who is logged in.
+
+    Newer Linux systems such as Ubuntu 26.04 no longer write the file utmp.
+    psutil.users() reads that file and then finds nobody.
+    """
+    listing = execute(["list-sessions", "--no-legend"])
+    session_ids = [line.split()[0] for line in listing.splitlines() if line.strip()]
+    if not session_ids:
+        return []
+
+    # One block of "Name=value" lines per session, separated by empty lines.
+    # loginctl needs one -p per value; it does not accept a list with commas.
+    details = execute([
+        "show-session", *session_ids, "-p", "Name", "-p", "TTY",
+        "-p", "RemoteHost", "-p", "Timestamp", "-p", "Class"])
+
+    users = []
+    for block in details.strip().split("\n\n"):
+        values = dict(
+            line.split("=", 1) for line in block.splitlines() if "=" in line)
+        # Other classes are not logins, e.g. "manager" for background services.
+        if values.get("Class") != "user":
+            continue
+        # The value looks like "Tue 2026-12-15 09:27:32 CET" (local time).
+        try:
+            date, clock = values["Timestamp"].split()[1:3]
+            started = datetime.fromisoformat(f"{date}T{clock}")
+        except (KeyError, ValueError):
+            continue
+        users.append({
+            "name": values.get("Name"),
+            "terminal": values.get("TTY") or None,
+            "host": values.get("RemoteHost") or None,
+            "logged_in_since": started.isoformat(timespec="seconds"),
+        })
+    return users
+
+
+def measure_users(linux=psutil.LINUX):
     """Determines the logged-in users and when they logged in."""
-    return [
+    users = [
         {
             "name": user.name,
             "terminal": user.terminal,
@@ -233,6 +298,9 @@ def measure_users():
         }
         for user in psutil.users()
     ]
+    if not users and linux:
+        return users_from_logind()
+    return users
 
 
 def measure_uptime(now_seconds=None):

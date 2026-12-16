@@ -107,6 +107,8 @@ def systemd_files(python, start_file):
         "[Timer]\n"
         "OnBootSec=1min\n"
         "OnUnitActiveSec=1min\n"
+        # Without this, systemd may delay a run by up to one minute.
+        "AccuracySec=1s\n"
         "\n"
         "[Install]\n"
         "WantedBy=timers.target\n"
