@@ -51,6 +51,15 @@ jobs:
       - name: Install dependencies and PyInstaller
         run: pip install -r requirements-build.txt
 
+      # The real measurement, still without PyInstaller. All unit tests
+      # replace it with a fake, so this is the first place where
+      # LibreHardwareMonitor (.NET via pythonnet) really runs on Windows.
+      # If only the built file fails later, the problem is in the build.
+      # -X faulthandler prints the Python stack if the process crashes.
+      - name: Real measurement without PyInstaller
+        shell: bash
+        run: python -X faulthandler mowato.py measure --json
+
       # --onefile: everything in one file. --specpath build: the generated
       # .spec file goes into the build folder, not into the project folder.
       # mowato.py is the start file in the project folder.
