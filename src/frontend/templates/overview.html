@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, metric_cell %}
+
+{% block title %}Overview{% endblock %}
+
+{#
+  Nothing is calculated here. All texts, classes and numbers come ready-made
+  from display.py. That keeps the template simple and the logic testable.
+#}
+{% block content %}
+<div class="page-header">
+  <h1>Overview</h1>
+  <p class="page-header-text">All clients with their last measurement. Problems are at the top.</p>
+</div>
+
+<section aria-labelledby="title-glance">
+  <h2 id="title-glance" class="visually-hidden">At a glance</h2>
+  <ul class="tiles">
+    {% for tile in tiles %}
+    <li class="tile {{ tile.css_class }}">
+      <span class="tile-number">{{ tile.count }}</span>
+      <span class="tile-title">
+        {% if tile.symbol %}<span aria-hidden="true">{{ tile.symbol }}</span>{% endif %}
+        {{ tile.title }}
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="card" aria-labelledby="title-problems">
+  <h2 id="title-problems">Current problems</h2>
+  {% if problems %}
+  <ul class="problems">
+    {% for problem in problems %}
+    <li class="problem">
+      {{ badge(problem.css_class, problem.symbol, problem.level) }}
+      <a href="{{ problem.detail_url }}">{{ problem.hostname }}</a>
+      <span class="problem-text">{{ problem.text }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="no-problems">
+    <span aria-hidden="true">{{ appearance['ok'].symbol }}</span> No problems
+  </p>
+  {% endif %}
+</section>
+
+<section class="card" aria-labelledby="title-clients">
+  <h2 id="title-clients">All clients</h2>
+  {# In a narrow window the table can be scrolled sideways. #}
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Hostname</th>
+          <th scope="col">Status</th>
+          <th scope="col">Last report</th>
+          {% for column in columns %}
+          <th scope="col" class="number">{{ column }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr class="row-{{ row.status_class }}">
+          <td>
+            <a class="hostname" href="{{ row.detail_url }}">{{ row.hostname }}</a>
+            <span class="operating-system">{{ row.operating_system }}</span>
+          </td>
+          <td>{{ badge(row.status_class, row.status_symbol, row.status_text) }}</td>
+          {# title: the exact date appears when the mouse points at it. #}
+          <td class="muted"><span title="{{ row.last_report_exact }}">{{ row.last_report }}</span></td>
+          {% for cell in row.cells %}
+          {{ metric_cell(cell) }}
+          {% endfor %}
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="{{ columns|length + 3 }}">No clients yet.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section aria-labelledby="title-legend">
+  <h2 id="title-legend" class="visually-hidden">Legend</h2>
+  {# Every entry is its own <li>, so that it does not break in the middle. #}
+  <ul class="legend">
+    <li>{{ badge('level-ok', '✔', 'ok') }} all values in the green zone</li>
+    <li>{{ badge('level-soft', '⚠', 'soft') }} soft limit exceeded</li>
+    <li>{{ badge('level-hard', '✖', 'hard') }} hard limit exceeded</li>
+    <li>{{ badge('level-offline', '⊘', 'offline') }} no report for over {{ offline_minutes }} min, values outdated</li>
+    <li>{{ badge('level-no-data', '?', 'no data') }} never reported</li>
+  </ul>
+  <p class="legend-hint">
+    Bars: usage, for processes relative to the hard limit.
+    There are no thresholds for the temperature yet.
+  </p>
+</section>
+{% endblock %}

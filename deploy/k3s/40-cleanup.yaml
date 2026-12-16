@@ -1,0 +1,32 @@
+# Deletes every night the measurements that are older than the retention
+# period (src/backend/db/cleanup.py, decision 0008).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cleanup
+  namespace: mowato
+spec:
+  # minute hour day month weekday: every day at 03:00.
+  schedule: "0 3 * * *"
+  timeZone: "Europe/Berlin"
+  # If a cleanup is still running, no second one starts.
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: cleanup
+              image: ghcr.io/gruppe-666/mowato-backend:latest
+              imagePullPolicy: Always
+              command: ["python", "-m", "src.backend.db.cleanup"]
+              env:
+                - name: MOWATO_RETENTION_DAYS
+                  value: "30"
+                - name: MOWATO_DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: mowato-secrets
+                      key: MOWATO_DATABASE_URL

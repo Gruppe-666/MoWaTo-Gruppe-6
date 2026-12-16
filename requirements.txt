@@ -1,6 +1,7 @@
-pytest
-psutil
-ruff
-# Temperatursensoren unter Windows; unter Linux liefert psutil die Werte.
-PyLibreHardwareMonitor; sys_platform == "win32"
-flask
+# Runtime packages for the whole project: what the agent, the backend and
+# the frontend need to run. For development install requirements-dev.txt
+# instead; it includes this file.
+# Minimum versions: the ones we test with (installed in .venv).
+psutil>=7.2
+-r src/backend/requirements.txt
+-r src/frontend/requirements.txt

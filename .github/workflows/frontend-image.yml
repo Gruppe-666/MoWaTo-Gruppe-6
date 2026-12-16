@@ -1,0 +1,55 @@
+name: Frontend-Image
+
+# Builds the container image of the frontend and puts it into the GitHub
+# Container Registry (decision 0010). K3s pulls it from there (deploy/k3s/).
+# For pull requests it is only built, not uploaded: that way a broken
+# Dockerfile is noticed before the merge.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/frontend/**"
+      - "src/common/**"
+      - "src/__init__.py"
+      - ".github/workflows/frontend-image.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/frontend/**"
+      - "src/common/**"
+      - "src/__init__.py"
+      - ".github/workflows/frontend-image.yml"
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+
+    # GITHUB_TOKEN may upload packages (images) of this repository.
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Check out the code of the repository
+        uses: actions/checkout@v4
+
+      - name: Log in to the GitHub Container Registry
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and upload the image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: src/frontend/Dockerfile
+          push: ${{ github.event_name == 'push' }}
+          # "latest" for K3s, plus the commit ID, so that you can go back
+          # to an old version.
+          tags: |
+            ghcr.io/gruppe-666/mowato-frontend:latest
+            ghcr.io/gruppe-666/mowato-frontend:${{ github.sha }}

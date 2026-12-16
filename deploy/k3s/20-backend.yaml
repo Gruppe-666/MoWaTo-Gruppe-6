@@ -1,0 +1,73 @@
+# The backend (src/backend/). GitHub builds the image at every push to main
+# (.github/workflows/backend-image.yml, decision 0010).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: mowato
+  # Keel rolls out new images of this deployment (Keel is installed by
+  # deploy/vagrant/keel.yaml). Keel asks GHCR itself ("poll"), GitHub never
+  # connects to the VM.
+  annotations:
+    # "force": roll out when the image behind the tag "latest" has changed,
+    # even though the tag name stays the same.
+    keel.sh/policy: force
+    keel.sh/trigger: poll
+    # How often Keel asks GHCR (cron-like syntax, "@every" = fixed interval).
+    keel.sh/pollSchedule: "@every 2m"
+    # Only the tag "latest" is watched, not the commit tags of the same image.
+    keel.sh/match-tag: "true"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      containers:
+        - name: backend
+          image: ghcr.io/gruppe-666/mowato-backend:latest
+          # With "latest", always check whether there is a newer image.
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 5001
+          # Database URL and keys are in the secret mowato-secrets
+          # (how to create it: docs/Deployment.md). The image sets host and port.
+          envFrom:
+            - secretRef:
+                name: mowato-secrets
+          # Only if /status answers with 200 (database reachable) does K3s
+          # send requests to this pod.
+          readinessProbe:
+            httpGet:
+              path: /status
+              port: 5001
+            periodSeconds: 10
+          # Is the process still alive? Deliberately without the database: if
+          # only the database is gone, restarting the backend does not help.
+          livenessProbe:
+            tcpSocket:
+              port: 5001
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: mowato
+spec:
+  selector:
+    app: backend
+  ports:
+    - port: 5001
+      targetPort: 5001

@@ -1,106 +1,186 @@
-# Frontend-Plan: erst mit Mock-Daten, später mit echten Daten
+# Frontend plan: first with mock data, then with real data
 
-Stand: Dezember 2026. **In Arbeit:** Schritte 1 bis 4 sind umgesetzt, siehe
-[Fortschritt](#fortschritt).
-Stand: Dezember 2026. **Geplant**, noch nicht umgesetzt.
+As of December 2026. Steps 1 to 5 and 7 are implemented, see
+[Progress](#progress).
 
-Technik: Python mit **Flask** und serverseitig erzeugten Seiten, siehe
-[Entscheidung 0002](entscheidungen/0002-frontend-technologie.md).
+Technology: Python with **Flask** and pages generated on the server, see
+[decision 0002](decisions/0002-frontend-technology.md).
 
-## Ziel
+## Goal
 
-Laut [Roadmap](Roadmap.md#m5-web-frontend) soll das Frontend:
+According to the [Roadmap](Roadmap.md#m5-web-frontend) the frontend should:
 
-1. alle Clients mit aktuellem Status zeigen (`ok`, `soft`, `hard`),
-2. für einen Client den Verlauf der Messwerte zeigen,
-3. überschrittene Grenzwerte hervorheben.
+1. show all clients with their current status (`ok`, `soft`, `hard`),
+2. show the history of the measurements for one client,
+3. highlight exceeded limits.
 
-## Warum zuerst Mock-Daten?
+## Why mock data first?
 
-Backend und Datenbank (M3) gibt es noch nicht. Würden wir auf sie warten,
-könnte am Frontend niemand arbeiten. Deshalb liefert eine **Mock-Datenquelle**
-erfundene, aber realistische Daten aus einer JSON-Datei. Das hat drei Vorteile:
+When the frontend work started, backend and database (M3) did not exist yet.
+Had we waited for them, nobody could have worked on the frontend. That is why
+a **mock data source** returns made-up but realistic data from a JSON file.
+This has three advantages:
 
-- Das Frontend kann jetzt schon gebaut und getestet werden.
-- Wir können gezielt schwierige Fälle einbauen (Hardlimit, Client offline,
-  fehlende Temperatur), die in echten Daten selten vorkommen.
-- Das Datenformat der Mock-Daten ist ein erster Vorschlag dafür, was das
-  Backend später liefern muss.
+- The frontend can be built and tested right away.
+- We can build in difficult cases on purpose (hard limit, client offline,
+  missing temperature) that rarely happen in real data.
+- The data format of the mock data was a first proposal for what the backend
+  has to return.
 
-## Aufbau
+## Structure
 
-Die Seiten holen ihre Daten **nie direkt**, sondern immer über eine
-Datenquelle. Die Datenquelle gibt es in zwei Ausführungen mit denselben
-Methoden:
+The pages **never** fetch their data directly, but always through a data
+source. The data source exists in two versions with the same methods:
 
 ```mermaid
 flowchart LR
-    S["Seiten<br/>(app.py + Vorlagen)"] --> ST["status.py<br/>Status berechnen"]
-    S --> DQ{"Datenquelle"}
-    ST --> AL["alarm.py<br/>pruefe_wert()"]
-    DQ -->|jetzt| M["MockDatenquelle<br/>liest mockdaten.json"]
-    DQ -.->|später| A["ApiDatenquelle<br/>fragt das Backend"]
+    S["Pages<br/>(web/routes.py + logic/ + templates)"] --> ST["logic/status.py<br/>calculate status"]
+    S --> DS{"Data source"}
+    ST --> AL["src/common/levels.py<br/>check_value()"]
+    DS -->|mock| M["MockDataSource<br/>reads mock_data.json"]
+    DS -->|api| A["ApiDataSource<br/>asks the backend"]
 ```
 
-Das ist dasselbe Muster wie `mail_sender` in `alarm.py`: Im Test bekommt
-`alarm_pruefen` eine Attrappe statt des echten Mailversands. Hier bekommen die
-Seiten eine Mock-Datenquelle statt des echten Backends. Später wird nur
-`ApiDatenquelle` neu geschrieben, die Seiten bleiben unverändert.
+This is the same pattern as `mail_sender` in `alarm.py`: in the test,
+`check_alarm` gets a fake instead of the real mail delivery. Here the pages
+get a mock data source instead of the real backend. For real data, only
+`ApiDataSource` had to be written; the pages stayed unchanged.
 
-### Geplante Dateien
+### Files
 
 ```text
 src/frontend/
-├── mockdaten.json      Erfundene Clients und Messungen
-├── datenquelle.py      MockDatenquelle (später auch ApiDatenquelle)
-├── status.py           Status je Messung und Client berechnen, offline erkennen
-├── app.py              Web-Anwendung: verbindet Datenquelle und Vorlagen
+├── app.py              Builds the application: data source, clock, blueprint
+├── config.py           Read the environment variables
+├── web/                Everything that knows Flask
+│   ├── routes.py       The pages and /alarms.json as a blueprint
+│   ├── errors.py       Error pages (404, backend unreachable)
+│   └── security.py     Security headers
+├── logic/              Calculations for the pages, no Flask
+│   ├── status.py       Status per measurement and client, detect offline
+│   ├── display.py      Symbols, names, values as text, table cells
+│   ├── overview.py     Tiles, current problems, table
+│   ├── alarms.py       Which problems play a sound, test alarm
+│   └── detail.py       Detail page, time ranges, charts
+├── data/
+│   ├── datasource.py   MockDataSource, ApiDataSource, CachingDataSource
+│   └── mock_data.json  Made-up clients and measurements
 ├── static/
-│   ├── stil.css        Aussehen der Seiten, Farben je Status
-│   └── alarm.js        Ton und Hinweis bei neuem Alarm (einziges JavaScript)
+│   ├── style.css       Look of the pages, colours per status
+│   ├── alarm.js        Sound and notice on a new alarm
+│   ├── history.js      Charts on the detail page
+│   └── vendor/         Chart.js
 └── templates/
-    ├── uebersicht.html Liste aller Clients
-    └── detail.html     Verlauf eines Clients
-tests/frontend/
-├── test_datenquelle.py
-├── test_status.py
-└── test_app.py
+    ├── base.html       Frame of every page
+    ├── _macros.html    Reused pieces (badge, table cell)
+    ├── overview.html   List of all clients
+    ├── client.html     History of a client
+    └── error.html      Error pages (404, backend unreachable)
 ```
 
-`datenquelle.py` und `status.py` hängen **nicht** von Flask ab. Nur
-`app.py` und die Vorlagen kennen Flask. So lassen sich Datenquelle und
-Status-Logik ohne Webserver testen.
+The tests in `tests/frontend/` have the same folders (`web/`, `logic/`,
+`data/`).
 
-### Methoden der Datenquelle
+`data/` and `logic/` do **not** depend on Flask.
+Only `app.py`, `web/` and the templates know Flask. That way data source, status logic
+and display can be tested without a web server.
 
-| Methode | Liefert |
+### Methods of the data source
+
+| Method | Returns |
 |---|---|
-| `hole_clients()` | Liste aller Clients mit ihrer letzten Messung |
-| `hole_verlauf(client_id)` | Alle Messungen eines Clients, nach Zeit sortiert. Unbekannte ID: `KeyError` |
+| `get_clients()` | List of all clients with their last measurement |
+| `get_history(client_id)` | All measurements of a client, sorted by time. Unknown ID: `KeyError` |
 
-Welche Datenquelle benutzt wird, steuert die Umgebungsvariable
-`MOWATO_DATENQUELLE` (`mock` oder später `api`, Standard: `mock`).
+## Configuration
 
-## Datenformat (Entwurf)
+The frontend reads its settings from environment variables
+(`src/frontend/config.py`):
 
-Abgeleitet aus dem, was die Prototyp-Skripte heute messen
-([Ziel](Ziel.md#messwerte)):
+| Variable | Default | Meaning |
+|---|---|---|
+| `MOWATO_DATA_SOURCE` | `mock` | `mock` (data from `mock_data.json`) or `api` (data from the backend) |
+| `MOWATO_BACKEND_URL` | – | Address of the backend, e.g. `http://127.0.0.1:5001`. Required for `api` |
+| `MOWATO_READ_KEY` | – | Read key of the backend ([decision 0007](decisions/0007-client-authentication.md)). Required for `api`. **Secret** |
+| `MOWATO_HOST` | `127.0.0.1` | Address the frontend listens on |
+| `MOWATO_PORT` | `5000` | Port |
+| `MOWATO_CACHE_SECONDS` | `5` | How long answers of the backend are kept, so that several browsers share one request |
+| `MOWATO_BEHIND_PROXY` | off | `1` if the frontend runs behind a proxy (e.g. Traefik in K3s) |
+
+Real data, with the backend running locally (see [API.md](API.md#starting)):
+
+```bash
+# Linux
+export MOWATO_DATA_SOURCE=api
+export MOWATO_BACKEND_URL=http://127.0.0.1:5001
+export MOWATO_READ_KEY=read-key-0123456789
+python -m src.frontend.app
+```
+
+```powershell
+# Windows (PowerShell)
+$env:MOWATO_DATA_SOURCE = "api"
+$env:MOWATO_BACKEND_URL = "http://127.0.0.1:5001"
+$env:MOWATO_READ_KEY = "read-key-0123456789"
+python -m src.frontend.app
+```
+
+The key is a placeholder and must match `MOWATO_READ_KEY` of the backend.
+
+## Container image and K3s
+
+- **Image:** `src/frontend/Dockerfile`, built by
+  `.github/workflows/frontend-image.yml` as
+  `ghcr.io/gruppe-666/mowato-frontend:latest` (and with the commit ID). Same
+  pattern as the backend ([decision 0010](decisions/0010-image-registry-ghcr.md)).
+  The image starts `python -m src.frontend.app` with waitress as a
+  non-root user.
+- **Local test with Docker** (mock data, no backend needed):
+
+  ```bash
+  docker build -f src/frontend/Dockerfile -t mowato-frontend .
+  docker run --rm -p 5000:5000 -e MOWATO_DATA_SOURCE=mock mowato-frontend
+  curl localhost:5000/status
+  ```
+
+- **Cluster:** `deploy/k3s/50-frontend.yaml` contains Deployment, Service,
+  Traefik middleware and Ingress for `frontend.mowato.local`. Keel rolls out new
+  images every 2 minutes (annotations on the Deployment).
+- **Only one pod** (`replicas: 1`): each pod has its own cache, so two pods
+  could show slightly different data for a few seconds.
+- **Probes** both on `/status`. That page deliberately does not ask the
+  backend: if the backend is gone, the frontend still answers and shows
+  "backend not reachable".
+- **Read-only file system:** the container cannot write to its own file system,
+  only to `/tmp` (memory volume). Python does not write `.pyc` files.
+- **Login:** Traefik basic auth in front of the ingress, secret
+  `mowato-frontend-auth` (type `kubernetes.io/basic-auth`, created by hand).
+  The frontend code has no login. See
+  [decision 0018](decisions/0018-frontend-chartjs-basic-auth.md) and
+  [Deployment](Deployment.md).
+- **Key:** `MOWATO_READ_KEY` is taken from the secret `mowato-secrets` only
+  as this one key, not with `envFrom`, so the frontend does not see the
+  database password.
+
+## Data format
+
+The same format as the answers of the backend ([API.md](API.md#answers)):
 
 ```json
 {
   "clients": [
     {
-      "id": "pc-labor-01",
-      "rechnername": "pc-labor-01",
-      "betriebssystem": "Windows",
-      "messungen": [
+      "id": "pc-lab-01",
+      "hostname": "pc-lab-01",
+      "operating_system": "Windows",
+      "measurements": [
         {
-          "zeitpunkt": "2026-12-10T09:00:00",
-          "festplatte_prozent": 72.5,
-          "prozessanzahl": 180,
-          "cpu_prozent": 35.0,
-          "ram_prozent": 61.2,
-          "temperatur_grad": null
+          "timestamp": "2026-12-10T09:00:00",
+          "disk_percent": 72.5,
+          "process_count": 180,
+          "cpu_percent": 35.0,
+          "ram_percent": 61.2,
+          "temperature_celsius": null
         }
       ]
     }
@@ -108,323 +188,328 @@ Abgeleitet aus dem, was die Prototyp-Skripte heute messen
 }
 ```
 
-Regeln:
+Rules:
 
-- Zeitpunkte im Format ISO 8601 (`JJJJ-MM-TTThh:mm:ss`), das kann Python mit
-  `datetime.fromisoformat` lesen.
-- Fehlt ein Messwert (z. B. Temperatur unter Windows), steht dort `null`
-  ([Entscheidung 0001](entscheidungen/0001-betriebssysteme.md): „nicht
-  verfügbar“ statt Absturz).
-- Der **Status steht nicht in den Daten**, er wird mit `pruefe_wert()` aus
-  `alarm.py` berechnet. So gilt überall dieselbe Regel.
-- Das Format ist ein Entwurf. Die endgültige API wird in M2 entschieden.
+- Timestamps in ISO 8601 format (`YYYY-MM-DDThh:mm:ss`), which Python can read
+  with `datetime.fromisoformat`.
+- If a measurement is missing (e.g. temperature on Windows), it is `null`
+  ([decision 0001](decisions/0001-operating-systems.md): "not available"
+  instead of a crash).
+- The **status is not in the data**, it is calculated with `check_value()`
+  from `alarm.py`. That way the same rule applies everywhere.
 
-## Status und Grenzwerte
+## Status and limits
 
-- Status einer Messung je Messwert: `pruefe_wert(wert, softlimit, hardlimit)`.
-- Status eines Clients: die **schlechteste** Stufe seiner letzten Messung
-  (`hard` vor `soft` vor `ok`).
-- **Offline:** Die letzte Messung ist älter als eine festgelegte Zeit. Die
-  Funktion bekommt die aktuelle Zeit als Parameter (`jetzt`), damit Tests
-  immer gleich ausgehen.
+- Status of a measurement per value: `check_value(value, soft_limit, hard_limit)`.
+- Status of a client: the **worst** level of its last measurement
+  (`hard` before `soft` before `ok`).
+- **Offline:** the last measurement is older than a fixed time. The function
+  gets the current time as a parameter (`now`), so that tests always end the
+  same way.
 
-Vorläufige Grenzwerte, an einer Stelle in `status.py` gesammelt:
+Provisional limits, collected in one place in `DEFAULT_THRESHOLDS` in `src/common/thresholds.py` (used as `THRESHOLDS` in `logic/status.py`):
 
-| Messwert | Softlimit | Hardlimit | Herkunft |
+| Measurement | Soft limit | Hard limit | Origin |
 |---|---|---|---|
-| Festplatte % | 80 | 90 | Standard in `monitoring.py` |
-| Prozessanzahl | 250 | 400 | Standard in `monitoring.py` |
-| CPU % | 80 | 95 | **vorläufig**, noch nicht entschieden |
-| RAM % | 80 | 95 | **vorläufig**, noch nicht entschieden |
-| Offline nach | 5 Minuten | | **vorläufig**, hängt vom Messintervall ab |
+| Disk % | 80 | 90 | Shared default (`src/common/thresholds.py`) |
+| Process count | 250 | 400 | Shared default (`src/common/thresholds.py`) |
+| CPU % | 80 | 95 | **provisional**, not decided yet |
+| RAM % | 80 | 95 | **provisional**, not decided yet |
+| Offline after | 5 minutes | | **provisional**, depends on the measuring interval |
 
-Die endgültigen Werte sind eine offene Frage in den
-[Entscheidungen](entscheidungen/README.md#offene-fragen-die-eine-entscheidung-brauchen).
+The final values are an open question in the
+[decisions](decisions/README.md#open-questions-that-need-a-decision).
 
-## Fälle, die in den Mock-Daten vorkommen müssen
+## Cases that must appear in the mock data
 
-| Fall | Warum |
+| Case | Why |
 |---|---|
-| Client mit allen Werten im grünen Bereich | Normalfall |
-| Client genau auf dem Softlimit (z. B. Festplatte 80,0 %) | Grenzfall: Ist das noch `ok`? (Ja, laut `pruefe_wert`) |
-| Client über dem Softlimit | Hervorhebung `soft` |
-| Client über dem Hardlimit | Hervorhebung `hard` |
-| Linux-Client mit Temperatur, Windows-Client ohne | Fehlende Werte (`null`) |
-| Client ohne Messungen | Leere Liste darf nicht zum Absturz führen |
-| Client, dessen letzte Messung Stunden alt ist | Erkennung „offline“ |
+| Client with all values in the green range | Normal case |
+| Client exactly on the soft limit (e.g. disk 80.0 %) | Edge case: is this still `ok`? (Yes, according to `check_value`) |
+| Client above the soft limit | Highlighting `soft` |
+| Client above the hard limit | Highlighting `hard` |
+| Linux client with temperature, Windows client without | Missing values (`null`) |
+| Client without measurements | An empty list must not crash anything |
+| Client whose last measurement is hours old | Detection of "offline" |
 
-## Schritte
+## Steps
 
-Jeder Schritt ist ein eigenes Issue mit eigenem Branch und Pull Request.
+Every step is its own issue with its own branch and pull request.
 
 ```mermaid
 flowchart LR
-    S1[1 ADR abstimmen] --> S3
-    S2[2 Mock-Daten +<br/>Datenquelle] --> S3[3 Übersicht]
-    SS[2b Status-Logik] --> S3
-    S3 --> S4[4 Hervorhebung]
-    S3 --> S5[5 Detailansicht]
-    S4 --> S6[6 Doku]
+    S1[1 Vote on ADR] --> S3
+    S2[2 Mock data +<br/>data source] --> S3[3 Overview]
+    SS[2b Status logic] --> S3
+    S3 --> S4[4 Highlighting]
+    S3 --> S5[5 Detail view]
+    S4 --> S6[6 Docs]
     S5 --> S6
-    S6 -.->|nach M3| S7[7 Echte Daten]
+    S6 -.->|after M3| S7[7 Real data]
 ```
 
-Schritt 2 und 2b können parallel von verschiedenen Personen bearbeitet werden.
+Steps 2 and 2b can be worked on in parallel by different people.
 
-### Fortschritt
+### Progress
 
-- [x] 1 Entscheidung 0002 abstimmen (Team): angenommen, Web-Framework Flask
-- [x] 2 Mock-Daten und Datenquelle: `src/frontend/mockdaten.json`,
-      `src/frontend/datenquelle.py`
-- [x] 2b Status-Logik: `src/frontend/status.py`
-- [x] 3 Übersicht: `src/frontend/app.py`,
-      `src/frontend/templates/uebersicht.html`
-- [x] 4 Hervorhebung: `src/frontend/static/stil.css`, `DARSTELLUNG` in `app.py`
-- [ ] 5 Detailansicht
-- [ ] 6 Doku
-- [ ] 7 Echte Daten (nach M3)
+- [x] 1 Vote on decision 0002 (team): accepted, web framework Flask
+- [x] 2 Mock data and data source: `src/frontend/data/mock_data.json`,
+      `src/frontend/data/datasource.py`
+- [x] 2b Status logic: `src/frontend/logic/status.py`
+- [x] 3 Overview: `src/frontend/app.py`,
+      `src/frontend/templates/overview.html`
+- [x] 4 Highlighting: `src/frontend/static/style.css`, `APPEARANCE` in `logic/display.py`
+- [x] 5 Detail view: `templates/client.html`, `build_detail()` in `logic/detail.py`,
+      charts with Chart.js (`static/history.js`)
+- [ ] 6 Docs (largely done in [Inventory](Inventory.md#frontend))
+- [x] 7 Real data: `ApiDataSource` and `CachingDataSource`, see
+      [Configuration](#configuration)
 
-Festgelegt bei der Umsetzung von 2 und 2b:
+Settled while implementing 2 and 2b:
 
-- `hole_clients()` liefert je Client `id`, `rechnername`, `betriebssystem` und
-  `letzte_messung`. Ohne Messungen ist `letzte_messung` gleich `None`.
-- `status_des_clients(None)` gibt `None` zurück (Anzeige z. B. „keine Daten“).
-- `ist_offline(None, jetzt)` gibt `True` zurück: Ein Client, der sich nie
-  gemeldet hat, hat keine aktuelle Meldung.
-- Genau `OFFLINE_NACH` alt zählt noch als online (wie `pruefe_wert`: erst
-  *über* der Grenze wird es kritisch).
-- Die Temperatur wird angezeigt, aber noch nicht bewertet, weil es für sie
-  keine Grenzwerte gibt.
+- `get_clients()` returns per client `id`, `hostname`, `operating_system`
+  and `last_measurement`. Without measurements `last_measurement` is `None`.
+- `client_status(None)` returns `None` (shown e.g. as "no data").
+- `is_offline(None, now)` returns `True`: a client that never reported has no
+  current report.
+- Exactly `OFFLINE_AFTER` old still counts as online (as with `check_value`:
+  it only becomes critical *above* the limit).
+- The temperature is shown but not rated yet, because there are no limits for
+  it in the frontend.
+- **Chart.js drawing order** (`static/history.js`): Chart.js draws datasets
+  with a *lower* `order` on top. The limit lines have `order: 0`, the
+  measurement `order: 1`. Without this the filled area covered the dashed
+  limit lines on disk and processes once the value was above the limit.
 
-Festgelegt bei der Umsetzung von 3:
+Settled while implementing 3:
 
-- `erstelle_app(datenquelle, uhr)` baut die Flask-Anwendung (App-Factory).
-  Datenquelle und Uhr kommen von außen, wie `mail_sender` in `alarm.py`.
-  Ohne Angabe wird die Datenquelle über `MOWATO_DATENQUELLE` gewählt.
-- **Feste Uhr für Mock-Daten:** Die Mock-Daten haben feste Zeitpunkte
-  (10.12.2026). Mit der echten Uhrzeit wären alle Clients offline. Darum
-  rechnet die Seite mit Mock-Daten mit `MOCK_JETZT` (10.12.2026 09:05), mit
-  einer anderen Datenquelle später mit `datetime.now`.
-- `baue_uebersicht(clients, jetzt)` rechnet die Tabellenzeilen aus, die
-  Vorlage zeigt sie nur an. So ist die Logik ohne Flask testbar.
-- Für einen Client ohne Messungen steht bei Status „keine Daten“.
-  (Die Spalte „Verbindung“ aus Schritt 3 ist bei der Überarbeitung in
-  Schritt 4 im Status aufgegangen, siehe unten.)
+- `create_app(data_source, clock)` builds the Flask application (app
+  factory). Data source and clock come from outside, like `mail_sender` in
+  `alarm.py`. Without them, the data source is chosen through
+  `MOWATO_DATA_SOURCE`.
+- **Fixed clock for mock data:** the mock data has fixed timestamps
+  (2026-12-10). With the real time, all clients would be offline. That is why
+  the page uses `MOCK_NOW` (2026-12-10 09:05) with mock data, and
+  `datetime.now` with the backend.
+- `build_overview(clients, now)` calculates the table rows, the template only
+  shows them. That way the logic can be tested without Flask.
+- For a client without measurements the status says "no data".
 
-Festgelegt bei der Umsetzung von 4 (inklusive Überarbeitung der Übersicht):
+Settled while implementing 4 (including the rework of the overview):
 
-- **Aufbau der Seite:** Kopfleiste mit Stand, Kacheln „Auf einen Blick“
-  (gesamt, ok, soft, hard, offline, keine Daten), Liste „Aktuelle Probleme“,
-  Tabelle „Alle Clients“, Legende.
-- **Eine Stufe pro Client** (`anzeige_stufe()` in `status.py`): keine Daten,
-  offline, hard, soft oder ok. **Offline geht vor**: Ein Client mit alter
-  Messung wird nicht mehr grün angezeigt, sondern grau als „offline
-  (zuletzt: ok)“. Die Kacheln addieren sich so genau zu „gesamt“.
-- **Aktuelle Probleme** (`aktuelle_probleme()` in `app.py`): ein Eintrag pro
-  überschrittenem Grenzwert, z. B. „Festplatte 95,5 % (Hardlimit 90 %)“, dazu
-  Offline-Clients mit Dauer. Sortiert hard, soft, offline, dann nach
-  Rechnername. Offline-Clients erscheinen nur mit „offline seit …“, nicht mit
-  ihren veralteten Grenzwerten. „Keine Daten“ ist kein Problem (neuer Client).
-- **Tabelle:** Spalten CPU, RAM, Festplatte, Prozesse, Temperatur mit Wert und
-  Balken (reines CSS), eingefärbt nach der Stufe des einzelnen Messwerts.
-  Fehlende Werte: „nicht verfügbar“. Die Statusspalte nennt den Grund
-  („hard: Festplatte“), aber nur die Messwerte der schlechtesten Stufe.
-  „Letzte Meldung“ relativ („vor 5 Min.“), genaues Datum als Tooltip.
-  Sortierung: hard, soft, offline, keine Daten, ok.
-- **Balken:** Bei Prozentwerten so breit wie der Wert, bei Prozessen bezogen
-  auf das Hardlimit, bei der Temperatur keiner (keine Grenzwerte). Die
-  Breite steht als `style="width: …%"` im HTML, alles andere in `stil.css`.
-- `DARSTELLUNG` in `app.py` legt je Stufe Symbol und CSS-Klasse fest:
-  ✔ ok, ⚠ soft, ✖ hard, ⊘ offline, ? keine Daten. Farbe ist nur ein Zusatz.
-- `ANZEIGE` in `app.py` enthält nur Namen und Einheiten der Messwerte. Die
-  Grenzwerte stehen nur in `GRENZWERTE` in `status.py`.
-- Der Rechnername ist ein Link auf `/clients/<id>`. Die Seite dazu kommt in
-  Schritt 5, bis dahin antwortet der Link mit 404.
-- Tests, die das HTML durchsuchen, prüfen nur einen Abschnitt
-  (`tabelleninhalt()`, `problemliste()` in `test_app.py`). Legende und
-  Problemliste enthalten dieselben Klassen und Texte und würden solche Tests
-  sonst immer grün machen.
+- **Layout of the page:** header with the time of the data, tiles "At a
+  glance" (total, ok, soft, hard, offline, no data), list "Current problems",
+  table "All clients", legend.
+- **One level per client** (`display_level()` in `status.py`): no data,
+  offline, hard, soft or ok. **Offline comes first**: a client with an old
+  measurement is no longer shown green, but grey as "offline (last: ok)". That
+  way the tiles add up exactly to "total".
+- **Current problems** (`current_problems()` in `logic/overview.py`): one entry per
+  exceeded limit, e.g. "Disk 95.5 % (hard limit 90 %)", plus offline clients
+  with their duration. Sorted hard, soft, offline, then by hostname. Offline
+  clients only appear with "offline for …", not with their outdated limits.
+  "No data" is not a problem (new client).
+- **Table:** columns CPU, RAM, Disk, Processes, Temperature with value and
+  bar (pure CSS), coloured by the level of the single value. Missing values:
+  "not available". The status column names the reason ("hard: Disk"), but
+  only the values of the worst level. "Last report" relative ("5 min ago"),
+  the exact date as a tooltip. Sorted: hard, soft, offline, no data, ok.
+- **Bars:** for percentages as wide as the value, for processes relative to
+  the hard limit, none for the temperature (no limits). The width is in the
+  HTML as `style="width: …%"`, everything else is in `style.css`.
+- `APPEARANCE` in `logic/display.py` sets symbol and CSS class per level:
+  ✔ ok, ⚠ soft, ✖ hard, ⊘ offline, ? no data. Colour is only an addition.
+- `METRICS` in `logic/display.py` only contains names and units of the
+  measurements. The limits are only in `THRESHOLDS` in `status.py`.
+- The hostname is a link to `/clients/<id>`.
+- Tests that search the HTML only check one section (`table_body()`,
+  `problem_list()` in `tests/frontend/helpers.py`). Legend and problem list contain the same
+  classes and texts and would otherwise always make such tests green.
 
-Zusätzlich (nicht im ursprünglichen Plan): **Alarmton im Browser**
+In addition (not in the original plan): **alarm sound in the browser**
 
-- Kommt ein neuer Alarm herein, während die Übersicht offen ist, gibt es
-  einen Hinweis oben auf der Seite und zwei absteigende Töne im Stil einer
-  Fehlermeldung (`ALARM_TOENE` in `alarm.js`). Ton nur bei **hard**
-  und **offline** (`TON_BEI` in `app.py`), nicht bei soft, passend zu
-  `alarm.py`, wo auch nur hard eine E-Mail auslöst.
-- **Erstes JavaScript im Projekt:** `static/alarm.js`. Eine Seite, die nur
-  vom Server erzeugt wird, merkt nicht, dass sich etwas ändert. Dafür muss
-  der Browser selbst regelmäßig nachfragen (Polling). Entscheidung 0002 sieht
-  „etwas JavaScript“ für solche Fälle vor.
-- `alarm.js` fragt alle `ABFRAGE_SEKUNDEN` (10) die Adresse `/alarme.json` ab.
-  Welche Probleme einen Ton auslösen, entscheidet Python
-  (`alarm_meldungen()`), damit pytest es prüfen kann. Das Skript vergleicht
-  nur, welche Schlüssel neu sind.
-- **Schlüssel je Problem** (`problem_schluessel()`): `id|messwert|stufe`,
-  bei offline `id|offline|offline`. Der Text eignet sich nicht zum
-  Vergleichen, weil er den Wert enthält und sich bei jeder Messung ändert.
-- **Autoplay-Sperre:** Browser spielen Töne erst nach einem Klick. Darum gibt
-  es den Knopf „Ton an/aus“ mit Probeton. Nach dem Neuladen ist er wieder aus.
-- **Testalarm zum Vorführen:** Knopf „🧪 Testalarm“ → `POST /demo/testalarm`
-  → der Server merkt sich einen erfundenen Alarm (`baue_testalarm()`, jedes
-  Mal mit neuer Nummer im Schlüssel) → `/alarme.json` liefert ihn mit. Knopf
-  und Adresse gibt es nur mit Mock-Daten (`ist_testalarm_erlaubt()`), mit
-  echten Daten antwortet die Adresse mit 404. POST statt GET, weil sich auf
-  dem Server etwas ändert.
-- Nur die Auslieferung von `alarm.js` ist automatisch getestet, das Verhalten
-  im Browser nicht. Anleitung zum Testen von Hand: siehe
-  [Bestandsaufnahme](Bestandsaufnahme.md#frontend-in-arbeit).
+- If a new alarm comes in while the overview is open, there is a notice at
+  the top of the page and two falling tones in the style of an error message
+  (`ALARM_TONES` in `alarm.js`). Sound only on **hard** and **offline**
+  (`SOUND_FOR` in `logic/alarms.py`), not on soft, matching `alarm.py`, where also
+  only hard triggers an email.
+- **First JavaScript in the project:** `static/alarm.js`. A page that is only
+  generated by the server does not notice that something changes. For that,
+  the browser itself must ask regularly (polling). Decision 0002 allows "some
+  JavaScript" for such cases.
+- `alarm.js` asks the address `/alarms.json` every `POLL_SECONDS` (10). Which
+  problems trigger a sound is decided by Python (`alarm_messages()`), so that
+  pytest can check it. The script only compares which keys are new.
+- **Key per problem** (`problem_key()`): `id|metric|level`, for offline
+  `id|offline|offline`. The text is not suited for comparing, because it
+  contains the value and changes with every measurement.
+- **Autoplay block:** browsers only play sounds after a click. That is why
+  there is the button "Sound on/off" with a test sound. After a reload it is
+  off again.
+- **Test alarm for demonstrations:** button "🧪 Test alarm" →
+  `POST /demo/test-alarm` → the server remembers a made-up alarm
+  (`build_test_alarm()`, every time with a new number in the key) →
+  `/alarms.json` returns it. Button and address only exist with mock data
+  (`with_test_alarm` in `create_app`); with real data the address answers 404.
+  POST instead of GET, because something changes on the server.
+- Only the delivery of `alarm.js` is tested automatically, not the behaviour
+  in the browser. Guide for testing by hand: see
+  [Inventory](Inventory.md#frontend).
 
-## Issue-Texte
+## Issue texts
 
-Zum Kopieren in GitHub (Vorlage „Aufgabe“, Meilenstein M5).
+To copy into GitHub (template "Task", milestone M5).
 
-### Issue 1: Entscheidung 0002 Frontend-Technologie abstimmen
+### Issue 1: Vote on decision 0002 frontend technology
 
-**Was soll gemacht werden?**
-Den Entwurf `docs/entscheidungen/0002-frontend-technologie.md` im Team lesen,
-im Pull Request diskutieren und den Status auf „angenommen“ setzen.
+**What should be done?**
+Read the draft `docs/decisions/0002-frontend-technology.md` in the team,
+discuss it in the pull request and set the status to "accepted".
 
-**Warum?**
-Bevor Frontend-Code entsteht, muss die Technik feststehen (M2).
+**Why?**
+Before frontend code is written, the technology must be fixed (M2).
 
-**Fertig, wenn …**
-- [ ] Alle im Team hatten Gelegenheit, im PR zu kommentieren
-- [ ] Status steht auf „angenommen“ und ist in `docs/entscheidungen/README.md` eingetragen
-- [ ] Doku angepasst
+**Done when …**
+- [ ] Everyone in the team had the chance to comment in the PR
+- [ ] Status is "accepted" and entered in `docs/decisions/README.md`
+- [ ] Docs updated
 
-**Hinweise / Ansatzpunkte**
-Erledigt: Web-Framework ist Flask, abgestimmt mit dem Backend-Team.
+**Hints / starting points**
+Done: the web framework is Flask, agreed with the backend team.
 
-### Issue 2: Mock-Daten und Datenquelle für das Frontend
+### Issue 2: Mock data and data source for the frontend
 
-**Was soll gemacht werden?**
-`src/frontend/mockdaten.json` mit erfundenen Clients anlegen und
-`src/frontend/datenquelle.py` mit der Klasse `MockDatenquelle` schreiben
-(Methoden `hole_clients()` und `hole_verlauf(client_id)`).
+**What should be done?**
+Create `src/frontend/data/mock_data.json` with made-up clients and write
+`src/frontend/data/datasource.py` with the class `MockDataSource` (methods
+`get_clients()` and `get_history(client_id)`).
 
-**Warum?**
-Das Frontend soll arbeiten können, bevor es Backend und Datenbank gibt (M5).
+**Why?**
+The frontend should be able to work before backend and database exist (M5).
 
-**Fertig, wenn …**
-- [ ] Die Mock-Daten enthalten alle Fälle aus der Tabelle in
-      [Frontend-Plan](Frontend-Plan.md#fälle-die-in-den-mock-daten-vorkommen-müssen)
-- [ ] Der Pfad zur JSON-Datei ist ein Parameter (Tests nutzen `tmp_path`)
-- [ ] Unbekannte `client_id` wirft `KeyError`
-- [ ] Tests in `tests/frontend/test_datenquelle.py`: Normalfall, Client ohne
-      Messungen, unbekannte ID
-- [ ] Docstrings vorhanden
-- [ ] Doku angepasst
+**Done when …**
+- [ ] The mock data contains all cases from the table in
+      [Frontend plan](Frontend-Plan.md#cases-that-must-appear-in-the-mock-data)
+- [ ] The path to the JSON file is a parameter (tests use `tmp_path`)
+- [ ] An unknown `client_id` raises `KeyError`
+- [ ] Tests in `tests/frontend/data/test_datasource.py`: normal case, client without
+      measurements, unknown ID
+- [ ] Docstrings present
+- [ ] Docs updated
 
-**Hinweise / Ansatzpunkte**
-- JSON lesen mit dem Standardmodul `json`, Pfade mit `pathlib`.
-- Beim Import keine Datei öffnen (Code-Richtlinien), sondern erst in der Methode.
-- Datenformat: [Frontend-Plan](Frontend-Plan.md#datenformat-entwurf).
+**Hints / starting points**
+- Read JSON with the standard module `json`, paths with `pathlib`.
+- Do not open a file on import ([Coding guidelines](Coding-Guidelines.md)),
+  only in the method.
+- Data format: [Frontend plan](Frontend-Plan.md#data-format).
 
-### Issue 2b: Status-Logik für das Frontend
+### Issue 2b: Status logic for the frontend
 
-**Was soll gemacht werden?**
-`src/frontend/status.py` mit Funktionen, die für eine Messung und für einen
-Client den Status berechnen und erkennen, ob ein Client offline ist.
+**What should be done?**
+`src/frontend/logic/status.py` with functions that calculate the status for a
+measurement and for a client and detect whether a client is offline.
 
-**Warum?**
-Übersicht und Hervorhebung brauchen den Status. Er soll nach derselben Regel
-berechnet werden wie im Agent.
+**Why?**
+Overview and highlighting need the status. It should be calculated by the
+same rule as in the agent.
 
-**Fertig, wenn …**
-- [ ] Nutzt `pruefe_wert()` aus `alarm.py`, statt die Regel neu zu schreiben
-- [ ] Fehlende Werte (`None`) werden übersprungen, nicht als Fehler behandelt
-- [ ] Client-Status = schlechteste Stufe der letzten Messung
-- [ ] Offline-Prüfung bekommt `jetzt` als Parameter
-- [ ] Tests in `tests/frontend/test_status.py`: Wert genau auf dem Limit,
-      darüber, `None`, keine Messungen, offline/online
-- [ ] Doku angepasst
+**Done when …**
+- [ ] Uses `check_value()` from `alarm.py` instead of writing the rule again
+- [ ] Missing values (`None`) are skipped, not treated as errors
+- [ ] Client status = worst level of the last measurement
+- [ ] The offline check gets `now` as a parameter
+- [ ] Tests in `tests/frontend/logic/test_status.py`: value exactly on the limit,
+      above it, `None`, no measurements, offline/online
+- [ ] Docs updated
 
-**Hinweise / Ansatzpunkte**
-Vorbild für Tests: `tests/test_alarm.py`. Grenzwerte als Konstante oben in der
-Datei, siehe [Frontend-Plan](Frontend-Plan.md#status-und-grenzwerte).
+**Hints / starting points**
+Model for tests: `tests/client/alerting/test_alarm.py`. Limits as a constant at the top of
+the file, see [Frontend plan](Frontend-Plan.md#status-and-limits).
 
-### Issue 3: Übersichtsseite aller Clients
+### Issue 3: Overview page of all clients
 
-**Was soll gemacht werden?**
-Web-Framework einrichten (`src/frontend/app.py`) und eine Seite bauen, die alle
-Clients als Tabelle zeigt: Rechnername, Betriebssystem, letzte Meldung, Status.
+**What should be done?**
+Set up the web framework (`src/frontend/app.py`) and build a page that shows
+all clients as a table: hostname, operating system, last report, status.
 
-**Warum?**
-Erste Anforderung aus M5.
+**Why?**
+First requirement from M5.
 
-**Fertig, wenn …**
-- [ ] Seite startet lokal unter Windows und Linux, Startbefehl steht in der Doku
-- [ ] Daten kommen nur über die Datenquelle
-- [ ] Neue Abhängigkeiten in `requirements.txt` sind im PR begründet
-- [ ] Test in `tests/frontend/test_app.py` ruft die Seite mit dem Test-Client
-      des Frameworks auf und prüft, dass alle Rechnernamen vorkommen
-- [ ] Doku angepasst
+**Done when …**
+- [ ] The page starts locally on Windows and Linux, the start command is in the docs
+- [ ] Data only comes through the data source
+- [ ] New dependencies in `requirements.txt` are justified in the PR
+- [ ] A test in `tests/frontend/web/test_routes.py` calls the page with the test
+      client of the framework and checks that all hostnames appear
+- [ ] Docs updated
 
-**Hinweise / Ansatzpunkte**
-Voraussetzung: Issue 1, 2 und 2b. Die Vorlage liegt in `templates/uebersicht.html`.
+**Hints / starting points**
+Requires issues 1, 2 and 2b. The template is in `templates/overview.html`.
 
-### Issue 4: Überschrittene Grenzwerte hervorheben
+### Issue 4: Highlight exceeded limits
 
-**Was soll gemacht werden?**
-In der Übersicht den Status farbig darstellen und Clients ohne aktuelle Meldung
-als „offline“ kennzeichnen.
+**What should be done?**
+Show the status in colour in the overview and mark clients without a current
+report as "offline".
 
-**Warum?**
-Dritte Anforderung aus M5: Probleme sollen auf einen Blick auffallen.
+**Why?**
+Third requirement from M5: problems should stand out at a glance.
 
-**Fertig, wenn …**
-- [ ] `ok`, `soft`, `hard` und „offline“ sind unterscheidbar
-- [ ] Nicht nur durch Farbe, sondern auch durch Text oder Symbol (für Menschen mit Farbsehschwäche)
-- [ ] Test prüft, dass der Hardlimit-Client als `hard` markiert ist
-- [ ] Doku angepasst
+**Done when …**
+- [ ] `ok`, `soft`, `hard` and "offline" can be told apart
+- [ ] Not only by colour, but also by text or symbol (for people with colour
+      vision deficiency)
+- [ ] A test checks that the hard limit client is marked as `hard`
+- [ ] Docs updated
 
-**Hinweise / Ansatzpunkte**
-Einfaches CSS mit einer Klasse je Stufe, z. B. `class="status-hard"`.
-Status und Verbindung stehen schon als Text in der Tabelle (`baue_uebersicht`
-in `app.py`); hier kommt nur die Darstellung dazu.
+**Hints / starting points**
+Simple CSS with one class per level, e.g. `class="level-hard"`. Status and
+connection are already text in the table (`build_overview` in `display.py`);
+only the presentation is added here.
 
-### Issue 5: Detailansicht eines Clients
+### Issue 5: Detail view of a client
 
-**Was soll gemacht werden?**
-Eine Seite pro Client, die alle Messungen als Tabelle zeigt. Werte über dem
-Limit werden hervorgehoben. Ein Diagramm ist ein eigener, späterer Schritt.
+**What should be done?**
+A page per client that shows all measurements as a table. Values above the
+limit are highlighted. A chart is a separate, later step.
 
-**Warum?**
-Zweite Anforderung aus M5.
+**Why?**
+Second requirement from M5.
 
-**Fertig, wenn …**
-- [ ] Link von der Übersicht zur Detailseite
-- [ ] Unbekannte Client-ID ergibt eine verständliche Fehlerseite (HTTP 404)
-- [ ] Fehlende Werte werden als „nicht verfügbar“ angezeigt
-- [ ] Tests für bekannte ID, unbekannte ID, Client ohne Messungen
-- [ ] Doku angepasst
+**Done when …**
+- [ ] Link from the overview to the detail page
+- [ ] An unknown client ID gives an understandable error page (HTTP 404)
+- [ ] Missing values are shown as "not available"
+- [ ] Tests for a known ID, an unknown ID, a client without measurements
+- [ ] Docs updated
 
-**Hinweise / Ansatzpunkte**
-`hole_verlauf()` aus Issue 2 liefert die Daten.
+**Hints / starting points**
+`get_history()` from issue 2 returns the data.
 
-### Issue 6: Frontend dokumentieren
+### Issue 6: Document the frontend
 
-**Was soll gemacht werden?**
-Bestandsaufnahme, Architektur und Einstieg um das Frontend ergänzen: was es
-gibt, wie man es startet, wie man Mock-Daten ändert.
+**What should be done?**
+Add the frontend to Inventory, Architecture and Getting started: what exists,
+how to start it, how to change the mock data.
 
-**Warum?**
-Definition of Done: Doku passt zum Code.
+**Why?**
+Definition of done: the docs match the code.
 
-**Fertig, wenn …**
-- [ ] `docs/Bestandsaufnahme.md` listet die neuen Module
-- [ ] `docs/Einstieg.md` erklärt den Start des Frontends
-- [ ] Dieser Plan ist aktualisiert (erledigte Schritte markiert)
+**Done when …**
+- [ ] `docs/Inventory.md` lists the new modules
+- [ ] `docs/Getting-Started.md` explains how to start the frontend
+- [ ] This plan is updated (finished steps ticked)
 
-## Später: Umstieg auf echte Daten (nach M3)
+## Switching to real data (after M3)
 
-Sobald das Backend Daten liefert:
+Done in step 7:
 
-1. `ApiDatenquelle` mit denselben Methoden schreiben, die das Backend abfragt.
-2. Tests mit einer Attrappe für die HTTP-Anfragen (kein echtes Netzwerk in
-   Tests, siehe [Tests](Tests.md#checkliste-für-neue-tests)).
-3. `MOWATO_DATENQUELLE=api` setzen. Die Seiten bleiben unverändert.
+1. `ApiDataSource` with the same methods asks the backend with the read key.
+   `CachingDataSource` keeps its answers for `MOWATO_CACHE_SECONDS`.
+2. Tests with a fake for the HTTP requests (no real network in tests, see
+   [Tests](Tests.md#checklist-for-new-tests)).
+3. Set `MOWATO_DATA_SOURCE=api`, see [Configuration](#configuration). The
+   pages stayed unchanged.
 
-Die Mock-Datenquelle bleibt erhalten: Sie ist weiterhin nützlich für Tests und
-zum Entwickeln ohne laufendes Backend.
+The mock data source stays: it is still useful for tests and for development
+without a running backend.

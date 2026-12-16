@@ -1,0 +1,40 @@
+{#
+  Building blocks that several pages need. A macro in Jinja2 is something
+  like a function: write it once, call it everywhere. Include it with
+
+      {% from "_macros.html" import badge, metric_cell %}
+
+  The underscore in the file name shows: this is not a page of its own.
+#}
+
+{# The level as a small badge, e.g. "✖ hard: Disk". #}
+{% macro badge(css_class, symbol, text) -%}
+<span class="badge {{ css_class }}">
+  {#
+    aria-hidden="true": a screen reader only reads the text
+    ("hard: Disk"), not the name of the symbol.
+  #}
+  {%- if symbol %}<span aria-hidden="true">{{ symbol }}</span> {% endif -%}
+  {{ text }}</span>
+{%- endmacro %}
+
+{# A metric as a table cell: text, symbol at a threshold, bar. #}
+{% macro metric_cell(cell) -%}
+<td class="number {{ cell.css_class }}">
+  {% if cell.missing %}
+  <span class="missing">{{ cell.text }}</span>
+  {% else %}
+  <span class="value">
+    {% if cell.symbol %}<span aria-hidden="true">{{ cell.symbol }}</span>{% endif %}
+    {{ cell.text }}
+  </span>
+  {% if cell.bar is not none %}
+  {#
+    The width is the only value directly in the HTML, because it is
+    different for every cell. Colours and shape are in style.css.
+  #}
+  <span class="bar"><span class="bar-fill" style="width: {{ cell.bar }}%"></span></span>
+  {% endif %}
+  {% endif %}
+</td>
+{%- endmacro %}

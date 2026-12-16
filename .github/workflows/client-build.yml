@@ -1,0 +1,121 @@
+name: Client-Build
+
+# Builds the MoWaTo agent as a single program file with PyInstaller:
+#   Linux:   mowato-agent
+#   Windows: mowato-agent.exe   (with console: for "config", "autostart", ...)
+#            mowato-agentw.exe  (without console: for the task every minute;
+#                                autostart picks it like pythonw.exe)
+#
+# Every push to main replaces the files at the GitHub release "latest".
+# There are no version numbers: "latest" is always the state of main.
+# Pull requests only build and test, so a broken build shows before the merge.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # Allows starting the workflow by hand on GitHub (tab "Actions").
+  workflow_dispatch:
+
+# Two pushes shortly after each other: the older build is cancelled, so the
+# older files can never overwrite the newer ones at the release.
+concurrency:
+  group: client-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # PyInstaller cannot build a Windows file on Linux, so every operating
+    # system gets its own runner.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+          - os: windows-latest
+            platform: windows
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Check out the code of the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+          cache: pip
+
+      - name: Install dependencies and PyInstaller
+        run: pip install -r requirements-build.txt
+
+      # The real measurement, still without PyInstaller. All unit tests
+      # replace it with a fake, so this is the first place where the real
+      # measurement runs on Windows and Linux. If only the built file fails
+      # later, the problem is in the build.
+      # -X faulthandler prints the Python stack if the process crashes.
+      - name: Real measurement without PyInstaller
+        shell: bash
+        run: python -X faulthandler mowato.py measure --json
+
+      # --onefile: everything in one file. --specpath build: the generated
+      # .spec file goes into the build folder, not into the project folder.
+      # mowato.py is the start file in the project folder.
+      - name: Build (Linux)
+        if: matrix.platform == 'linux'
+        run: >
+          pyinstaller --onefile --clean --noconfirm --specpath build
+          --name mowato-agent mowato.py
+
+      - name: Build (Windows)
+        if: matrix.platform == 'windows'
+        run: |
+          pyinstaller --onefile --clean --noconfirm --specpath build --name mowato-agent mowato.py
+          pyinstaller --onefile --noconfirm --specpath build --noconsole --name mowato-agentw mowato.py
+
+      # Does the built file start at all, and does it find all packages?
+      # "measure --json" really measures, but sends nothing.
+      - name: Smoke test of the built file
+        shell: bash
+        run: |
+          ./dist/mowato-agent --help
+          ./dist/mowato-agent measure --json
+
+      - name: Keep the files for the release job
+        uses: actions/upload-artifact@v4
+        with:
+          name: mowato-agent-${{ matrix.platform }}
+          path: dist/
+          retention-days: 7
+
+  release:
+    # Only after a push to main, and only if both builds worked.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    # GITHUB_TOKEN may create releases and tags in this repository.
+    permissions:
+      contents: write
+
+    steps:
+      - name: Fetch the built files
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      # Delete and create again, so that the tag "latest" points to this
+      # commit. Only uploading new files would leave the tag on an old commit.
+      - name: Replace the release "latest"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete latest --cleanup-tag --yes || true
+          gh release create latest dist/* \
+            --target "${GITHUB_SHA}" \
+            --title "MoWaTo agent (latest main)" \
+            --notes "Built from commit ${GITHUB_SHA}. Linux: mowato-agent. Windows: mowato-agent.exe and mowato-agentw.exe. Guide: docs/Deployment.md" \
+            --latest

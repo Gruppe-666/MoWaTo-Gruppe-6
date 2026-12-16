@@ -1,0 +1,6 @@
+# A namespace of its own: everything of MoWaTo is together and can be seen
+# with "kubectl get all -n mowato" or removed with one command.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mowato

@@ -1,0 +1,12 @@
+# Only for building the client as a single program file
+# (.github/workflows/client-build.yml). Not needed to run or test MoWaTo.
+#
+#   pip install -r requirements-build.txt
+#
+# The packages of the client come from requirements.txt, so that the built
+# file contains the same versions that the tests use.
+-r requirements.txt
+# Packs Python, the code and all packages into one file. Version 6.22
+# supports Python 3.15 (the version of the CI). Not a cross compiler: the
+# Windows file is built on Windows, the Linux file on Linux.
+pyinstaller>=6.22,<7

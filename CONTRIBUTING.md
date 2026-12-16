@@ -1,102 +1,103 @@
-# Mitarbeiten an MoWaTo
+# Contributing to MoWaTo
 
-Diese Regeln sorgen dafür, dass wir uns nicht gegenseitig Arbeit kaputt machen
-und dass jede Person nachvollziehen kann, was passiert ist. Sie sind bewusst
-einfach gehalten. Wenn eine Regel im Alltag nicht passt, sprecht sie im Team an
-und ändert diese Datei per Pull Request.
+These rules make sure that we do not break each other's work and that
+everyone can follow what happened. They are deliberately simple. If a rule
+does not fit in everyday work, raise it in the team and change this file
+with a pull request.
 
-## Ablauf einer Aufgabe
+## How a task runs
 
 ```mermaid
 flowchart LR
-    A[Issue anlegen<br/>oder übernehmen] --> B[Branch von main<br/>erstellen]
-    B --> C[Kleine Commits]
-    C --> D[Tests lokal<br/>ausführen]
-    D --> E[Pull Request<br/>öffnen]
-    E --> F[Review durch<br/>mind. 1 Person]
-    F --> G[CI grün?]
-    G --> H[Merge in main]
+    A[Create or take<br/>an issue] --> B[Create a branch<br/>from main]
+    B --> C[Small commits]
+    C --> D[Run the tests<br/>locally]
+    D --> E[Open a<br/>pull request]
+    E --> F[Review by<br/>at least 1 person]
+    F --> G[CI green?]
+    G --> H[Merge into main]
 ```
 
-1. **Issue:** Jede Aufgabe beginnt mit einem Issue auf GitHub. Nutzt die
-   Vorlagen „Aufgabe“ oder „Fehler“. Tragt euch als Assignee ein, damit alle
-   sehen, wer woran arbeitet.
-2. **Branch:** Holt den neuesten Stand und erstellt einen eigenen Branch:
+1. **Issue:** Every task starts with an issue on GitHub. Use the templates
+   "Task" or "Bug". Add yourself as assignee, so that everyone sees who works
+   on what.
+2. **Branch:** Get the latest state and create a branch of your own:
    ```bash
    git switch main
    git pull
-   git switch -c feature/kurze-beschreibung
+   git switch -c feature/short-description
    ```
-3. **Arbeiten:** Lieber oft kleine Commits als ein großer am Ende.
-4. **Prüfen:** Vor dem Push `python -m pytest` ausführen.
-5. **Pull Request:** Auf GitHub einen PR gegen `main` öffnen. Die Vorlage
-   füllt sich automatisch aus, bitte alle Punkte bearbeiten.
-6. **Review:** Mindestens eine andere Person schaut drüber. Wer reviewt,
-   stellt Fragen statt Befehle („Warum hast du …?“).
-7. **Merge:** Erst wenn CI grün ist und das Review abgeschlossen ist.
+3. **Work:** Rather many small commits than one big one at the end.
+4. **Check:** Run `pytest` and `ruff check .` before pushing.
+5. **Pull request:** Open a PR against `main` on GitHub. The template fills
+   in automatically, please work through all points.
+6. **Review:** At least one other person looks over it. Whoever reviews asks
+   questions instead of giving orders ("Why did you …?").
+7. **Merge:** Only when the CI is green and the review is finished.
 
-Nie direkt auf `main` pushen.
+Never push directly to `main`.
 
-## Branch-Namen
+## Branch names
 
-| Präfix | Wofür | Beispiel |
+| Prefix | What for | Example |
 |---|---|---|
-| `feature/` | Neue Funktion | `feature/ram-auslesen` |
-| `fix/` | Fehlerbehebung | `fix/logpfad-linux` |
-| `docs/` | Nur Dokumentation | `docs/glossar-erweitern` |
-| `test/` | Nur Tests | `test/alarm-grenzfaelle` |
-| `experiment/` | Ausprobieren, wird evtl. nie gemergt | `experiment/flask-api` |
+| `feature/` | New feature | `feature/read-ram` |
+| `fix/` | Bug fix | `fix/log-path-linux` |
+| `docs/` | Documentation only | `docs/extend-glossary` |
+| `test/` | Tests only | `test/alarm-edge-cases` |
+| `experiment/` | Trying out, may never be merged | `experiment/flask-api` |
 
-Kleinbuchstaben, Wörter mit Bindestrich, keine Umlaute oder Leerzeichen.
+Lower case, words joined with hyphens, no umlauts or spaces.
 
-## Commit-Nachrichten
+## Commit messages
 
-Eine gute Commit-Nachricht sagt, **was** sich ändert und am besten auch
-**warum**. Nachrichten wie „änderungen“, „123“ oder „fix“ helfen später
-niemandem.
+Commit messages are English ([decision 0011](docs/decisions/0011-project-language-english.md)).
+A good commit message says **what** changes and ideally also **why**.
+Messages like "changes", "123" or "fix" help nobody later.
 
 ```text
-Kurze Zusammenfassung im Imperativ (max. ca. 60 Zeichen)
+Short summary in the imperative (max. about 60 characters)
 
-Optional: Warum war die Änderung nötig? Was war vorher das Problem?
-Bezug auf ein Issue: #12
+Optional: why was the change needed? What was the problem before?
+Link to an issue: #12
 ```
 
-Beispiele:
+Examples:
 
-- ✅ `RAM-Auslastung in monitoring.py ermitteln`
-- ✅ `Logpfad unter Linux korrigieren (#14)`
-- ❌ `änderungen`
-- ❌ `kleiner fix`
+- ✅ `Measure swap usage in measurement.py`
+- ✅ `Fix log path on Linux (#14)`
+- ❌ `changes`
+- ❌ `small fix`
 
-## Definition of Done
+## Definition of done
 
-Eine Aufgabe ist erst fertig, wenn alle Punkte erfüllt sind:
+A task is only done when all points are met:
 
-- [ ] Der Code macht, was im Issue beschrieben ist.
-- [ ] Es gibt Tests für das neue Verhalten, und `python -m pytest` läuft durch.
-- [ ] Die CI auf GitHub ist grün.
-- [ ] Neue Funktionen haben einen Docstring (siehe
-      [Code-Richtlinien](docs/Code-Richtlinien.md)).
-- [ ] Die Dokumentation ist angepasst (z. B. [Bestandsaufnahme](docs/Bestandsaufnahme.md),
-      README oder Architektur).
-- [ ] Keine Passwörter, Tokens oder persönlichen Daten im Code oder in Commits.
-- [ ] Mindestens eine andere Person hat den PR reviewt.
+- [ ] The code does what the issue describes.
+- [ ] There are tests for the new behaviour, and `pytest` passes.
+- [ ] `ruff check .` reports no problems.
+- [ ] The CI on GitHub is green.
+- [ ] New functions have a docstring (see
+      [Coding guidelines](docs/Coding-Guidelines.md)).
+- [ ] The documentation is updated (e.g. [Inventory](docs/Inventory.md),
+      README or Architecture).
+- [ ] No passwords, tokens or personal data in the code or in commits.
+- [ ] At least one other person has reviewed the PR.
 
-## Reviews: worauf achten?
+## Reviews: what to look for?
 
-- Verstehe ich, was der Code macht, ohne nachzufragen?
-- Passen Namen und Struktur zu den [Code-Richtlinien](docs/Code-Richtlinien.md)?
-- Gibt es Tests, auch für Grenzfälle (z. B. Wert genau auf dem Limit)?
-- Läuft der Code auch auf anderen Betriebssystemen als dem eigenen?
-- Wurden Dateien geändert, die mit der Aufgabe nichts zu tun haben?
+- Do I understand what the code does without asking?
+- Do names and structure fit the [Coding guidelines](docs/Coding-Guidelines.md)?
+- Are there tests, also for edge cases (e.g. a value exactly at the limit)?
+- Does the code also run on operating systems other than your own?
+- Were files changed that have nothing to do with the task?
 
-## KI-Assistenten
+## AI assistants
 
-KI darf genutzt werden. Regeln und Tipps: [docs/KI-Nutzung.md](docs/KI-Nutzung.md).
+AI may be used. Rules and tips: [docs/AI-Usage.md](docs/AI-Usage.md).
 
-## Hilfe holen
+## Getting help
 
-Wer länger als ca. 30 Minuten feststeckt, fragt im Team nach. Beschreibt dabei:
-was ihr vorhattet, was ihr versucht habt und welche Fehlermeldung kommt
-(als Text, nicht als Foto vom Bildschirm).
+Whoever is stuck for more than about 30 minutes asks the team. Describe what
+you were trying to do, what you tried and which error message appears (as
+text, not as a photo of the screen).

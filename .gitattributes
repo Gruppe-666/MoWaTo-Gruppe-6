@@ -1,0 +1,4 @@
+# Shell scripts run inside the Linux VM. With Windows line endings (CRLF)
+# bash fails with errors like "$'\r': command not found". Git therefore
+# always checks them out with Linux line endings (LF), also on Windows.
+*.sh text eol=lf

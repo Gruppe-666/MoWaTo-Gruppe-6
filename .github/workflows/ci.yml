@@ -9,24 +9,52 @@ jobs:
   test:
     runs-on: ubuntu-latest
 
+    # Two Python versions, so that a version-specific problem shows early.
+    # 3.14 is the minimum (decision 0013), 3.15 is the version of the Docker images.
+    strategy:
+      matrix:
+        python-version: ["3.14", "3.15"]
+
+    # An empty PostgreSQL database only for the tests in
+    # tests/backend/db/test_database.py. It is deleted after the run.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: mowato
+          POSTGRES_PASSWORD: only-for-tests
+          POSTGRES_DB: mowato_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      MOWATO_TEST_DATABASE_URL: postgresql://mowato:only-for-tests@localhost:5432/mowato_test
+
     steps:
-      - name: Code aus dem Repository holen
+      - name: Check out the code of the repository
         uses: actions/checkout@v4
 
-      - name: Python einrichten
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.15"
+          python-version: ${{ matrix.python-version }}
           cache: pip
 
-      - name: Abhängigkeiten installieren
-        run: pip install -r requirements.txt
+      - name: Install dependencies
+        # requirements-dev.txt contains the runtime packages and the tools (pytest, ruff).
+        run: pip install -r requirements-dev.txt
 
-      - name: Codequalitaet pruefen
-        run: python -m ruff check --select E9,F63,F7,F82 .
+      - name: Check code quality
+        # The rules come from pyproject.toml, the same as in the editor.
+        run: ruff check .
 
-      - name: Unit-Tests ausführen
-        run: python -m pytest --ignore=tests/test_integration.py
+      - name: Run unit tests
+        run: pytest --ignore=tests/integration
 
-      - name: Integrationstests ausführen
-        run: python -m pytest tests/test_integration.py
+      - name: Run integration tests
+        run: pytest tests/integration

@@ -1,0 +1,21 @@
+# Makes the backend reachable from outside the cluster, so that the clients
+# can send their measurements. K3s brings Traefik along for this.
+# The host name is a placeholder: it must point to the IP of the VM
+# (DNS or an entry in the hosts file of the clients), see docs/Deployment.md.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: backend
+  namespace: mowato
+spec:
+  rules:
+    - host: backend.mowato.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 5001

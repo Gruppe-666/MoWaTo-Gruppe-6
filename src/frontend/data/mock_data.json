@@ -1,0 +1,156 @@
+{
+  "clients": [
+    {
+      "id": "pc-lab-01",
+      "hostname": "pc-lab-01",
+      "operating_system": "Windows",
+      "measurements": [
+        {
+          "timestamp": "2026-12-10T08:50:00",
+          "disk_percent": 71.8,
+          "process_count": 176,
+          "cpu_percent": 22.0,
+          "ram_percent": 58.4,
+          "temperature_celsius": null
+        },
+        {
+          "timestamp": "2026-12-10T08:55:00",
+          "disk_percent": 72.1,
+          "process_count": 182,
+          "cpu_percent": 41.5,
+          "ram_percent": 60.0,
+          "temperature_celsius": null
+        },
+        {
+          "timestamp": "2026-12-10T09:00:00",
+          "disk_percent": 72.5,
+          "process_count": 180,
+          "cpu_percent": 35.0,
+          "ram_percent": 61.2,
+          "temperature_celsius": null
+        }
+      ]
+    },
+    {
+      "id": "pc-lab-02",
+      "hostname": "pc-lab-02",
+      "operating_system": "Windows",
+      "measurements": [
+        {
+          "timestamp": "2026-12-10T08:55:00",
+          "disk_percent": 79.6,
+          "process_count": 201,
+          "cpu_percent": 18.0,
+          "ram_percent": 55.0,
+          "temperature_celsius": null
+        },
+        {
+          "timestamp": "2026-12-10T09:00:00",
+          "disk_percent": 80.0,
+          "process_count": 205,
+          "cpu_percent": 20.5,
+          "ram_percent": 56.3,
+          "temperature_celsius": null
+        }
+      ]
+    },
+    {
+      "id": "pc-lab-03",
+      "hostname": "pc-lab-03",
+      "operating_system": "Windows",
+      "measurements": [
+        {
+          "timestamp": "2026-12-10T08:55:00",
+          "disk_percent": 64.0,
+          "process_count": 230,
+          "cpu_percent": 70.0,
+          "ram_percent": 79.0,
+          "temperature_celsius": null
+        },
+        {
+          "timestamp": "2026-12-10T09:00:00",
+          "disk_percent": 64.2,
+          "process_count": 238,
+          "cpu_percent": 74.0,
+          "ram_percent": 88.0,
+          "temperature_celsius": null
+        }
+      ]
+    },
+    {
+      "id": "srv-linux-01",
+      "hostname": "srv-linux-01",
+      "operating_system": "Linux",
+      "measurements": [
+        {
+          "timestamp": "2026-12-10T08:55:00",
+          "disk_percent": 89.0,
+          "process_count": 310,
+          "cpu_percent": 66.0,
+          "ram_percent": 71.0,
+          "temperature_celsius": 58.5
+        },
+        {
+          "timestamp": "2026-12-10T09:00:00",
+          "disk_percent": 95.5,
+          "process_count": 322,
+          "cpu_percent": 68.0,
+          "ram_percent": 73.5,
+          "temperature_celsius": 62.0
+        }
+      ]
+    },
+    {
+      "id": "srv-linux-02",
+      "hostname": "srv-linux-02",
+      "operating_system": "Linux",
+      "measurements": [
+        {
+          "timestamp": "2026-12-10T08:55:00",
+          "disk_percent": 40.2,
+          "process_count": 140,
+          "cpu_percent": 12.0,
+          "ram_percent": 33.0,
+          "temperature_celsius": 44.0
+        },
+        {
+          "timestamp": "2026-12-10T09:00:00",
+          "disk_percent": 40.3,
+          "process_count": 142,
+          "cpu_percent": 15.5,
+          "ram_percent": 34.1,
+          "temperature_celsius": 45.5
+        }
+      ]
+    },
+    {
+      "id": "pc-new-01",
+      "hostname": "pc-new-01",
+      "operating_system": "Windows",
+      "measurements": []
+    },
+    {
+      "id": "pc-warehouse-01",
+      "hostname": "pc-warehouse-01",
+      "operating_system": "Linux",
+      "measurements": [
+        {
+          "timestamp": "2026-12-10T02:55:00",
+          "disk_percent": 55.0,
+          "process_count": 120,
+          "cpu_percent": 8.0,
+          "ram_percent": 30.0,
+          "temperature_celsius": 39.0
+        },
+        {
+          "timestamp": "2026-12-10T03:00:00",
+          "disk_percent": 55.1,
+          "process_count": 118,
+          "cpu_percent": 7.5,
+          "ram_percent": 29.8,
+          "temperature_celsius": 38.5
+        }
+      ]
+    }
+  ]
+}

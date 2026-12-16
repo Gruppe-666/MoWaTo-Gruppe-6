@@ -1,18 +1,20 @@
-# MoWaTo – Monitoring-Projekt der Gruppe 6
+# MoWaTo – monitoring project of group 6
 
 [![CI](https://github.com/Gruppe-666/MoWaTo-Gruppe-6/actions/workflows/ci.yml/badge.svg)](https://github.com/Gruppe-666/MoWaTo-Gruppe-6/actions/workflows/ci.yml)
 
-MoWaTo ist ein Ausbildungsprojekt der Gruppe 6. Langfristig soll daraus eine
-Client-Server-Lösung werden: Ein Hintergrundprogramm auf mehreren Rechnern
-(Windows und Linux) erfasst Messwerte wie Festplatte, CPU, RAM, Prozesse,
-angemeldete Benutzer, Uptime und Temperatur. Es schickt sie an einen zentralen
-Dienst, der sie speichert und in einer Web-Oberfläche anzeigt.
+MoWaTo is a training project of group 6. In the long run it is to become a
+client-server solution: a background program on several computers (Windows
+and Linux) records measurements such as disk, CPU, RAM, processes, logged-in
+users, uptime and temperature. It sends them to a central service that
+stores them and shows them in a web interface.
 
-> **Stand:** Früher Prototyp. Es gibt Python-Skripte, die lokal Messwerte
-> erfassen und bei Grenzwertüberschreitungen warnen. Backend, Datenbank,
-> Frontend und Deployment sind noch geplant.
+> **Status:** Prototype. The agent measures and sends to the backend, the
+> backend stores in PostgreSQL, the frontend shows the measurements. The
+> deployment in K3s is being built.
 
-## Schnellstart
+## Quick start
+
+Needs Python 3.14 or newer (see [decision 0013](docs/decisions/0013-python-version.md)).
 
 ```bash
 git clone https://github.com/Gruppe-666/MoWaTo-Gruppe-6.git
@@ -20,92 +22,94 @@ cd MoWaTo-Gruppe-6
 python -m venv .venv
 # Windows:      .venv\Scripts\activate
 # Linux/macOS:  source .venv/bin/activate
-pip install -r requirements.txt
-python -m pytest
+pip install -r requirements-dev.txt
+pytest
+ruff check .
 ```
 
-Alle geplanten lokalen Messwerte können gemeinsam als JSON ausgegeben werden:
+Try the agent (from the main folder):
 
 ```bash
-python src/client/mowato.py --format json
+python mowato.py measure          # show all measurements readably
+python mowato.py measure --json   # as they go to the backend
+python mowato.py --help           # all commands
 ```
 
-Für eine lesbare Terminalansicht kann `--format lesbar` verwendet werden.
+Detailed guide: [docs/Getting-Started.md](docs/Getting-Started.md)
 
-Ausführliche Anleitung: [docs/Einstieg.md](docs/Einstieg.md)
+## Documentation
 
-## Dokumentation
-
-| Dokument | Wofür? |
+| Document | What for? |
 |---|---|
-| [Einstieg](docs/Einstieg.md) | Rechner einrichten, Projekt starten, erste Schritte im Team |
-| [Projektziel](docs/Ziel.md) | Was soll am Ende entstehen? |
-| [Architektur](docs/Architektur.md) | Geplante Bausteine und Ordnerstruktur |
-| [Roadmap](docs/Roadmap.md) | Meilensteine vom Prototyp bis zum Cluster |
-| [Bestandsaufnahme](docs/Bestandsaufnahme.md) | Was macht welches Skript heute? Was ist noch offen? |
-| [Code-Richtlinien](docs/Code-Richtlinien.md) | Wie wir Code schreiben und benennen |
-| [Tests](docs/Tests.md) | Wie wir Tests schreiben und ausführen |
-| [Entscheidungen](docs/entscheidungen/README.md) | Festgehaltene Architektur- und Technikentscheidungen |
-| [Glossar](docs/Glossar.md) | Begriffe, die im Projekt vorkommen |
-| [KI-Nutzung](docs/KI-Nutzung.md) | Wie wir KI-Assistenten sinnvoll einsetzen |
-| [Mitarbeiten](CONTRIBUTING.md) | Branches, Commits, Pull Requests, Definition of Done |
-| [Lizenzen und Kosten](docs/Lizenzen.md) | Projektlizenz, Abhängigkeiten und Betriebskosten |
+| [Getting started](docs/Getting-Started.md) | Set up your computer, start the project, first steps in the team |
+| [Goals](docs/Goals.md) | What is to be built in the end? |
+| [Architecture](docs/Architecture.md) | Building blocks and folder structure |
+| [Roadmap](docs/Roadmap.md) | Milestones from the prototype to the cluster |
+| [Inventory](docs/Inventory.md) | What does which script do today? What is still open? |
+| [Coding guidelines](docs/Coding-Guidelines.md) | How we write and name code |
+| [Tests](docs/Tests.md) | How we write and run tests |
+| [Decisions](docs/decisions/README.md) | Recorded architecture and technology decisions |
+| [Glossary](docs/Glossary.md) | Terms used in the project |
+| [AI usage](docs/AI-Usage.md) | How we use AI assistants sensibly |
+| [Contributing](CONTRIBUTING.md) | Branches, commits, pull requests, definition of done |
+| [Licences and costs](docs/Licenses.md) | Project licence, dependencies and running costs |
 
-Alle Dokumente im Überblick: [docs/README.md](docs/README.md)
+All documents at a glance: [docs/README.md](docs/README.md)
 
-## Projektstruktur (Kurzfassung)
+## Project structure (short version)
 
 ```text
 .
-├── .github/            CI-Pipeline und Vorlagen für Issues und Pull Requests
-├── deploy/k3s/         (geplant) Deployment im K3s-Cluster
-├── docs/               Projektdokumentation
-├── experimente/        Ausprobierskripte, nicht Teil des Produkts
+├── .github/            CI pipeline and templates for issues and pull requests
+├── deploy/k3s/         Deployment in the K3s cluster
+├── docs/               Project documentation
+├── experiments/        Scripts for trying things out, not part of the product
 ├── src/
-│   ├── client/         Lokaler Monitoring-Agent
-│   ├── backend/        (geplant)
-│   └── frontend/       (geplant)
-├── tests/              Automatische Tests (pytest)
-├── *.py                Prototyp-Skripte im Hauptverzeichnis
-├── requirements.txt    Python-Abhängigkeiten
-└── Vagrantfile         (geplant) VM, in der K3s für das Deployment läuft
+│   ├── common/         Shared by all three: levels, thresholds, field names
+│   ├── client/         Monitoring agent (collect, alerting, transport, system)
+│   ├── backend/        Backend: api/ (Flask), domain/ (rules), db/ (PostgreSQL)
+│   └── frontend/       Web interface: web/ (Flask), logic/, data/
+├── tests/              Automated tests (pytest), same folders as src/
+├── mowato.py           Start file of the agent
+├── start_local.py      Starts everything locally for trying out
+├── pyproject.toml      Settings for pytest and ruff
+├── requirements.txt    Python dependencies (programs)
+├── requirements-dev.txt  Plus tools for tests and lint
+└── Vagrantfile         VM in which K3s runs for the deployment
 ```
 
-Die aktuelle Aufteilung des Clients steht in
-[docs/Architektur.md](docs/Architektur.md#client-paket). Einige historische
-Prototypen und Startdateien liegen weiterhin im Hauptverzeichnis.
+The structure of client, backend and frontend and the rule between them are
+described in [docs/Architecture.md](docs/Architecture.md).
 
-## Neue Messgröße hinzufügen
+## Adding a new metric
 
-Das Alarmsystem in `alarm.py` weiß nicht, *was* gemessen wird. Es bekommt nur
-einen Wert, zwei Limits und einen Text. Deshalb kann jede neue Messgröße es
-ohne Änderung nutzen. Alle Änderungen passieren in `monitoring.py`.
+The alarm system in `alarm.py` does not know *what* is measured. It only gets
+a value, two limits and a text. That is why every new metric can use it
+without a change.
 
-Beispiel: RAM-Auslastung in Prozent.
+Example: swap usage in percent is to raise an alarm.
 
-1. **Messen:** Eine Funktion `ram_ermitteln()` schreiben, die den Wert mit
-   `psutil` ausliest, ausgibt und zurückgibt. Vorbild:
-   `prozessanzahl_ermitteln()`.
-2. **Prüfen:** Eine Funktion `ram_pruefen(softlimit, hardlimit, **alarm_optionen)`
-   schreiben, die den Messwert an `alarm_pruefen()` übergibt. Vorbild:
-   `prozesse_pruefen()`.
-3. **Parameter:** In `lese_parameter()` die Parameter `--ram-soft` und
-   `--ram-hard` ergänzen und bei `--check` den Wert `"ram"` erlauben.
-4. **Aufrufen:** In `main()` einen `if`-Zweig für `"ram"` ergänzen.
-5. **Testen:** Tests in `tests/test_monitoring.py` schreiben. Vorbild:
-   `test_prozessanzahl_ermitteln_zaehlt_pids`. Dort ersetzt `monkeypatch` die
-   `psutil`-Funktion durch einen festen Wert, damit der Test auf jedem Rechner
-   gleich läuft.
-6. **Dokumentieren:** Die Parametertabelle in
-   [docs/Bestandsaufnahme.md](docs/Bestandsaufnahme.md) ergänzen.
+1. **Measure:** Is the value already in
+   `src/client/collect/measurement.py`? Swap is (`measure_ram()`). Otherwise write a function `measure_...()` there and
+   call it in `measure_all()`.
+2. **To the backend:** All measurements go along under `details` anyway. If
+   the value is to become a field of its own, add it in
+   `src/client/transport/message.py` and agree it with the backend
+   ([API.md](docs/API.md)).
+3. **Check:** Add the threshold to `DEFAULT_THRESHOLDS` in
+   `src/common/thresholds.py` (then the frontend uses it too) and a text to
+   `DESCRIPTIONS` in `src/client/alerting/checks.py`. Nothing more is
+   needed: `check_thresholds()` goes through all thresholds automatically.
+4. **Test:** Write tests in `tests/client/collect/test_measurement.py` or
+   `tests/client/alerting/test_checks.py`. There `monkeypatch` replaces the
+   `psutil` function with a fixed value, so that the test runs the same on
+   every computer.
+5. **Document:** Update [docs/Goals.md](docs/Goals.md#measurements) and
+   [docs/Inventory.md](docs/Inventory.md).
 
-**Gut gelöst:** Messen und Bewerten sind getrennt. Eine neue Messung braucht
-keine eigene Log- oder Mail-Logik.
+**Solved well:** measuring, checking and sending are separate modules. A new
+measurement needs no logging, email or delivery logic of its own.
 
-**Noch umständlich:** Für jede neue Messgröße muss man `monitoring.py` an vier
-Stellen ändern, und die erlaubten Werte für `--check` stehen fest im Code. Ob
-sich ein Umbau lohnt, entscheidet das Team.
+## Licence
 
-## Lizenz
-
-MIT-Lizenz, siehe [LICENSE](LICENSE).
+MIT licence, see [LICENSE](LICENSE).

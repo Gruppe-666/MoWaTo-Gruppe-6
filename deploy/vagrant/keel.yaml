@@ -1,0 +1,38 @@
+# Keel: watches the container registry and rolls out new images.
+#
+# Pull principle: GitHub never connects to the VM. Keel inside the VM asks
+# GHCR every few minutes whether the image behind "latest" has changed. If
+# so, it restarts the deployment, and K3s pulls the new image.
+#
+# Which deployments Keel watches is set by annotations on the deployment
+# itself (keel.sh/policy, keel.sh/trigger, ...), see deploy/k3s/.
+#
+# HelmChart is a resource that only K3s has: K3s installs the Helm chart
+# by itself, no helm command is needed. The images of MoWaTo are public,
+# so Keel needs no access token.
+#
+# Applied by deploy/vagrant/install-keel.sh.
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: keel
+  namespace: kube-system
+spec:
+  repo: https://charts.keel.sh
+  chart: keel
+  # A fixed version, so that every VM gets the same Keel (app 0.22.4).
+  version: 1.2.3
+  targetNamespace: keel
+  createNamespace: true
+  valuesContent: |-
+    # We do not use Helm for our own apps, only plain manifests.
+    helmProvider:
+      enabled: false
+    # Ask the registry regularly. A single deployment can set its own
+    # interval with the annotation keel.sh/pollSchedule.
+    polling:
+      enabled: true
+      defaultSchedule: "@every 5m"
+    # No web interface: it would need its own password.
+    basicauth:
+      enabled: false
