@@ -55,4 +55,4 @@ order.
 | **Vagrant** | Tool that creates and sets up a VM from a text file (`Vagrantfile`). Planned as the environment K3s runs in. See [Sequence diagrams](Sequence-Diagrams.md#5-deployment-in-k3s-on-vagrant-planned). |
 | **venv** | Virtual Python environment just for this project. See [Getting started](Getting-Started.md). |
 | **VM** (virtual machine) | A complete computer with its own operating system that runs as a program on a real computer. Not to be confused with venv. |
-| **Writing atomically** | Writing a file so that there is never half a file: first into a temporary file, then rename it in one step (`os.replace`). Ours is in `src/client/storage.py`. |
+| **Writing atomically** | Writing a file so that there is never half a file: first into a temporary file, then rename it in one step (`os.replace`). Ours is in `src/client/transport/storage.py`. |

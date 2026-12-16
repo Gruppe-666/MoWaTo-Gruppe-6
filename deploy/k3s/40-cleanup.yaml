@@ -1,5 +1,5 @@
 # Deletes every night the measurements that are older than the retention
-# period (src/backend/cleanup.py, decision 0008).
+# period (src/backend/db/cleanup.py, decision 0008).
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -21,7 +21,7 @@ spec:
             - name: cleanup
               image: ghcr.io/gruppe-666/mowato-backend:latest
               imagePullPolicy: Always
-              command: ["python", "-m", "src.backend.cleanup"]
+              command: ["python", "-m", "src.backend.db.cleanup"]
               env:
                 - name: MOWATO_RETENTION_DAYS
                   value: "30"

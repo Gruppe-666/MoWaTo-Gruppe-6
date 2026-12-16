@@ -7,45 +7,46 @@ is merged.
 ## Running tests
 
 ```bash
-python -m pytest            # all tests
-python -m pytest -v         # with the name of every single test
-python -m pytest tests/test_alarm.py                 # only one file
-python -m pytest -k hard_limit                       # only tests with "hard_limit" in the name
+python -m pytest                                        # all tests
+python -m pytest -v                                     # with the name of every single test
+python -m pytest tests/client/alerting/test_alarm.py   # only one file
+python -m pytest tests/frontend                         # only one folder
+python -m pytest -k hard_limit                          # only tests with "hard_limit" in the name
 ```
 
 ## Where tests live
 
+`tests/` has the same folders as `src/`. The test of a module lies in the
+folder that mirrors it:
+
 ```text
-tests/
-├── conftest.py              Sample measurements for the client tests (fixture)
-├── test_agent.py
-├── test_alarm.py
-├── test_autostart.py
-├── test_checks.py
-├── test_client_config.py    Name: see the exception below
-├── test_delivery.py
-├── test_integration.py      Integration tests: agent sends to the real backend
-├── test_measurement.py
-├── test_message.py
-├── test_output.py
-├── test_paths.py
-├── test_qs_limits.py
-├── test_storage.py
-├── test_temperature.py
-├── backend/                 Tests for src/backend/ (validation, endpoints, database)
-└── frontend/                Tests for src/frontend/ (app, data source, status)
+src/client/alerting/alarm.py      →  tests/client/alerting/test_alarm.py
+src/backend/api/auth.py           →  tests/backend/api/test_auth.py
+src/frontend/logic/overview.py    →  tests/frontend/logic/test_overview.py
 ```
 
-Rule: `module_name.py` belongs to `tests/test_module_name.py`. Test functions
-start with `test_`, otherwise pytest does not find them.
+```text
+tests/
+├── conftest.py              Sample measurements for client and contract tests (fixture)
+├── common/                  Tests for src/common/
+├── client/                  Tests for src/client/: collect/, alerting/, transport/, system/
+├── backend/                 Tests for src/backend/: api/, domain/, db/ (conftest.py: a valid measurement)
+├── frontend/                Tests for src/frontend/: data/, logic/, web/ (helpers.py: shared helpers)
+├── integration/             Agent sends to the real backend over HTTP
+├── test_architecture.py     Client, backend and frontend never import each other
+├── test_contract.py         All three use the field names from src/common/contract.py
+└── test_start_local.py      Tests of start_local.py
+```
 
-Exception: every file name of a test file may appear only **once**. The test
-folders have no `__init__.py`, so pytest knows a test file only by its name.
-Two files `test_app.py` (frontend and backend) give the error
-`import file mismatch`. That is why the test for `src/backend/app.py` is
-called `tests/backend/test_backend_app.py`, the test for
-`src/client/config.py` is called `test_client_config.py` and the test for
-`src/frontend/config.py` is called `test_frontend_config.py`.
+Rule: `module_name.py` belongs to `test_module_name.py` in the mirrored
+folder. Test functions start with `test_`, otherwise pytest does not find
+them.
+
+Every test folder has an (empty) `__init__.py`. It makes the folder a Python
+package, so pytest tells `tests/backend/test_app.py` and
+`tests/frontend/test_app.py` apart by their folder. Without it, two files
+with the same name give the error `import file mismatch`. **New test folder
+= new empty `__init__.py`.**
 
 ## Unit tests and integration tests
 
@@ -54,7 +55,7 @@ called `tests/backend/test_backend_app.py`, the test for
 | Checks | a single function | several modules working together |
 | Example | `check_value(85, 80, 95) == SOFT` | `agent.main(["run", ...])` really measures → the real backend accepts the measurement |
 | Replaced by fakes | everything that is not the function itself | only the edges: the backend's database and the temperature sensor |
-| File | `test_alarm.py`, `test_measurement.py` | `test_integration.py` |
+| File | `test_alarm.py`, `test_measurement.py` | `tests/integration/test_agent_backend.py` |
 
 Unit tests quickly find *which* function is broken. Integration tests find
 errors that only appear when parts are put together, e.g. a field that the
@@ -71,13 +72,13 @@ In the CI both kinds run as separate steps. That way GitHub shows at once
 whether unit or integration tests are red:
 
 ```bash
-python -m pytest --ignore=tests/test_integration.py   # only unit tests
-python -m pytest tests/test_integration.py            # only integration tests
+python -m pytest --ignore=tests/integration   # only unit tests
+python -m pytest tests/integration            # only integration tests
 ```
 
 ## Database tests
 
-`tests/backend/test_database.py` checks `src/backend/database.py` against a
+`tests/backend/db/test_database.py` checks `src/backend/db/database.py` against a
 real PostgreSQL database. The tests only run if the environment variable
 `MOWATO_TEST_DATABASE_URL` is set, otherwise pytest skips them (`s` in the
 output). In the Linux CI, GitHub starts an empty database for them; on
@@ -135,7 +136,7 @@ For every function at least:
 - the **edge cases** (value exactly on the limit, 0, empty list),
 - the **error case** (invalid input, e.g. soft limit > hard limit).
 
-A good model is `tests/test_alarm.py`.
+A good model is `tests/client/alerting/test_alarm.py`.
 
 ## pytest tools we already use
 

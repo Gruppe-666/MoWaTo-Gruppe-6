@@ -12,6 +12,7 @@ flowchart LR
     AG --> MS[message.py]
     AG --> CH[checks.py]
     CH --> AL[alarm.py]
+    AL --> LV[src/common/levels.py<br/>check_value]
     AL -->|writes| LOG[(logs/alarm.log)]
     AL -.->|on hard limit| SMTP[SMTP server]
     AG --> DE[delivery.py]
@@ -33,39 +34,49 @@ measurement does not arrive, it buffers it and sends it with the next run.
 
 | File | Purpose | Call | Platform | Tests |
 |---|---|---|---|---|
-| `src/client/alarm.py` | Two-level alarm system: check a value against soft and hard limit, log the message, send an email on the hard limit | Imported by other modules | all | ✅ `tests/test_alarm.py`, `tests/test_qs_limits.py` |
-| `mowato.py` | Start file of the agent in the main folder | `python mowato.py --help` | Windows and Linux | ✅ through `tests/test_integration.py` |
+| `src/common/levels.py` | The levels `OK`, `SOFT`, `HARD` and `check_value()`, shared by client, backend and frontend | Imported | all | ✅ `tests/common/test_qs_limits.py` |
+| `src/common/thresholds.py` | Default soft and hard limits per metric (`DEFAULT_THRESHOLDS`), temperature limit of the agent | Imported | all | ✅ through `tests/client/system/test_config.py`, `tests/frontend/logic/test_status.py` |
+| `src/common/contract.py` | Field names of a measurement (`REQUIRED_FIELDS`, `METRIC_FIELDS` …), shared by agent and backend | Imported | all | ✅ `tests/test_contract.py` |
+| `src/client/alerting/alarm.py` | Two-level alarm system: check a value against soft and hard limit (`check_value()` from `src/common/levels.py`), log the message, send an email on the hard limit | Imported by other modules | all | ✅ `tests/client/alerting/test_alarm.py` |
+| `mowato.py` | Start file of the agent in the main folder | `python mowato.py --help` | Windows and Linux | ✅ through `tests/integration/test_agent_backend.py` |
 | `start_local.py` | Starts PostgreSQL (Docker), backend, frontend and agent together for trying things out; new random keys on every start, agent data in `.local/agent/`; `Ctrl+C` stops everything | `python start_local.py` (`--mock-only`, `--interval N`) | Windows and Linux (Windows not tried by hand yet) | ✅ `tests/test_start_local.py` (environment, config, options; Docker and processes tried by hand) |
-| `src/client/agent.py` | Command line and flow: `measure` (show), `run` (measure, check, send; repeated with `--interval`), `config`, `autostart setup/remove`; exit code 0 sent, 1 buffered/rejected, 2 error | `python mowato.py run` | Windows and Linux | ✅ `tests/test_agent.py`, `tests/test_integration.py` |
-| `src/client/measurement.py` | Collects all measurements: system, CPU (total, per core, frequency, load average), RAM and swap, real disks (without snap/CD), network, processes with correct CPU load, users, uptime, battery | Imported | Windows and Linux | ✅ `tests/test_measurement.py` |
-| `src/client/temperature.py` | Temperatures through psutil (Linux) or LibreHardwareMonitor (Windows); highest CPU value as `cpu_celsius` | Imported | Windows (mostly without a CPU value, see below) and Linux | ✅ `tests/test_temperature.py` |
-| `src/client/message.py` | Builds the message in the API format; `disk_percent` is the fullest drive; everything else under `details` | Imported | all | ✅ `tests/test_message.py` (also checks against `validate_measurement` of the backend) |
-| `src/client/checks.py` | Passes every measurement with a limit to `alarm.py` | Imported | all | ✅ `tests/test_checks.py` |
-| `src/client/delivery.py` | Sends over HTTP (`urllib`) with a bearer key; sends the buffer first, then the new measurement; buffers on network errors, 401/403 and 5xx, discards on 400 | Imported | all | ✅ `tests/test_delivery.py`, `tests/test_integration.py` |
-| `src/client/storage.py` | Writes JSON atomically; buffer with one file per measurement, at most one week (10 080 files) | Imported | all | ✅ `tests/test_storage.py` |
-| `src/client/config.py` | Reads `config.json`, adds default values, reports typos in setting names | Imported | all | ✅ `tests/test_client_config.py` |
-| `src/client/autostart.py` | Windows task `MoWaTo-Agent` (every minute, without admin rights) or systemd timer `mowato-agent.timer` | `python mowato.py autostart setup` | Windows and Linux | ✅ `tests/test_autostart.py` (only commands and files, not really set up) |
-| `src/client/output.py` | Readable terminal output of the measurements | Imported | all | ✅ `tests/test_output.py` |
-| `src/client/paths.py` | Per-user data folder on Windows and Linux | Imported | Windows and Linux | ✅ `tests/test_paths.py` |
+| `src/client/agent.py` | Command line and flow: `measure` (show), `run` (measure, check, send; repeated with `--interval`), `config`, `autostart setup/remove`; exit code 0 sent, 1 buffered/rejected, 2 error | `python mowato.py run` | Windows and Linux | ✅ `tests/client/test_agent.py`, `tests/integration/test_agent_backend.py` |
+| `src/client/collect/measurement.py` | Collects all measurements: system, CPU (total, per core, frequency, load average), RAM and swap, real disks (without snap/CD), network, processes with correct CPU load, users, uptime, battery | Imported | Windows and Linux | ✅ `tests/client/collect/test_measurement.py` |
+| `src/client/collect/temperature.py` | Temperatures through psutil (Linux) or LibreHardwareMonitor (Windows); highest CPU value as `cpu_celsius` | Imported | Windows (mostly without a CPU value, see below) and Linux | ✅ `tests/client/collect/test_temperature.py` |
+| `src/client/transport/message.py` | Builds the message in the API format; `disk_percent` is the fullest drive; everything else under `details` | Imported | all | ✅ `tests/client/transport/test_message.py` (also checks against `validate_measurement` of the backend) |
+| `src/client/alerting/checks.py` | Passes every measurement with a limit to `alarm.py` | Imported | all | ✅ `tests/client/alerting/test_checks.py` |
+| `src/client/transport/delivery.py` | Sends over HTTP (`urllib`) with a bearer key; sends the buffer first, then the new measurement; buffers on network errors, 401/403 and 5xx, discards on 400 | Imported | all | ✅ `tests/client/transport/test_delivery.py`, `tests/integration/test_agent_backend.py` |
+| `src/client/transport/storage.py` | Writes JSON atomically; buffer with one file per measurement, at most one week (10 080 files) | Imported | all | ✅ `tests/client/transport/test_storage.py` |
+| `src/client/system/config.py` | Reads `config.json`, adds default values, reports typos in setting names | Imported | all | ✅ `tests/client/system/test_config.py` |
+| `src/client/system/autostart.py` | Windows task `MoWaTo-Agent` (every minute, without admin rights) or systemd timer `mowato-agent.timer` | `python mowato.py autostart setup` | Windows and Linux | ✅ `tests/client/system/test_autostart.py` (only commands and files, not really set up) |
+| `src/client/output.py` | Readable terminal output of the measurements | Imported | all | ✅ `tests/client/test_output.py` |
+| `src/client/system/paths.py` | Per-user data folder on Windows and Linux | Imported | Windows and Linux | ✅ `tests/client/system/test_paths.py` |
 | `experiments/mailtest.py` | Tests sending mail against a local SMTP test server (port 1025) | see below | all | – |
-| `src/frontend/config.py` | Reads the environment variables of the frontend (`MOWATO_DATA_SOURCE`, `MOWATO_BACKEND_URL`, `MOWATO_READ_KEY` …) | Imported by the frontend | all | ✅ `tests/frontend/test_frontend_config.py` |
-| `src/frontend/datasource.py` | `MockDataSource` (clients and measurements from `mock_data.json`), `ApiDataSource` (from the backend with the read key), `CachingDataSource` (keeps answers for a few seconds); methods `get_clients()`, `get_history(client_id)` | Imported by the frontend | all | ✅ `tests/frontend/test_datasource.py` |
-| `src/frontend/mock_data.json` | Made-up clients and measurements, contains all test cases from the [Frontend plan](Frontend-Plan.md#cases-that-must-appear-in-the-mock-data) | – | – | ✅ checked in `tests/frontend/test_status.py` |
-| `src/frontend/status.py` | Calculate the status per measurement and client (through `check_value()` from `src/client/alarm.py`), detect offline clients, list exceeded limits (`measurement_problems`), display level per client (`display_level`); provisional limits | Imported by the frontend | all | ✅ `tests/frontend/test_status.py` |
-| `src/frontend/display.py` | Prepares the data for the pages: tiles, current problems, table, formatting of values and times, alarms for the sound (`alarm_messages`, `SOUND_FOR`), test alarm (`build_test_alarm`), detail page with time ranges and charts (`build_detail`, `build_charts`) | Imported by `app.py` | all | ✅ `tests/frontend/test_app.py`, `tests/frontend/test_detail.py` |
-| `src/frontend/app.py` | Flask application (`create_app(data_source, clock)`): `/` overview, `/clients/<id>` detail page, `/alarms.json` with the problems that trigger the alarm sound, `/status`; only with mock data `POST /demo/test-alarm` for demonstrations | `python -m src.frontend.app` | all | ✅ `tests/frontend/test_app.py`, `tests/frontend/test_detail.py` |
-| `src/frontend/templates/` | Jinja2 templates: `base.html` (header with the buttons "Sound on/off" and, only with mock data, "Test alarm"), `overview.html`, `client.html` (detail page), `error.html`, `_macros.html` | Used by `app.py` | all | ✅ checked in `tests/frontend/test_app.py` |
-| `src/frontend/static/style.css` | Look of the pages: colours as variables, tiles, badges per level, bars, grey row for offline, narrow window | Loaded by the browser | all | ✅ delivery checked in `tests/frontend/test_app.py` |
+| `src/frontend/config.py` | Reads the environment variables of the frontend (`MOWATO_DATA_SOURCE`, `MOWATO_BACKEND_URL`, `MOWATO_READ_KEY` …) | Imported by the frontend | all | ✅ `tests/frontend/test_config.py` |
+| `src/frontend/data/datasource.py` | `MockDataSource` (clients and measurements from `mock_data.json`), `ApiDataSource` (from the backend with the read key), `CachingDataSource` (keeps answers for a few seconds); methods `get_clients()`, `get_history(client_id)` | Imported by the frontend | all | ✅ `tests/frontend/data/test_datasource.py` |
+| `src/frontend/data/mock_data.json` | Made-up clients and measurements, contains all test cases from the [Frontend plan](Frontend-Plan.md#cases-that-must-appear-in-the-mock-data) | – | – | ✅ checked in `tests/frontend/logic/test_status.py` |
+| `src/frontend/logic/status.py` | Calculate the status per measurement and client (through `check_value()` from `src/common/levels.py`, limits from `src/common/thresholds.py`), detect offline clients, list exceeded limits (`measurement_problems`), display level per client (`display_level`); provisional limits | Imported by the frontend | all | ✅ `tests/frontend/logic/test_status.py` |
+| `src/frontend/logic/display.py` | Formatting shared by all pages: values, times, bars, appearance per level, table cells, sort order | Imported by the frontend | all | ✅ `tests/frontend/logic/test_display.py` |
+| `src/frontend/logic/overview.py` | Data of the overview page: tiles, current problems, table | Imported by the frontend | all | ✅ `tests/frontend/logic/test_overview.py` |
+| `src/frontend/logic/alarms.py` | Alarms for the sound (`alarm_messages`, `SOUND_FOR`), test alarm (`build_test_alarm`) | Imported by the frontend | all | ✅ `tests/frontend/logic/test_alarms.py` |
+| `src/frontend/logic/detail.py` | Detail page with time ranges and charts (`build_detail`, `build_charts`) | Imported by the frontend | all | ✅ `tests/frontend/logic/test_detail.py` |
+| `src/frontend/web/routes.py` | The pages as a Flask blueprint: `/` overview, `/clients/<id>` detail page, `/alarms.json` with the problems that trigger the alarm sound, `/status`; only with mock data `POST /demo/test-alarm` for demonstrations | Imported by `app.py` | all | ✅ `tests/frontend/web/test_routes.py` |
+| `src/frontend/web/errors.py`, `src/frontend/web/security.py` | Error pages and security headers | Imported by `app.py` | all | ✅ `tests/frontend/web/test_routes.py` |
+| `src/frontend/app.py` | Builds the Flask application (`create_app(data_source, clock)`): picks the data source and clock, registers the blueprint | `python -m src.frontend.app` | all | ✅ `tests/frontend/test_app.py` |
+| `src/frontend/templates/` | Jinja2 templates: `base.html` (header with the buttons "Sound on/off" and, only with mock data, "Test alarm"), `overview.html`, `client.html` (detail page), `error.html`, `_macros.html` | Used by `web/routes.py` | all | ✅ checked in `tests/frontend/web/test_routes.py` |
+| `src/frontend/static/style.css` | Look of the pages: colours as variables, tiles, badges per level, bars, grey row for offline, narrow window | Loaded by the browser | all | ✅ delivery checked in `tests/frontend/web/test_routes.py` |
 | `src/frontend/static/alarm.js` | Asks `/alarms.json` every 10 seconds, shows a notice on a new hard or offline alarm and plays a sound (only after a click on "Sound on") | Loaded by the browser | all | ⚠️ only delivery checked, test the behaviour in the browser by hand |
 | `src/frontend/static/history.js` | Draws the charts of the detail page with Chart.js (`static/vendor/`) | Loaded by the browser | all | ⚠️ only delivery checked |
-| `src/backend/app.py` | Backend (Flask, `create_app(storage, config)`): `GET /status`, `POST /measurements` with a check of all fields (`validate_measurement`), `GET /clients`, `GET /clients/<id>/measurements`; port 5001 | `python -m src.backend.app` (needs `MOWATO_DATABASE_URL`, `MOWATO_CLIENT_KEY`, `MOWATO_READ_KEY`) | all | ✅ `tests/backend/test_backend_app.py` |
-| `src/backend/auth.py` | Checks the `Authorization: Bearer <key>` header | Imported by the backend | all | ✅ `tests/backend/test_auth.py` |
-| `src/backend/validation.py` | Checks a measurement and lists all errors | Imported by the backend | all | ✅ `tests/backend/test_validation.py` |
+| `src/backend/app.py` | Builds the backend (Flask, `create_app(storage, config)`) from the blueprints in `api/`; port 5001 | `python -m src.backend.app` (needs `MOWATO_DATABASE_URL`, `MOWATO_CLIENT_KEY`, `MOWATO_READ_KEY`) | all | ✅ `tests/backend/test_app.py` |
+| `src/backend/api/status.py`, `measurements.py`, `clients.py` | The endpoints as blueprints: `GET /status`, `POST /measurements` with a check of all fields (`validate_measurement`), `GET /clients`, `GET /clients/<id>/measurements` | Imported by `app.py` | all | ✅ `tests/backend/test_app.py` |
+| `src/backend/api/errors.py` | Error answers as JSON, logging | Imported by `app.py` | all | ✅ `tests/backend/test_app.py` |
+| `src/backend/api/auth.py` | Checks the `Authorization: Bearer <key>` header | Imported by the backend | all | ✅ `tests/backend/api/test_auth.py` |
+| `src/backend/domain/validation.py` | Checks a measurement and lists all errors | Imported by the backend | all | ✅ `tests/backend/domain/test_validation.py` |
 | `src/backend/config.py` | Reads the environment variables of the backend | Imported by the backend | all | ✅ `tests/backend/test_config.py` |
-| `src/backend/database.py` | `PostgresStorage`: creates the tables `clients` and `measurements`, stores measurements, returns clients and history in the format of the frontend | Imported by the backend | all | ✅ `tests/backend/test_database.py` (only with a test database) |
-| `src/backend/cleanup.py` | Deletes measurements older than `MOWATO_RETENTION_DAYS` (default 30, [decision 0008](decisions/0008-measurement-retention.md)) | `python -m src.backend.cleanup` | all | ✅ `tests/backend/test_cleanup.py` |
+| `src/backend/db/database.py` | `PostgresStorage`: creates the tables `clients` and `measurements`, stores measurements, returns clients and history in the format of the frontend | Imported by the backend | all | ✅ `tests/backend/db/test_database.py` (only with a test database) |
+| `src/backend/db/cleanup.py` | Deletes measurements older than `MOWATO_RETENTION_DAYS` (default 30, [decision 0008](decisions/0008-measurement-retention.md)) | `python -m src.backend.db.cleanup` | all | ✅ `tests/backend/db/test_cleanup.py` |
 
-The data folder comes from `src/client/paths.py`: on Windows
+The data folder comes from `src/client/system/paths.py`: on Windows
 `%LOCALAPPDATA%\MoWaTo\`, on Linux `$XDG_STATE_HOME/MoWaTo/` (otherwise
 `~/.local/state/MoWaTo/`). It can be changed with `--data-dir`. Inside:
 
@@ -101,14 +112,15 @@ the page is open, it shows a notice and plays a sound.
 
 ```mermaid
 flowchart LR
-    APP[src/frontend/app.py] --> DI[src/frontend/display.py]
-    DI --> ST[src/frontend/status.py]
-    APP --> DS[src/frontend/datasource.py]
-    APP -->|fills| TPL[templates/*.html]
+    APP[src/frontend/app.py] --> WEB[src/frontend/web/routes.py]
+    APP --> DS[src/frontend/data/datasource.py]
+    WEB --> LO[src/frontend/logic/<br/>overview, detail, alarms, display]
+    LO --> ST[src/frontend/logic/status.py]
+    WEB -->|fills| TPL[templates/*.html]
     TPL -->|includes| CSS[static/style.css]
     TPL -->|includes| JS[static/alarm.js]
-    JS -->|asks every 10 s| API["/alarms.json (app.py)"]
-    ST --> AL[src/client/alarm.py<br/>check_value]
+    JS -->|asks every 10 s| API["/alarms.json (web/routes.py)"]
+    ST --> LV[src/common/levels.py<br/>check_value]
     DS -->|reads| MD[(mock_data.json)]
     DS -.->|MOWATO_DATA_SOURCE=api| BE[Backend]
 ```
@@ -124,7 +136,7 @@ mock data the page uses the fixed time 2026-12-10 09:05 (`MOCK_NOW` in
 `app.py`), so that not all clients appear offline. Real data from the backend:
 see [Frontend plan](Frontend-Plan.md#configuration).
 
-Changing the mock data: edit `src/frontend/mock_data.json` and then run
+Changing the mock data: edit `src/frontend/data/mock_data.json` and then run
 `python -m pytest tests/frontend`. A test checks that all cases from the plan
 still appear.
 
@@ -143,7 +155,7 @@ The test alarm takes the same way as a real one: the browser sends
 exist **only with mock data**. After a restart of the server the test alarms
 are gone.
 
-Without the button, with changed data: in `src/frontend/mock_data.json`, for
+Without the button, with changed data: in `src/frontend/data/mock_data.json`, for
 `pc-lab-01` in the last measurement (09:00) set `disk_percent` from `72.5` to
 `95` and save. After at most 10 seconds it beeps with
 "pc-lab-01 – Disk 95 % (hard limit 90 %)". Afterwards set the value back to
@@ -174,9 +186,10 @@ fields and examples: [API.md](API.md).
 
 ```mermaid
 flowchart LR
-    CL[Client] -->|POST /measurements| APP[src/backend/app.py<br/>validate_measurement]
-    FE[Frontend] -->|GET /clients| APP
-    APP --> DB[src/backend/database.py<br/>PostgresStorage]
+    CL[Client] -->|POST /measurements| API[src/backend/api/]
+    FE[Frontend] -->|GET /clients| API
+    API --> VA[src/backend/domain/validation.py<br/>validate_measurement]
+    API --> DB[src/backend/db/database.py<br/>PostgresStorage]
     DB -->|SQL| PG[(PostgreSQL)]
 ```
 

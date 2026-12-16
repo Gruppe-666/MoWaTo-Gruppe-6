@@ -34,9 +34,9 @@ source. The data source exists in two versions with the same methods:
 
 ```mermaid
 flowchart LR
-    S["Pages<br/>(app.py + display.py + templates)"] --> ST["status.py<br/>calculate status"]
+    S["Pages<br/>(web/routes.py + logic/ + templates)"] --> ST["logic/status.py<br/>calculate status"]
     S --> DS{"Data source"}
-    ST --> AL["alarm.py<br/>check_value()"]
+    ST --> AL["src/common/levels.py<br/>check_value()"]
     DS -->|mock| M["MockDataSource<br/>reads mock_data.json"]
     DS -->|api| A["ApiDataSource<br/>asks the backend"]
 ```
@@ -50,12 +50,21 @@ get a mock data source instead of the real backend. For real data, only
 
 ```text
 src/frontend/
-├── mock_data.json      Made-up clients and measurements
-├── datasource.py       MockDataSource, ApiDataSource, CachingDataSource
+├── app.py              Builds the application: data source, clock, blueprint
 ├── config.py           Read the environment variables
-├── status.py           Calculate the status per measurement and client, detect offline
-├── display.py          Prepare the data for the pages (tiles, table, charts)
-├── app.py              Web application: connects data source and templates
+├── web/                Everything that knows Flask
+│   ├── routes.py       The pages and /alarms.json as a blueprint
+│   ├── errors.py       Error pages (404, backend unreachable)
+│   └── security.py     Security headers
+├── logic/              Calculations for the pages, no Flask
+│   ├── status.py       Status per measurement and client, detect offline
+│   ├── display.py      Symbols, names, values as text, table cells
+│   ├── overview.py     Tiles, current problems, table
+│   ├── alarms.py       Which problems play a sound, test alarm
+│   └── detail.py       Detail page, time ranges, charts
+├── data/
+│   ├── datasource.py   MockDataSource, ApiDataSource, CachingDataSource
+│   └── mock_data.json  Made-up clients and measurements
 ├── static/
 │   ├── style.css       Look of the pages, colours per status
 │   ├── alarm.js        Sound and notice on a new alarm
@@ -67,16 +76,13 @@ src/frontend/
     ├── overview.html   List of all clients
     ├── client.html     History of a client
     └── error.html      Error pages (404, backend unreachable)
-tests/frontend/
-├── test_datasource.py
-├── test_status.py
-├── test_app.py
-├── test_detail.py
-└── test_frontend_config.py
 ```
 
-`datasource.py`, `status.py` and `display.py` do **not** depend on Flask.
-Only `app.py` and the templates know Flask. That way data source, status logic
+The tests in `tests/frontend/` have the same folders (`web/`, `logic/`,
+`data/`).
+
+`data/` and `logic/` do **not** depend on Flask.
+Only `app.py`, `web/` and the templates know Flask. That way data source, status logic
 and display can be tested without a web server.
 
 ### Methods of the data source
@@ -166,12 +172,12 @@ Rules:
   gets the current time as a parameter (`now`), so that tests always end the
   same way.
 
-Provisional limits, collected in one place in `THRESHOLDS` in `status.py`:
+Provisional limits, collected in one place in `DEFAULT_THRESHOLDS` in `src/common/thresholds.py` (used as `THRESHOLDS` in `logic/status.py`):
 
 | Measurement | Soft limit | Hard limit | Origin |
 |---|---|---|---|
-| Disk % | 80 | 90 | Default in the agent (`src/client/config.py`) |
-| Process count | 250 | 400 | Default in the agent (`src/client/config.py`) |
+| Disk % | 80 | 90 | Shared default (`src/common/thresholds.py`) |
+| Process count | 250 | 400 | Shared default (`src/common/thresholds.py`) |
 | CPU % | 80 | 95 | **provisional**, not decided yet |
 | RAM % | 80 | 95 | **provisional**, not decided yet |
 | Offline after | 5 minutes | | **provisional**, depends on the measuring interval |
@@ -212,13 +218,13 @@ Steps 2 and 2b can be worked on in parallel by different people.
 ### Progress
 
 - [x] 1 Vote on decision 0002 (team): accepted, web framework Flask
-- [x] 2 Mock data and data source: `src/frontend/mock_data.json`,
-      `src/frontend/datasource.py`
-- [x] 2b Status logic: `src/frontend/status.py`
+- [x] 2 Mock data and data source: `src/frontend/data/mock_data.json`,
+      `src/frontend/data/datasource.py`
+- [x] 2b Status logic: `src/frontend/logic/status.py`
 - [x] 3 Overview: `src/frontend/app.py`,
       `src/frontend/templates/overview.html`
-- [x] 4 Highlighting: `src/frontend/static/style.css`, `APPEARANCE` in `display.py`
-- [x] 5 Detail view: `templates/client.html`, `build_detail()` in `display.py`,
+- [x] 4 Highlighting: `src/frontend/static/style.css`, `APPEARANCE` in `logic/display.py`
+- [x] 5 Detail view: `templates/client.html`, `build_detail()` in `logic/detail.py`,
       charts with Chart.js (`static/history.js`)
 - [ ] 6 Docs (largely done in [Inventory](Inventory.md#frontend))
 - [x] 7 Real data: `ApiDataSource` and `CachingDataSource`, see
@@ -259,7 +265,7 @@ Settled while implementing 4 (including the rework of the overview):
   offline, hard, soft or ok. **Offline comes first**: a client with an old
   measurement is no longer shown green, but grey as "offline (last: ok)". That
   way the tiles add up exactly to "total".
-- **Current problems** (`current_problems()` in `display.py`): one entry per
+- **Current problems** (`current_problems()` in `logic/overview.py`): one entry per
   exceeded limit, e.g. "Disk 95.5 % (hard limit 90 %)", plus offline clients
   with their duration. Sorted hard, soft, offline, then by hostname. Offline
   clients only appear with "offline for …", not with their outdated limits.
@@ -272,13 +278,13 @@ Settled while implementing 4 (including the rework of the overview):
 - **Bars:** for percentages as wide as the value, for processes relative to
   the hard limit, none for the temperature (no limits). The width is in the
   HTML as `style="width: …%"`, everything else is in `style.css`.
-- `APPEARANCE` in `display.py` sets symbol and CSS class per level:
+- `APPEARANCE` in `logic/display.py` sets symbol and CSS class per level:
   ✔ ok, ⚠ soft, ✖ hard, ⊘ offline, ? no data. Colour is only an addition.
-- `METRICS` in `display.py` only contains names and units of the
+- `METRICS` in `logic/display.py` only contains names and units of the
   measurements. The limits are only in `THRESHOLDS` in `status.py`.
 - The hostname is a link to `/clients/<id>`.
 - Tests that search the HTML only check one section (`table_body()`,
-  `problem_list()` in `test_app.py`). Legend and problem list contain the same
+  `problem_list()` in `tests/frontend/helpers.py`). Legend and problem list contain the same
   classes and texts and would otherwise always make such tests green.
 
 In addition (not in the original plan): **alarm sound in the browser**
@@ -286,7 +292,7 @@ In addition (not in the original plan): **alarm sound in the browser**
 - If a new alarm comes in while the overview is open, there is a notice at
   the top of the page and two falling tones in the style of an error message
   (`ALARM_TONES` in `alarm.js`). Sound only on **hard** and **offline**
-  (`SOUND_FOR` in `display.py`), not on soft, matching `alarm.py`, where also
+  (`SOUND_FOR` in `logic/alarms.py`), not on soft, matching `alarm.py`, where also
   only hard triggers an email.
 - **First JavaScript in the project:** `static/alarm.js`. A page that is only
   generated by the server does not notice that something changes. For that,
@@ -335,8 +341,8 @@ Done: the web framework is Flask, agreed with the backend team.
 ### Issue 2: Mock data and data source for the frontend
 
 **What should be done?**
-Create `src/frontend/mock_data.json` with made-up clients and write
-`src/frontend/datasource.py` with the class `MockDataSource` (methods
+Create `src/frontend/data/mock_data.json` with made-up clients and write
+`src/frontend/data/datasource.py` with the class `MockDataSource` (methods
 `get_clients()` and `get_history(client_id)`).
 
 **Why?**
@@ -347,7 +353,7 @@ The frontend should be able to work before backend and database exist (M5).
       [Frontend plan](Frontend-Plan.md#cases-that-must-appear-in-the-mock-data)
 - [ ] The path to the JSON file is a parameter (tests use `tmp_path`)
 - [ ] An unknown `client_id` raises `KeyError`
-- [ ] Tests in `tests/frontend/test_datasource.py`: normal case, client without
+- [ ] Tests in `tests/frontend/data/test_datasource.py`: normal case, client without
       measurements, unknown ID
 - [ ] Docstrings present
 - [ ] Docs updated
@@ -361,7 +367,7 @@ The frontend should be able to work before backend and database exist (M5).
 ### Issue 2b: Status logic for the frontend
 
 **What should be done?**
-`src/frontend/status.py` with functions that calculate the status for a
+`src/frontend/logic/status.py` with functions that calculate the status for a
 measurement and for a client and detect whether a client is offline.
 
 **Why?**
@@ -373,12 +379,12 @@ same rule as in the agent.
 - [ ] Missing values (`None`) are skipped, not treated as errors
 - [ ] Client status = worst level of the last measurement
 - [ ] The offline check gets `now` as a parameter
-- [ ] Tests in `tests/frontend/test_status.py`: value exactly on the limit,
+- [ ] Tests in `tests/frontend/logic/test_status.py`: value exactly on the limit,
       above it, `None`, no measurements, offline/online
 - [ ] Docs updated
 
 **Hints / starting points**
-Model for tests: `tests/test_alarm.py`. Limits as a constant at the top of
+Model for tests: `tests/client/alerting/test_alarm.py`. Limits as a constant at the top of
 the file, see [Frontend plan](Frontend-Plan.md#status-and-limits).
 
 ### Issue 3: Overview page of all clients
@@ -394,7 +400,7 @@ First requirement from M5.
 - [ ] The page starts locally on Windows and Linux, the start command is in the docs
 - [ ] Data only comes through the data source
 - [ ] New dependencies in `requirements.txt` are justified in the PR
-- [ ] A test in `tests/frontend/test_app.py` calls the page with the test
+- [ ] A test in `tests/frontend/web/test_routes.py` calls the page with the test
       client of the framework and checks that all hostnames appear
 - [ ] Docs updated
 

@@ -56,27 +56,27 @@ The agent runs on **Windows and Linux**. Reasons and consequences:
 
 | Measurement | Description | Implemented in |
 |---|---|---|
-| Disk usage | Used space in % per drive; the fullest one goes to the backend | `src/client/measurement.py` |
-| Process count | Number of running processes | `src/client/measurement.py` |
-| CPU usage | Usage in %, total and per core, frequency, load average | `src/client/measurement.py` |
-| RAM usage | Used memory and swap in % | `src/client/measurement.py` |
-| CPU cores | Physical and logical cores (device info) | `src/client/measurement.py` |
-| Logged-in users | Who is logged in, since when | `src/client/measurement.py` |
-| Resource-heavy processes | The processes with the highest CPU or RAM load | `src/client/measurement.py` |
-| Uptime | How long the computer has been running | `src/client/measurement.py` |
-| Network | Sent and received data, network cards with IPv4 address | `src/client/measurement.py` |
-| Battery | Charge and power supply, if present | `src/client/measurement.py` |
-| Temperature | CPU/system temperature, if the computer delivers it | `src/client/temperature.py` |
+| Disk usage | Used space in % per drive; the fullest one goes to the backend | `src/client/collect/measurement.py` |
+| Process count | Number of running processes | `src/client/collect/measurement.py` |
+| CPU usage | Usage in %, total and per core, frequency, load average | `src/client/collect/measurement.py` |
+| RAM usage | Used memory and swap in % | `src/client/collect/measurement.py` |
+| CPU cores | Physical and logical cores (device info) | `src/client/collect/measurement.py` |
+| Logged-in users | Who is logged in, since when | `src/client/collect/measurement.py` |
+| Resource-heavy processes | The processes with the highest CPU or RAM load | `src/client/collect/measurement.py` |
+| Uptime | How long the computer has been running | `src/client/collect/measurement.py` |
+| Network | Sent and received data, network cards with IPv4 address | `src/client/collect/measurement.py` |
+| Battery | Charge and power supply, if present | `src/client/collect/measurement.py` |
+| Temperature | CPU/system temperature, if the computer delivers it | `src/client/collect/temperature.py` |
 
 The agent checks thresholds for disk, process count, CPU, RAM and temperature
-(`src/client/checks.py`). All values go to the backend: the five main values
+(`src/client/alerting/checks.py`). All values go to the backend: the five main values
 as fields of their own, everything else under `details`.
 
 Note on the temperature: `psutil` only delivers temperatures reliably on
 Linux. On Windows the agent uses PyLibreHardwareMonitor, which mostly needs
 administrator rights ([decision 0009](decisions/0009-agent-client-id-privileges-disk.md)).
 
-The thresholds per metric are preliminary defaults in `src/client/config.py`
+The thresholds per metric are preliminary defaults in `src/client/system/config.py`
 and still have to be agreed.
 
 ## Project status

@@ -30,8 +30,8 @@ topics.
 2. **Plan:** For more than one file or an unclear task, first show a short
    plan and wait for approval. Done when the human has confirmed the plan.
 3. **Implement:** Small steps, only what belongs to the task. Take
-   `src/client/alarm.py` and `tests/test_alarm.py` as the model for style
-   and tests.
+   `src/client/alerting/alarm.py` and `tests/client/alerting/test_alarm.py`
+   as the model for style and tests.
 4. **Test:** New behaviour gets tests according to [docs/Tests.md](docs/Tests.md).
    Run `python -m pytest`. Done when all tests are green and you have seen
    the real output.
@@ -72,10 +72,15 @@ topics.
 - New dependencies in `requirements.txt` only with a reason and approval.
 - Code must run on Windows and Linux
   ([decision 0001](docs/decisions/0001-operating-systems.md)).
-- Code of the client agent belongs in `src/client/` and is imported from
-  tests and other modules as `src.client.<module>`. Only start files such as
-  `mowato.py` stay in the main folder
-  ([docs/Architecture.md](docs/Architecture.md#client-package)).
+- Code belongs in `src/` and is imported with its full name, e.g.
+  `src.client.collect.measurement`. Only start files such as `mowato.py`
+  stay in the main folder.
+- Client, backend and frontend never import each other; what several of
+  them need goes into `src/common/`. Inside backend and frontend, keep the
+  layers (`api/`, `domain/`, `db/` and `web/`, `logic/`, `data/`). A test
+  lies in the folder that mirrors its module
+  ([docs/Architecture.md](docs/Architecture.md#the-rule-three-programs-one-shared-package),
+  [decision 0012](docs/decisions/0012-architecture-layers.md)).
 - Leave other people's uncommitted changes untouched.
 - Passwords, tokens and real email addresses belong neither in code nor in
   output. Use placeholders such as `admin@test.local`.

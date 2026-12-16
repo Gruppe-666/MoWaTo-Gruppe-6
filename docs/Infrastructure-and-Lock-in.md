@@ -38,8 +38,8 @@ the case for MoWaTo and what we do about it.
 | Python, psutil, pytest, Ruff | Low | Run on any computer, independent of the Git provider. |
 | PyLibreHardwareMonitor | Medium | Only exists for Windows; on Linux psutil reads the temperature. |
 | Flask | Low | Widespread open-source framework; data source and status logic are separate from it. |
-| PostgreSQL | Low | Open source, runs anywhere; access is wrapped in `src/backend/database.py`. |
-| Task Scheduler / systemd timer | Medium | Different per operating system; wrapped in `src/client/autostart.py`. |
+| PostgreSQL | Low | Open source, runs anywhere; access is wrapped in `src/backend/db/database.py`. |
+| Task Scheduler / systemd timer | Medium | Different per operating system; wrapped in `src/client/system/autostart.py`. |
 | Log files, JSON | Low | Readable text formats without vendor ties. |
 | SMTP | Low | Standardised protocol, any mail server works. |
 | K3s | Low | Uses the Kubernetes standards, runs on own hardware. |
@@ -55,7 +55,7 @@ so far.
 - Write platform-independent Python code and build file paths with
   `pathlib`.
 - Put operating-system-specific code into modules of its own, as
-  `src/client/autostart.py` and `src/client/temperature.py` already do. Then
+  `src/client/system/autostart.py` and `src/client/collect/temperature.py` already do. Then
   a switch only touches these places.
 - Keep tests and code checks runnable locally (`python -m pytest`,
   `python -m ruff check .`). The CI only calls the same commands.

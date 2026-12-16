@@ -29,7 +29,11 @@ WORKDIR /app
 COPY src/backend/requirements.txt src/backend/requirements.txt
 RUN pip install --no-cache-dir -r src/backend/requirements.txt
 
-# Copy only the backend code, not client, frontend or tests.
+# Copy only the backend code and what it shares with the others, not
+# client, frontend or tests. src/__init__.py makes src a package, src/common/
+# holds the field names of a measurement (decision 0012).
+COPY src/__init__.py src/__init__.py
+COPY src/common/ src/common/
 COPY src/backend/ src/backend/
 
 # Do not run as root: if the backend is attacked, the attacker only has the
