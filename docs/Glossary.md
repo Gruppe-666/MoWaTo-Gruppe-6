@@ -16,6 +16,8 @@ order.
 | **CI** (Continuous Integration) | Automatic check at every push. Ours: GitHub Actions runs `pytest`, see `.github/workflows/ci.yml`. |
 | **Client** | A monitored computer on which the agent runs. |
 | **Commit** | A saved state of changes in Git, with a message. |
+| **Container image** | A packaged program with everything it needs (Python, packages, code). Docker builds it from a `Dockerfile`; K3s starts containers from it. Ours: `ghcr.io/gruppe-666/mowato-backend`, see [Deployment](Deployment.md). |
+| **CronJob** | Kubernetes object that starts a short program on a schedule. Ours deletes old measurements every night at 03:00 (`deploy/k3s/40-cleanup.yaml`). |
 | **CSS** | Language that defines the look of a web page (colours, spacing, font). Ours is in `src/frontend/static/style.css`. |
 | **Database** | Stores the measurements permanently. Ours is PostgreSQL, see [decision 0005](decisions/0005-database-postgresql.md). |
 | **Docker** | Tool that starts programs in isolated containers. We use it for a test database, see [Tests](Tests.md#database-tests). |
@@ -25,7 +27,8 @@ order.
 | **Flask** | Python library (web framework) we build the frontend and the backend with. See [decision 0002](decisions/0002-frontend-technology.md). |
 | **Frontend** | Web interface on which you look at the measurements. See [Frontend plan](Frontend-Plan.md). |
 | **Hard limit** | Upper threshold. If it is exceeded, there is an alarm with a log entry and an email. |
-| **HTTP status code** | Three-digit number in every answer of a web server: 200 OK, 201 created, 400 bad request, 404 not found. |
+| **HTTP status code** | Three-digit number in every answer of a web server: 200 OK, 201 created, 400 bad request, 401 not logged in, 404 not found, 503 service unavailable. |
+| **Ingress** | Kubernetes object that makes a service reachable from outside the cluster under a host name. Ours: `backend.mowato.local`. |
 | **Integration test** | Test that runs several modules together, e.g. agent → real backend or agent → `alarm` → log → email. The counterpart of the unit test. See [Tests](Tests.md). |
 | **Issue** | Task or bug report on GitHub. |
 | **JavaScript** | Programming language that runs in the browser. We use it for the alarm sound and the charts: `src/frontend/static/`. |
@@ -43,6 +46,7 @@ order.
 | **pytest** | Tool we write and run tests with. |
 | **Review** | Another person reads the code in the PR and gives feedback. |
 | **Route** | Connection between an address (e.g. `/`) and the Python function that creates the page for it. In Flask with `@app.route("/")`. |
+| **Secret** (Kubernetes) | Kubernetes object for passwords and keys. Containers get them as environment variables, so they never appear in the repository. Ours: `mowato-secrets`. |
 | **SMTP** | Protocol for sending emails. |
 | **Soft limit** | Lower warning threshold. If it is exceeded, there is a warning and a log entry, but no email. |
 | **SQL** | Language for creating, changing and querying data in a database, e.g. `SELECT * FROM clients`. |
@@ -55,4 +59,5 @@ order.
 | **Vagrant** | Tool that creates and sets up a VM from a text file (`Vagrantfile`). Planned as the environment K3s runs in. See [Sequence diagrams](Sequence-Diagrams.md#5-deployment-in-k3s-on-vagrant-planned). |
 | **venv** | Virtual Python environment just for this project. See [Getting started](Getting-Started.md). |
 | **VM** (virtual machine) | A complete computer with its own operating system that runs as a program on a real computer. Not to be confused with venv. |
+| **WSGI server** | Program that runs a Python web app such as Flask in operation. Ours is waitress; `app.run()` is only for development. |
 | **Writing atomically** | Writing a file so that there is never half a file: first into a temporary file, then rename it in one step (`os.replace`). Ours is in `src/client/transport/storage.py`. |

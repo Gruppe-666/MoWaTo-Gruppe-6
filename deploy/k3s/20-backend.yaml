@@ -5,6 +5,18 @@ kind: Deployment
 metadata:
   name: backend
   namespace: mowato
+  # Keel rolls out new images of this deployment (Keel is installed by
+  # deploy/vagrant/keel.yaml). Keel asks GHCR itself ("poll"), GitHub never
+  # connects to the VM.
+  annotations:
+    # "force": roll out when the image behind the tag "latest" has changed,
+    # even though the tag name stays the same.
+    keel.sh/policy: force
+    keel.sh/trigger: poll
+    # How often Keel asks GHCR (cron-like syntax, "@every" = fixed interval).
+    keel.sh/pollSchedule: "@every 2m"
+    # Only the tag "latest" is watched, not the commit tags of the same image.
+    keel.sh/match-tag: "true"
 spec:
   replicas: 1
   selector:

@@ -1,0 +1,147 @@
+# The frontend (src/frontend/): Deployment, Service, Middleware and Ingress in
+# one file. GitHub builds the image at every push to main
+# (.github/workflows/frontend-image.yml, decision 0010).
+#
+# Access is protected by HTTP basic auth of Traefik (decision 0018). The
+# login is the secret "mowato-frontend-auth", created by hand (see
+# deploy/k3s/secrets.yaml.example and docs/Deployment.md), not in this file.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: mowato
+  annotations:
+    # Keel checks the registry every 2 minutes. If the image "latest" has
+    # changed, Keel restarts the pod with the new image. The same
+    # annotations are on the backend, so that both behave the same way.
+    keel.sh/policy: force
+    keel.sh/match-tag: "true"
+    keel.sh/trigger: poll
+    keel.sh/pollSchedule: "@every 2m"
+spec:
+  # One pod is enough. With two pods, each one has its own in-memory cache,
+  # so two browsers could see slightly different data for a few seconds.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: ghcr.io/gruppe-666/mowato-frontend:latest
+          # With "latest", always check whether there is a newer image.
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 5000
+          env:
+            # Mock data is the default in the code. In the cluster the real
+            # data of the backend is used.
+            - name: MOWATO_DATA_SOURCE
+              value: api
+            # The name "backend" is the service of 20-backend.yaml. The
+            # address stays inside the cluster and does not go through the
+            # ingress.
+            - name: MOWATO_BACKEND_URL
+              value: http://backend:5001
+            # Only this one key from the secret, not "envFrom": otherwise the
+            # frontend would also get the database password and the client key.
+            - name: MOWATO_READ_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: mowato-secrets
+                  key: MOWATO_READ_KEY
+            # Traefik stands in front of the frontend. "1" tells the code to
+            # read the forwarded headers (see app.py, main()).
+            - name: MOWATO_BEHIND_PROXY
+              value: "1"
+            # The browser sees the data at most 5 seconds late, but the
+            # backend is not asked for every request.
+            - name: MOWATO_CACHE_SECONDS
+              value: "5"
+          # /status does not ask the backend on purpose. If the backend is
+          # gone, the frontend stays reachable and shows "backend not
+          # reachable" instead of Traefik only returning 503.
+          readinessProbe:
+            httpGet:
+              path: /status
+              port: 5000
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /status
+              port: 5000
+            initialDelaySeconds: 5
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 25m
+              memory: 48Mi
+            limits:
+              memory: 192Mi
+          securityContext:
+            # The image runs as user 10001, not as root.
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            # The root file system is read-only. Python does not write .pyc
+            # files here (PYTHONDONTWRITEBYTECODE in the image), so nothing
+            # needs to be written. /tmp is the one exception, see below.
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        # An empty folder in memory for /tmp. Waitress may need a temporary
+        # file for large requests, and /tmp is read-only otherwise.
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 16Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: mowato
+spec:
+  selector:
+    app: frontend
+  ports:
+    - port: 5000
+      targetPort: 5000
+---
+# Traefik checks the login before the request reaches the frontend. The
+# secret "mowato-frontend-auth" has the keys username and password.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: frontend-auth
+  namespace: mowato
+spec:
+  basicAuth:
+    secret: mowato-frontend-auth
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: frontend
+  namespace: mowato
+  annotations:
+    # Attaches the middleware above. Format: <namespace>-<name>@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: mowato-frontend-auth@kubernetescrd
+spec:
+  rules:
+    - host: frontend.mowato.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 5000

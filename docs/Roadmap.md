@@ -52,9 +52,9 @@ recorded as [decisions](decisions/README.md).
 
 - [ ] Measurement interval
 - [x] Data format and API between agent and backend ([0006](decisions/0006-api-data-format.md))
-- [ ] Authentication of the clients
+- [x] Authentication of the clients ([0007](decisions/0007-client-authentication.md))
 - [x] Database ([0005](decisions/0005-database-postgresql.md))
-- [ ] Retention period of the measurements
+- [x] Retention period of the measurements ([0008](decisions/0008-measurement-retention.md))
 - [x] Backend technology ([0004](decisions/0004-backend-technology.md))
 - [ ] Frontend technology (draft: [decision 0002](decisions/0002-frontend-technology.md))
 - [ ] Python version
@@ -108,11 +108,13 @@ and is connected to the backend later. Steps and issue texts:
 Goal: Backend, database and frontend run in the cluster. The cluster runs in a
 Vagrant VM.
 
-- [ ] `Vagrantfile`: create a Linux VM and install K3s in it
-- [ ] Container images for backend and frontend
-- [ ] K3s manifests in `deploy/k3s/`
-- [ ] Store secrets (passwords) safely in the cluster
-- [ ] Operations guide: starting, updating, troubleshooting
+- [ ] `Vagrantfile` and `deploy/vagrant/`: VM with K3s, database and Keel ([0014](decisions/0014-vagrant-test-vm.md); files done, first `vagrant up` open)
+- [ ] Container images for backend and frontend (GHCR, built on every push to `main`; files done, first build on `main` open)
+- [ ] K3s manifests in `deploy/k3s/` (PostgreSQL outside K3s, [0016](decisions/0016-database-outside-k3s.md))
+- [ ] Automatic rollout with Keel ([0015](decisions/0015-keel-pull-deployment.md))
+- [x] Secrets are created only inside the VM (`deploy/vagrant/create-secrets.sh`)
+- [x] Operations guide: [Deployment](Deployment.md)
+- [ ] Test: first `vagrant up`, then one merge to `main` rolls out by itself
 - [ ] Prepare the final presentation
 
 **Learning focus:** Virtual machines, containers, Kubernetes, operations

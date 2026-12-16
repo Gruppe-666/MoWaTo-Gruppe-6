@@ -52,6 +52,10 @@ python -m src.backend.app
 itself at startup and runs on port **5001**. A database to try things out is
 started with Docker as in [Tests](Tests.md#database-tests).
 
+The backend runs with [waitress](https://docs.pylonsproject.org/projects/waitress/),
+a production server that works on Windows and Linux. `app.run()`, the
+development server of Flask, is not meant for operation.
+
 ## Overview
 
 | Method | Address | What for | Answers |
@@ -111,7 +115,16 @@ once, nothing is saved:
 {"errors": ["cpu_percent must be a number from 0 to 100.", "timestamp is missing."]}
 ```
 
-All other errors (401, 404, 503, …) have the same format `{"errors": [...]}`.
+All other errors have the same format `{"errors": [...]}`, also for unknown
+addresses and wrong methods:
+
+| Code | When |
+|---|---|
+| 401 | Key missing or wrong (see [Authentication](#authentication)) |
+| 404 | Unknown address or unknown client ID |
+| 405 | Wrong method, e.g. `GET /measurements` |
+| 503 | Database unreachable: `{"errors": ["Database currently unavailable."]}`. The reason is only written to the log. |
+| 500 | Unexpected error: `{"errors": ["Internal error in the backend."]}`, the full traceback is in the log |
 
 **`GET /clients`** returns a list. `last_measurement` is `null` if there is no
 measurement for a client yet:
@@ -141,8 +154,9 @@ it answers **404** with `{"errors": ["Unknown client ID: <id>"]}`.
 This is exactly what `MockDataSource.get_clients()` and `get_history()` in
 the frontend return.
 
-**`GET /status`** answers `{"status": "OK", "message": "Server running"}`
-(200) or `{"status": "ERROR", "message": "Database unavailable"}` (503).
+**`GET /status`** needs no key. It answers `200 {"status": "OK", "message": "Server running"}`
+or, without a database, `503 {"status": "ERROR", "message": "Database unavailable"}`.
+K3s uses it as readiness probe.
 
 ## Trying it with curl
 

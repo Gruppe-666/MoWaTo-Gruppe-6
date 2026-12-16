@@ -46,6 +46,11 @@ decision is written, and the old one gets the status "superseded by 00XX".
 | [0010](0010-image-registry-ghcr.md) | The backend image is in the GitHub Container Registry | accepted |
 | [0011](0011-project-language-english.md) | The project language is English | accepted |
 | [0012](0012-architecture-layers.md) | Three programs, one shared package, folders by layer | accepted |
+| [0014](0014-vagrant-test-vm.md) | A Vagrant VM with VirtualBox and Ubuntu 24.04 runs K3s | accepted |
+| [0015](0015-keel-pull-deployment.md) | Keel in K3s rolls out new images (pull instead of push) | accepted |
+| [0016](0016-database-outside-k3s.md) | PostgreSQL runs as a Docker container outside K3s | accepted |
+| [0017](0017-client-release-latest.md) | Every push to main publishes the client as release "latest" | accepted |
+| [0018](0018-frontend-chartjs-basic-auth.md) | Charts with Chart.js from the repository, access by basic auth of Traefik | accepted |
 | [0019](0019-no-windows-temperature.md) | No temperature measurement on Windows | accepted |
 
 ## Open questions that need a decision
@@ -58,5 +63,4 @@ Concrete questions and suggestions about the client: [Client open questions](../
 - Thresholds per metric (the metrics themselves: see [Goals](../Goals.md#measurements); measuring interval: one minute, see 0003)
 - Time zone and schema version in the data format (basic format: see 0006, client ID: see 0009)
 - Handling of configuration, secrets, updates and outages
-- Recording Vagrant as the deployment environment for K3s: provider (e.g. VirtualBox) and box
 - Python version for development and CI

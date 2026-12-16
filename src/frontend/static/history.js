@@ -36,6 +36,10 @@ function thresholdLine(name, value, count, colour) {
     pointRadius: 0, // no points on the line
     pointHoverRadius: 0,
     fill: false,
+    // Chart.js draws datasets with a LOWER order on top of those with a
+    // higher order. The limit lines get order 0 (on top), so the filled
+    // area of the measurement (order 1) cannot cover them.
+    order: 0,
   };
 }
 
@@ -52,6 +56,9 @@ function drawChart(canvas, timestamps, series) {
       // Many points: only show the line, points only when hovering.
       pointRadius: series.values.length > 60 ? 0 : 2.5,
       spanGaps: false, // show missing values (null) as a gap
+      // Drawn below the limit lines (see thresholdLine), so the filled area
+      // does not hide them.
+      order: 1,
     },
   ];
   if (series.soft_limit !== null) {

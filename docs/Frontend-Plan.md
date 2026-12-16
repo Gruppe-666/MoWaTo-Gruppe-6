@@ -127,6 +127,41 @@ python -m src.frontend.app
 
 The key is a placeholder and must match `MOWATO_READ_KEY` of the backend.
 
+## Container image and K3s
+
+- **Image:** `src/frontend/Dockerfile`, built by
+  `.github/workflows/frontend-image.yml` as
+  `ghcr.io/gruppe-666/mowato-frontend:latest` (and with the commit ID). Same
+  pattern as the backend ([decision 0010](decisions/0010-image-registry-ghcr.md)).
+  The image starts `python -m src.frontend.app` with waitress as a
+  non-root user.
+- **Local test with Docker** (mock data, no backend needed):
+
+  ```bash
+  docker build -f src/frontend/Dockerfile -t mowato-frontend .
+  docker run --rm -p 5000:5000 -e MOWATO_DATA_SOURCE=mock mowato-frontend
+  curl localhost:5000/status
+  ```
+
+- **Cluster:** `deploy/k3s/50-frontend.yaml` contains Deployment, Service,
+  Traefik middleware and Ingress for `frontend.mowato.local`. Keel rolls out new
+  images every 2 minutes (annotations on the Deployment).
+- **Only one pod** (`replicas: 1`): each pod has its own cache, so two pods
+  could show slightly different data for a few seconds.
+- **Probes** both on `/status`. That page deliberately does not ask the
+  backend: if the backend is gone, the frontend still answers and shows
+  "backend not reachable".
+- **Read-only file system:** the container cannot write to its own file system,
+  only to `/tmp` (memory volume). Python does not write `.pyc` files.
+- **Login:** Traefik basic auth in front of the ingress, secret
+  `mowato-frontend-auth` (type `kubernetes.io/basic-auth`, created by hand).
+  The frontend code has no login. See
+  [decision 0018](decisions/0018-frontend-chartjs-basic-auth.md) and
+  [Deployment](Deployment.md).
+- **Key:** `MOWATO_READ_KEY` is taken from the secret `mowato-secrets` only
+  as this one key, not with `envFrom`, so the frontend does not see the
+  database password.
+
 ## Data format
 
 The same format as the answers of the backend ([API.md](API.md#answers)):
@@ -241,6 +276,10 @@ Settled while implementing 2 and 2b:
   it only becomes critical *above* the limit).
 - The temperature is shown but not rated yet, because there are no limits for
   it in the frontend.
+- **Chart.js drawing order** (`static/history.js`): Chart.js draws datasets
+  with a *lower* `order` on top. The limit lines have `order: 0`, the
+  measurement `order: 1`. Without this the filled area covered the dashed
+  limit lines on disk and processes once the value was above the limit.
 
 Settled while implementing 3:
 

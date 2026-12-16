@@ -9,6 +9,8 @@
 #   /etc/mowato/secrets.env       all values, only root can read it
 #   Secret mowato-secrets in K3s  only the MOWATO_* values for the backend
 #                                 and the frontend (envFrom)
+#   Secret mowato-frontend-auth   login (admin + FRONTEND_PASSWORD) for the
+#                                 frontend in the browser
 #
 # The values are never printed. How to read one, e.g. the client key for
 # the config.json of the clients: docs/Deployment.md.
@@ -61,3 +63,28 @@ kubectl create secret generic mowato-secrets --namespace mowato \
     | kubectl apply -f -
 
 echo "Secret mowato-secrets is ready."
+
+# Login for the frontend (Traefik basic auth, see deploy/k3s/50-frontend.yaml).
+# The password is kept in the same root-only file, but without the MOWATO_
+# prefix, so it never reaches a pod as an environment variable.
+# "grep -q || echo >>" adds it also to a secrets.env from an older setup.
+if ! grep -q '^FRONTEND_PASSWORD=' "${SECRETS_FILE}"; then
+    echo "FRONTEND_PASSWORD=$(random_value)" >> "${SECRETS_FILE}"
+fi
+
+# Again files instead of --from-literal, so the password is not visible
+# in the process list.
+auth_dir=$(mktemp -d)
+trap 'rm -f "${pod_values}"; rm -rf "${auth_dir}"' EXIT
+printf 'admin' > "${auth_dir}/username"
+grep '^FRONTEND_PASSWORD=' "${SECRETS_FILE}" | cut -d= -f2- | tr -d '\n' \
+    > "${auth_dir}/password"
+
+kubectl create secret generic mowato-frontend-auth --namespace mowato \
+    --type=kubernetes.io/basic-auth \
+    --from-file=username="${auth_dir}/username" \
+    --from-file=password="${auth_dir}/password" \
+    --dry-run=client -o yaml \
+    | kubectl apply -f -
+
+echo "Secret mowato-frontend-auth is ready (user admin)."

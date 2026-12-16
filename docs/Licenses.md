@@ -22,6 +22,7 @@ The packages are listed in [requirements.txt](../requirements.txt) and
 |---|---|---|---|
 | Python | Runtime for agent, backend, frontend and tests | Python Software Foundation License (PSF) | No licence fee |
 | psutil | Process, CPU, memory and uptime measurement | BSD-3-Clause | No licence fee |
+| Chart.js 4.6.3 | Charts on the detail page; file in `src/frontend/static/vendor/` | MIT | No licence fee |
 | Flask | Web frontend and backend ([decision 0002](decisions/0002-frontend-technology.md), [0004](decisions/0004-backend-technology.md)); brings Jinja2 and Werkzeug along (both BSD-3-Clause) | BSD-3-Clause | No licence fee |
 | pytest | Automated tests | MIT | No licence fee |
 | Ruff | Code checks in the CI | MIT | No licence fee |

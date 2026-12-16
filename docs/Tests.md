@@ -30,7 +30,17 @@ tests/
 ├── conftest.py              Sample measurements for client and contract tests (fixture)
 ├── common/                  Tests for src/common/
 ├── client/                  Tests for src/client/: collect/, alerting/, transport/, system/
-├── backend/                 Tests for src/backend/: api/, domain/, db/ (conftest.py: a valid measurement)
+├── backend/
+│   ├── conftest.py              Fixture "measurement": a valid sample measurement
+│   ├── test_app.py              Whole app: endpoints and JSON error answers
+│   ├── test_config.py           Environment variables, minimum key length
+│   ├── api/
+│   │   └── test_auth.py         Bearer header, key comparison
+│   ├── domain/
+│   │   └── test_validation.py   Rules for every field of a measurement
+│   └── db/
+│       ├── test_cleanup.py      Cleanup command with a fake storage
+│       └── test_database.py     Against real PostgreSQL (needs MOWATO_TEST_DATABASE_URL)
 ├── frontend/                Tests for src/frontend/: data/, logic/, web/ (helpers.py: shared helpers)
 ├── integration/             Agent sends to the real backend over HTTP
 ├── test_architecture.py     Client, backend and frontend never import each other
@@ -107,6 +117,10 @@ docker stop mowato-test-db
 The password `only-for-tests` is on purpose: the database can only be reached
 from this computer and is deleted when it stops. This does not hold for real
 databases.
+
+`tests/backend/conftest.py` provides the fixture `measurement`. Tests change
+it with `measurement | {"cpu_percent": 200}`, which returns a new dict, so no
+test affects another one.
 
 All other backend tests need no database. There the app gets a `FakeStorage`
 through `create_app(storage, config)`, which keeps everything in a list. This
