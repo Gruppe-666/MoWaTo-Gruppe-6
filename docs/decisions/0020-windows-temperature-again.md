@@ -2,7 +2,7 @@
 
 - **Status:** proposed
 - **Date:** 2026-12-16
-- **Involved:** _(to be filled in by the team)_
+- **Involved:** _(Fabr_ii)_
 
 ## Context
 
