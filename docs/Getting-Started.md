@@ -69,6 +69,36 @@ python -m src.frontend.app
 Then open <http://127.0.0.1:5000> in the browser. Stop it with `Ctrl+C`.
 Important: start from the main folder, otherwise Python does not find `src`.
 
+### Start everything locally
+
+To see the whole system with real data from your own computer, one script
+starts all four parts at once:
+
+```bash
+python start_local.py
+```
+
+| Part | Address | What it does |
+|---|---|---|
+| PostgreSQL | `127.0.0.1:55433` | Database in the Docker container `mowato-local-db` |
+| Backend | <http://127.0.0.1:5001> | Receives and stores the measurements |
+| Frontend | <http://127.0.0.1:5000> | Shows them, asks the backend |
+| Agent | – | Measures this computer every 10 seconds and sends to the backend |
+
+All output appears in one terminal, each line starts with `[backend]`,
+`[frontend]` or `[agent]`. `Ctrl+C` stops everything, including the
+container. The keys between agent, backend and frontend are created anew on
+every start, you do not need to set any environment variables.
+
+You need [Docker](https://docs.docker.com/get-started/) for the database.
+Without Docker, `python start_local.py --mock-only` starts only the frontend
+with mock data. `--interval 5` makes the agent measure every 5 seconds.
+
+The measurements stay in the Docker volume `mowato-local-data` until you
+delete it with `docker volume rm mowato-local-data`. The agent of this script
+uses its own data folder `.local/agent/`, so your normal agent settings stay
+untouched.
+
 ## 4. Set up AI tools (optional)
 
 If you use GitHub Copilot: setting up the shared MCP servers and rules is
@@ -96,5 +126,7 @@ Good first tasks that come from the
 | `python` is not found | On Linux/macOS it is often called `python3`. On Windows reinstall Python with "Add to PATH". |
 | `ModuleNotFoundError: No module named 'psutil'` or `'flask'` | The venv is not activated or `pip install -r requirements.txt` is missing. |
 | `ModuleNotFoundError: No module named 'src'` when starting the frontend | Not started from the main folder, or `python src/frontend/app.py` used instead of `python -m src.frontend.app`. |
+| `start_local.py`: "Docker is not installed or not running" | Start Docker Desktop (Windows) or the Docker service (Linux), or use `--mock-only`. |
+| `start_local.py`: frontend or backend stops right away | Port 5000 or 5001 is already in use, e.g. by a frontend started by hand. Stop it first. |
 | PowerShell: "running scripts is disabled" | Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once. |
 | `git push` is rejected | First run `git pull`, resolve conflicts, then push again. Ask if unsure. |
