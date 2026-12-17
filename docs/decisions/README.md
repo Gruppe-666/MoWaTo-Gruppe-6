@@ -53,6 +53,7 @@ decision is written, and the old one gets the status "superseded by 00XX".
 | [0017](0017-client-release-latest.md) | Every push to main publishes the client as release "latest" | accepted |
 | [0018](0018-frontend-chartjs-basic-auth.md) | Charts with Chart.js from the repository, access by basic auth of Traefik | accepted |
 | [0019](0019-no-windows-temperature.md) | No temperature measurement on Windows | accepted |
+| [0020](0020-windows-temperature-again.md) | Measure the temperature on Windows again? | proposed |
 
 ## Open questions that need a decision
 
